@@ -21,7 +21,7 @@ log = logging.getLogger("rouh.owning")
 # ---------------------------------------------------------------------------
 #
 # Every row of a search result offers the same five: open it, open it in a new
-# tab, pin it, rename it, delete it. The first two are the page's, **delete is
+# tab, pin it (but a task), rename it, delete it. The first two are the page's, **delete is
 # `remove` above** - one cascade for every type, with the confirmation that
 # names what else goes - and these two are the rest, here for the reason
 # everything else in this module is here: one place the rest of Rouh reaches
@@ -34,7 +34,10 @@ log = logging.getLogger("rouh.owning")
 
 
 def pin(kind: str, obj_id: str, on: bool = True) -> dict:
-    """Keep this, or stop keeping it. The same word on all five.
+    """Keep this, or stop keeping it. The same word on a chat, a project, a run and an artifact.
+
+    Never a task or a subtask, since 31 December 2026 (Petar, of the pin on them: "remove it"): the
+    work he is on is kept in Active. What had been pinned keeps its mark in the table, unread.
 
     A mark the person sets, and nothing more: nothing in Rouh is archived or
     deleted on a clock any more, so the pin is not a reprieve from anything.
@@ -42,6 +45,8 @@ def pin(kind: str, obj_id: str, on: bool = True) -> dict:
     of a search result, which is why `project` and `run` have the column that
     a chat, a task and an artifact already had.
     """
+    if kind == "task":
+        return {"ok": False, "why": "A task or a subtask is not pinned any more. Add it to Active instead."}
     return _write(kind, obj_id, "pinned", bool(on))
 
 

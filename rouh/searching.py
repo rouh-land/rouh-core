@@ -92,6 +92,10 @@ KINDS: tuple[str, ...] = (*OBJECTS[:2], PAGE, *OBJECTS[2:], "file")
 #: change, and no delete from a search.
 FILE_ACTIONS: tuple[str, ...] = ("open", "tab")
 
+#: And to a task or a subtask: everything but a pin, which they have not had since 31 December 2026
+#: (`owning.pin`). Active is where the work the person is on is kept.
+TASK_ACTIONS: tuple[str, ...] = ("open", "tab", "rename", "delete")
+
 #: What the pill that is not one of the five is called.
 ALL = "all"
 
@@ -1085,7 +1089,7 @@ def _hit_of(kind: str, row) -> dict:
             "folder": getattr(row, "folder", "") or "",
             "path": getattr(row, "path", "") or "",
             "kind": getattr(row, "kind", "") or "",
-            "pinned": bool(getattr(row, "pinned", False)),
+            "pinned": kind != "task" and bool(getattr(row, "pinned", False)),
             "state": getattr(row, "state", None) or getattr(row, "status", "") or "",
             # The same "last worked on" every other row carries, off whichever
             # column this type keeps it in (`objects._SEARCH_ROW`).
@@ -1185,6 +1189,8 @@ def _line(store: objects.ObjectStore, hit: dict, words: list[str]) -> dict:
         # is what the address bar says once the row has been pressed.
         "url": addressing.url_for(hit["type"], hit["id"], hit.get("folder") or ""),
     }
+    if hit["type"] == "task":
+        line["actions"] = list(TASK_ACTIONS)
     if hit.get("forks"):
         line["forks"] = [_fork_line(fork, words) for fork in hit["forks"]]
     return line

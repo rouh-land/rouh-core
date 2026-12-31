@@ -151,6 +151,8 @@ var FIND_WORD = {
 // otherwise (`searching.FILE_ACTIONS`): it has nothing to pin, rename or
 // delete from here.
 var FIND_ACTIONS = ['open', 'tab', 'pin', 'rename', 'delete'];
+// A task or a subtask is never pinned, since 31 December 2026 (`searching.TASK_ACTIONS`): Active keeps it.
+var FIND_TASK_ACTIONS = ['open', 'tab', 'rename', 'delete'];
 
 function findCan(row, what) {
   var can = (row && Array.isArray(row.actions)) ? row.actions : FIND_ACTIONS;
@@ -351,7 +353,7 @@ function findHeld() {
     // A step opens to the page it built (`searching._open`).
     var step = /^\d+-\d+[.-]./.test(last);
     add({ type: 'task', id: t.id, title: t.title || '', label: findFolderNumber(t.folder), snippet: '',
-      pinned: !!t.pinned, at: Number(t.worked_at) || 0, url: addrOf('task', t.folder),
+      pinned: false, actions: FIND_TASK_ACTIONS, at: Number(t.worked_at) || 0, url: addrOf('task', t.folder),
       open: step ? { how: 'step', step: t.folder } : { how: 'task', task: t.folder } }, last);
     (t.steps || []).forEach(task);
   }
@@ -830,10 +832,8 @@ function findRow(row, i, words) {
   // Found from a word a letter or two off (`rouh/newcomer.py`, search_typos).
   if (row.near) node.appendChild(el('span', 'find-tag', 'Close match'));
 
-  // Kept, and it says the same thing on all five now. A task used to be born
-  // pinned, so the mark was left off a task row to save a column of identical
-  // marks saying nothing; since 22 September 2026 the pin is the person's own
-  // on every type, and a task wears it like anything else.
+  // Kept, the person's own mark, on a chat, a project, a run or a card. A task
+  // or a subtask is never pinned (`searching.TASK_ACTIONS`).
   if (row.pinned) {
     var pin = el('span', 'find-pin', '📌');
     pin.title = 'Pinned';

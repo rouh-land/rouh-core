@@ -41,11 +41,6 @@
       'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + BOX +
       (out ? '<path d="M12 17.5v-5.5M9.5 14.5L12 12l2.5 2.5"/>' : '<path d="M10 12.5h4"/>') + '</svg>';
   }
-  /* The pin, as a task's own page draws it (`objectindex.PIN_SVG`): its head
-     is filled on one that is pinned. */
-  var PIN_SVG = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" ' +
-    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="pin-head" ' +
-    'd="M10 3.5V9l-3 3v1.5h10V12l-3-3V3.5z"/><path d="M9 3.5h6"/><path d="M12 13.5v7"/></svg>';
   /* What the page sends Rouh, and what comes back. A sandboxed frame cannot
      fetch at all, so every change is handed to the page around it, which is
      signed in. It names an action and two ids, never an address. */
@@ -110,8 +105,8 @@
      process is doing should be created without me being the gate. I just
      don't want to see it by default in the task browser." So `whose` is
      which of the three the list is on - his own (""), "others" or "rouh" -
-     and `proc` narrows Made by Rouh to one process. Anything pinned, or
-     waiting on him, is on his own side whoever made it. */
+     and `proc` narrows Made by Rouh to one process. Anything
+     waiting on him is on his own side whoever made it. */
   var whose = '', proc = '';
   /* The labels whose eye is crossed: their tasks are left out of the list,
      wherever it is, until the eye is pressed again or the label itself is
@@ -121,7 +116,7 @@
      case the view removes the items from that view." `others`, `rouh`,
      `goals`, and `cat:<id>` for a project. Others' tasks and Made by Rouh
      start crossed, which is what kept them out of his own list before there
-     were eyes; anything pinned or waiting on him still shows. */
+     were eyes; anything waiting on him still shows. */
   var hide = {};
   var BUILTIN_HOME = 'hide=others,rouh';
   /* Where a task taken out of a project with the cross goes: the project a
@@ -327,9 +322,9 @@
   /* Whether his own list shows what that side's maker made: his own always,
      Others' tasks and Made by Rouh while their eye is open. */
   function shownKind(k) { return !k || !hide[k]; }
-  /* Pinned, or waiting on him: in his own list whoever made it, so nothing
-     that needs him is out of sight. */
-  function needsYou(t) { return !!t.pinned || isWaiting(t); }
+  /* Waiting on him: in his own list whoever made it, so nothing that needs
+     him is out of sight. */
+  function needsYou(t) { return isWaiting(t); }
   /* Whether a step, or one under it however deep, is on the side the list is on. */
   function holds(s, w, p) {
     return ofSide(s, w, p) || (s.kids || []).some(function (k) { return holds(k, w, p); });
@@ -355,12 +350,12 @@
   }
   /* Which of a task's steps are drawn: every one of a task of the side the
      list is on (and of one somebody else made that is on his own side because
-     it needs him); of one of his own, only his own steps and the pinned; and
+     it needs him); of one of his own, only his own steps; and
      of any other, only those of this side, with whatever holds one. */
   function wholeHere(t) { return whose ? ofSide(t) : !!kindOf(t); }
   function keeper(t) {
     if (wholeHere(t)) { return function (s) { return !s.gone; }; }
-    return function (s) { return !s.gone && (whose ? holds(s) : shownKind(kindOf(s)) || !!s.pinned); };
+    return function (s) { return !s.gone && (whose ? holds(s) : shownKind(kindOf(s))); };
   }
   /* Left out by a crossed eye: a goal while Goals' is crossed, a task in a
      project whose eye is crossed. The label pressed as the filter shows its
@@ -619,7 +614,7 @@
       return '<li class="br' + (kids.length ? ' has' : '') + (shut ? ' shut' : '') + '" data-step-id="' + esc(s.id) + '">' +
         '<div class="sline"' + (readonly || shelf || !s.id ? '>' : ' draggable="true">' + GRIP) + arrow +
         one(s, cls + (mark ? ' newest' : ''), mark, kids.length) +
-        pinButton(s, stepName(s)) + stepArch(s) + stepDots(s) + '</div>' +
+        stepArch(s) + stepDots(s) + '</div>' +
         (kids.length ? '<ol class="kids" style="' + listWidths(kids, keep) + '"' + (shut ? ' hidden' : '') + '>' +
           lines(kids, cls, latest, keep) + '</ol>' : '') +
         '</li>';
@@ -671,19 +666,6 @@
     return '<button type="button" class="dots" data-step="' + esc(s.id) + '" aria-haspopup="menu" ' +
       'title="Move it out of its task" aria-label="' + esc('More for ' + stepName(s)) + '">' + DOTS_SVG + '</button>';
   }
-  /* The pin, on every task's line and every step's (`rouh/pinning.py`): one
-     press pins exactly that one to the Control Room, and one more unpins it.
-     Amber and always there on one that is pinned; on the others, there on
-     the line the pointer is on, as the archive box is. It pins that one only:
-     never the task above a step, never the steps under a task. */
-  function pinButton(o, name) {
-    if (readonly || !o || !o.id) { return ''; }
-    var on = !!o.pinned;
-    return '<button type="button" class="pin" data-pin="' + esc(o.id) + '" aria-pressed="' + on +
-      '" title="' + pinTitle(on) +
-      '" aria-label="' + esc((on ? 'Unpin ' : 'Pin ') + name) + '">' + PIN_SVG + '</button>';
-  }
-  function pinTitle(on) { return on ? 'Pinned. Press to unpin' : 'Pin, so it stays in view here'; }
   /* The slot widths of one list of steps, the ones drawn in it. */
   function listWidths(steps, keep) {
     return slotWidths(steps.filter(keep).map(function (s) {
@@ -808,7 +790,7 @@
         !(s.href || t.href) ? '<span class="latest none">No page yet</span>' : '<span class="latest"></span>') +
       (readonly ? '<span class="cat"><span class="cn"></span></span>' :
         '<button type="button" class="cat" aria-haspopup="menu"><span class="cn"></span></button>') +
-      '<span class="racts">' + demoButton(t) + pinButton(t, label(t)) + dotsButton(t) + '</span>' +
+      '<span class="racts">' + demoButton(t) + dotsButton(t) + '</span>' +
       '<ol class="subs" hidden></ol>';
   }
   /* Three dots at the end of every task's line, opening its menu: Rename,
@@ -817,7 +799,7 @@
      (fr_d2222b1e45af): "I would like to have dot dot dot menu at the end of
      every task. with some options like rename, delete archive, (in the menu
      rather than such icon always displayed)." Shown on the line the pointer
-     is on, as the pin is; a phone, with no pointer to rest, always has it. */
+     is on; a phone, with no pointer to rest, always has it. */
   var DOTS_SVG = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">' +
     '<circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg>';
   /* In demo mode, an eye at the end of every task's line: one press shows the task with its
@@ -1660,7 +1642,7 @@
        one that had come back did nothing (29 September 2026). */
     pending.forEach(function (p) {
       if (p.apply) { p.apply(); return; }
-      var t = pinTarget(p.id);
+      var t = taskOrStep(p.id);
       if (t) { Object.keys(p.set).forEach(function (k) { t[k] = p.set[k]; }); }
     });
     buildRows();
@@ -1829,14 +1811,14 @@
      answers with the index as it is afterwards, which no longer has it or
      anything under it. */
   function archiveStep(id, on) {
-    var s = pinTarget(id);
+    var s = taskOrStep(id);
     if (on && (!s || s.gone)) { return; }
     var held = on ? hold(id, { gone: true }) : null;
     if (on) { s.gone = true; render(false); }
     post({ action: 'archive', task: id, on: on }, held).then(function () {
       render(false);
     }).catch(function (err) {
-      var now = pinTarget(id);
+      var now = taskOrStep(id);
       if (held && !held.settled && now) { now.gone = false; }
       if (held) { settle(held); }
       render(false);
@@ -1845,7 +1827,7 @@
   }
   /* A subtask's menu, from the three dots on its line. */
   function stepMenu(id, anchor) {
-    if (!pinTarget(id)) { return; }
+    if (!taskOrStep(id)) { return; }
     openMenu(anchor, [
       { label: 'Move to new task', icon: 'newtask', action: function () { moveStep(id, '+new'); } },
       { label: 'Promote to task', icon: 'promote', action: function () { moveStep(id, '+task'); } }]);
@@ -1914,7 +1896,7 @@
     return true;
   }
   function moveStep(id, where) {
-    var s = pinTarget(id);
+    var s = taskOrStep(id);
     if (!s) { return; }
     if (byId[where]) { moveStepTo(id, where); return; }
     /* A new task is named first, in Rouh's box over the page (`askTaskName`
@@ -1930,7 +1912,7 @@
       var li = rows[t.id] && rows[t.id].querySelector('li.br[data-step-id="' + id + '"] > .sline');
       if (li) { li.classList.remove('flash'); void li.offsetWidth; li.classList.add('flash'); }
     }).catch(function (err) {
-      var now = pinTarget(id);
+      var now = taskOrStep(id);
       if (held && !held.settled && now) { now.gone = false; }
       if (held) { settle(held); }
       render(false);
@@ -1961,52 +1943,13 @@
     });
   }
   /* A task, or a step of one however deep, by its id. */
-  function pinTarget(id) {
+  function taskOrStep(id) {
     if (byId[id]) { return byId[id]; }
     for (var i = 0; i < tasks.length; i++) {
       var found = stepIn(tasks[i].steps || [], id);
       if (found) { return found; }
     }
     return null;
-  }
-  /* Pin one task or step to the Control Room, or unpin it. Only the pin
-     itself changes, so only the pin is drawn again, in place: nothing else on
-     the page moves, and the amber pin is all the answer there is. It used to
-     rebuild every line at the press, and Safari threw the list back to its
-     top (`render`), and then say "Pinned ... to the Control Room" at the foot
-     of the screen (Petar, 1 October 2026, fr_0d42d0359c2d: "When I press pin
-     the page still jumps to the top ... Also, we don't need notification for
-     that"). The answer carries the index, which fills every line again
-     (`adopt`), so the page is drawn once more then, where it stands. If Rouh
-     says no, the pin goes back and the reason is the one thing said. */
-  function pinObj(id, on) {
-    var o = pinTarget(id);
-    if (!o || !!o.pinned === on) { return; }
-    o.pinned = on;
-    paintPin(id);
-    var held = hold(id, { pinned: on });
-    post({ action: 'pin', task: id, on: on }, held).then(function () {
-      render(false);
-    }).catch(function (err) {
-      var now = pinTarget(id);
-      if (!held.settled && now) { now.pinned = !on; }
-      settle(held);
-      render(false);
-      paintPin(id);
-      fail(err.message);
-    });
-  }
-  /* Every pin on the page for that one task or step, drawn as it now is. */
-  function paintPin(id) {
-    var o = pinTarget(id);
-    if (!o) { return; }
-    var on = !!o.pinned, name = o.name !== undefined ? label(o) : stepName(o);
-    Array.prototype.forEach.call(document.querySelectorAll('button.pin[data-pin]'), function (b) {
-      if (b.dataset.pin !== id) { return; }
-      b.setAttribute('aria-pressed', on);
-      b.title = pinTitle(on);
-      b.setAttribute('aria-label', (on ? 'Unpin ' : 'Pin ') + name);
-    });
   }
   /* Re-draw, then make sure the task is visible where it landed and flash it. */
   function land(id, animate) {
@@ -2561,12 +2504,6 @@
     if (fb) { foldStep(fb); } else if (!sub) { toggleSteps(holderOf(sc).dataset.id); }
   }, true);
   document.addEventListener('click', function (e) {
-    var pb = e.target.closest('button.pin[data-pin]');
-    if (pb) {
-      e.preventDefault();
-      if (!readonly) { pinObj(pb.dataset.pin, pb.getAttribute('aria-pressed') !== 'true'); }
-      return;
-    }
     var sf = e.target.closest('button.stw[data-fold]');
     if (sf) { e.preventDefault(); foldStep(sf); return; }
     var tw = e.target.closest('.row button.tw');

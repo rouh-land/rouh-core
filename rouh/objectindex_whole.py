@@ -104,7 +104,7 @@ def index_data(store: objects.ObjectStore, root, names=(), person=None) -> dict:
     kind, who it was for or which process, in words (`task_origin.public`) -
     and the page leaves it out of his own list until "Others' tasks" or "Made
     by Rouh" is pressed, as it leaves the archived ones out until the Archive
-    is open, unless it is pinned or waiting on him. Petar, 15 October 2026:
+    is open, unless it is waiting on him. Petar, 15 October 2026:
     "I don't want those to pollute my workspace. Maybe like a toggle similar
     to Archive?", and 16 October 2026: "Whatever any process is doing should
     be created without me being the gate. I just don't want to see it by
@@ -137,7 +137,7 @@ def index_data(store: objects.ObjectStore, root, names=(), person=None) -> dict:
     read newest first down every column. Two tasks last worked on in the same
     minute are in number order, which is every task nobody has touched since
     the workspace was copied onto the machine. **Organising it is not working
-    on it**, since 22 October 2026: a rename, a colour, a label, a move, a pin
+    on it**, since 22 October 2026: a rename, a colour, a label, a move
     or an archive changes no clock read here (`objecttree.ORGANISING`).
     """
     read = _Read(store, root, names)
@@ -190,9 +190,6 @@ def _steps_of(read: _Read, row, depth: int, whole: bool = False) -> tuple[list[d
             "title": kid["title"] or kid["slug"] or kid["id"],
             **_icon_of(read.icons, kid),
             "href": _own_page(kid),
-            # Pinned to the Control Room (`rouh/pinning.py`): a step has
-            # a pin of its own on its line, as its task has on its row.
-            "pinned": bool(kid.get("pinned")),
             # Made for somebody else or by a process of Rouh's
             # (`rouh/task_origin.py`), or None for his own.
             "made": task_origin.public(read.made_by.get(kid["id"])),
@@ -313,8 +310,6 @@ def _task_line(read: _Read, row, held_by: str | None) -> tuple[dict, float]:
         "answered": answered.answer if answered else "",
         "dismissed": bool(answered and not answered.answer),
         # Archived, and when: it is in the Archive and not the live list.
-        # Pinned to the Control Room (`rouh/pinning.py`).
-        "pinned": bool(row.get("pinned")),
         "archived": row["id"] in kept,
         "archived_at": kept.get(row["id"], 0.0),
         "archived_on": stamp(kept[row["id"]], read.now) if row["id"] in kept else "",

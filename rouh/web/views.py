@@ -727,16 +727,14 @@ async def workspace_filing(request: HttpRequest):
 
 #: The task browser's changes that move a folder in the workspace: a task
 #: filed under another project, a project moved to the other column, and a
-#: project deleted with whatever it held. And two that move none but change
+#: project deleted with whatever it held. And some that move none but change
 #: the same lists: a task archived or brought back, which leaves the rail's
-#: Tasks or comes back to it (`rouh/archiving.py`), and a task or a step
-#: pinned or unpinned, which the rail's Pinned section and the Control Room
-#: both draw (`rouh/pinning.py`). And a task said to be his own or somebody
+#: Tasks or comes back to it (`rouh/archiving.py`). And a task said to be his own or somebody
 #: else's, which brings it into his lists or takes it out (`rouh/task_origin.py`).
 #: And a task renamed from the three dots on its line, whose name the rail and
 #: its chats carry. And a subtask dragged onto another task, promoted to a task or
 #: moved to a new task from its line (`rouh/moving.py`).
-MOVES_FOLDERS = ("move", "side", "delete", "archive", "relocate", "pin", "mine", "rename_task",
+MOVES_FOLDERS = ("move", "side", "delete", "archive", "relocate", "mine", "rename_task",
                  "move_step")
 
 

@@ -1,44 +1,21 @@
-"""Pinning a task or a step: a small lift on Petar's Control Room.
+"""Which task or step the person means, from how they said it: "58", "62 dash 18", "19-4-1", a name.
 
-Petar, 29 September 2026, by voice: there are far too many tasks and subtasks,
-and the Control Room flooded him, so from 30 September the room showed only
-what he pinned. On 9 October 2026 he turned that down - his work moves too
-fast to pin - and the room became a map of clusters sized by what he does
-(`controlroom.py`), and that map was taken out on 15 December 2026 ("I removed
-control room. We shouldn't have that feature anymore."). A pin is still his,
-everywhere it was: the rail's Pinned section, and a whole task in the offline copy.
+`find` reads a reference and `number_of` says one back. Active, delegation, Slack, and renaming and
+moving a task all name one through here.
 
-**A pin is the `pinned` mark every task row already has** (`owning.pin`), the
-one the rail's Pinned section is drawn from, so pinning 19 from the Control
-Room's side and from the rail's three dots is one mark and not two that could
-disagree. It is kept in the objects database, which is the source of truth on
-the laptop and on the server alike.
-
-**A pin can be at any depth, and each one stands on its own.** A task, a step,
-or a step within a step: he pins exactly the thing he cares about and never
-has to pin the parent as well. Pinning or unpinning one row never touches any
-other row, so unpinning task 19 leaves its step 19-04 pinned if it was, which
-is how he narrows the room down to the page he wants.
-
-Three ways in, all through `pin` here:
-
-* the pin in the header of every task's and step's own page,
-* the pin on each row of the task browser (both through
-  `objectindex.change`, action ``pin``),
-* Rouh, by voice or text: "pin 58", "prioritise 62 dash 18", "unpin 19",
-  "what is pinned" (the ``pin`` tool in `tools.py`, which reads a reference
-  with `find`).
+The module has its name from what it was first for. From 29 September 2026 a task or a step could be
+pinned, by hand or by asking Rouh; Active took that place on 13 December, and on 31 December 2026
+Petar had the pin taken off tasks and steps altogether ("remove it"). What was pinned keeps its mark in
+the `pinned` column of its row, and nothing reads it. A chat, a run and a project are still pinned
+(`owning.pin`).
 """
 from __future__ import annotations
 
-import logging
 import os
 import re
 from pathlib import Path
 
 from . import archiving, objects, owning
-
-log = logging.getLogger(__name__)
 
 #: A reference the way it is said: "58", "62-18", "62 dash 18", "19.4",
 #: "19-04-1", "task 19 step 4". Only the numbers matter, in order.
@@ -66,26 +43,6 @@ def number_of(slug: str, number=None) -> str:
         return str(number)
     found = _LEADING.match(str(slug or ""))
     return found.group(1) if found else ""
-
-
-def pin(task_id: str, on: bool = True) -> dict:
-    """Pin one task or step, or unpin it, and nothing else.
-
-    ``ok``, and ``did`` or ``why`` in words for the person, as the task
-    browser's `change` answers. ``pinned`` is what it is now.
-    """
-    st = _store()
-    row = st.get_task(task_id) if st is not None and task_id else None
-    if row is None:
-        return {"ok": False, "why": "There is no task or step here with that id."}
-    name = _label(row, number_of(row.slug, row.number))
-    if bool(row.pinned) == bool(on):
-        return {"ok": True, "pinned": bool(on),
-                "did": f"{name} was already {'pinned' if on else 'not pinned'}"}
-    done = owning.pin("task", row.id, bool(on))
-    if not done.get("ok"):
-        return {"ok": False, "why": done.get("why") or "The pin could not be written down."}
-    return {"ok": True, "pinned": bool(on), "did": f"{'Pinned' if on else 'Unpinned'} {name}"}
 
 
 def find(said: str) -> dict:
@@ -131,7 +88,7 @@ def _kid_numbered(st: objects.ObjectStore, parent, part: int):
 
     Its row when it has one; a step folder a job wrote by hand that the rows
     have not taken in yet is taken in here (`owning.task_at`), because the
-    person can see it on the page and pins what they see."""
+    person can see it on the page and names what they see."""
     for _kind, ident in st.children_of("task", parent.id, "task"):
         row = st.get_task(ident)
         if row is not None and _ends_in(row.slug, part):
@@ -177,31 +134,3 @@ def _by_name(st: objects.ObjectStore, text: str) -> dict:
         return {"ok": False, "why": f"No open task or step is called “{text}”."}
     return {"ok": False, "why": f"“{text}” fits {len(hits)} tasks and steps: say which by number.",
             "choices": [_label(r, number_of(r.slug, r.number)) for r in hits[:12]]}
-
-
-def listing() -> list[dict]:
-    """Everything pinned now, archived ones left out: each with its number,
-    its name, and the task it is in when it is a step."""
-    st = _store()
-    if st is None:
-        return []
-    kept = archiving.archived(st)
-    out = []
-    for row in st.list_tasks(limit=None):
-        if not row.pinned or row.id in kept:
-            continue
-        one = {"id": row.id, "number": number_of(row.slug, row.number), "title": row.title,
-               "state": row.state}
-        owner = st.owner_of("task", row.id)
-        if owner and owner[0] == "task":
-            up = st.get_task(owner[1])
-            while up is not None:
-                above = st.owner_of("task", up.id)
-                if not above or above[0] != "task":
-                    break
-                up = st.get_task(above[1])
-            if up is not None:
-                one["in"] = _label(up, number_of(up.slug, up.number))
-        out.append(one)
-    out.sort(key=lambda o: [int(n) for n in _NUMBERS.findall(o["number"])] or [10 ** 6])
-    return out

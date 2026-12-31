@@ -44,7 +44,6 @@ _SEARCH_ROW: dict[str, Callable] = {
     "task": lambda r: {"title": r["title"], "number": r["number"],
                        "state": r["state"], "folder": r["folder"] or "",
                        "archived": r.get("archived_at") is not None,
-                       "pinned": bool(r["pinned"]),
                        "at": _at(r["updated_at"], r["created_at"])},
     "chat": lambda r: {"title": r["title"] or "", "state": r["state"],
                        "pinned": bool(r["pinned"]),

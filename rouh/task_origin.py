@@ -48,7 +48,7 @@ for somebody else wins over made by a process: a mail case's task is the person'
 **What it changes.** Only what his own views show by default. The task browser shows his own
 tasks, and beside the Archive it has "Others' tasks" and "Made by Rouh", each of which works
 as the Archive does: a press shows only those tasks, instead of his, and a second press comes
-back (fr_e06a8342488e). Anything pinned, or waiting on him, is in his own list whoever made it,
+back (fr_e06a8342488e). Anything waiting on him is in his own list whoever made it,
 so nothing that needs him is out of sight. The Control Room and the task list Rouh reads
 (`_tasks.md`) leave out the tasks made for other people, or put them under a heading of their
 own, until "Others' tasks" is switched on there (`showing`, a setting of his kept here). Their

@@ -143,7 +143,7 @@ textarea.off-input { resize: vertical; line-height: 1.45; }
   cursor: pointer; margin: -9px -12px; padding: 9px 12px; }
 .off-open:hover { background: var(--panel-2); }
 .off-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.off-num { flex: none; min-width: 26px; font-size: 12.5px; font-weight: 650; color: var(--dim); font-variant-numeric: tabular-nums; padding-top: 1px; }
+.off-num { flex: none; min-width: 36px; font-size: 12.5px; font-weight: 650; color: var(--dim); font-variant-numeric: tabular-nums; padding-top: 1px; }
 .off-main { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
 .off-title { font-size: 14px; font-weight: 620; overflow: hidden; text-overflow: ellipsis; }
 .off-subject { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

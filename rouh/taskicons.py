@@ -211,8 +211,9 @@ WORDS: tuple[tuple[tuple[str, ...], str], ...] = (
     (("goal", "quest"), "\U0001F3AF"),
 )
 
-#: A task whose title matches nothing above.
-DEFAULT = "\U0001F4CC"
+#: A task whose title matches nothing above: a page. A pushpin until 31 December 2026, when tasks stopped
+#: having a pin, and one beside a task's name read as a pin nobody could take off.
+DEFAULT = "\U0001F4C4"
 
 
 def guess(title: str) -> str:

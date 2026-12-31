@@ -223,7 +223,7 @@ def _facts(root, folder: str) -> tuple[str, list[tuple[str, str]], float]:
     "changed" means to a reader: a task whose step was rewritten this morning
     reads as today. Not the folder's own date and not the files that only say
     how it is organised (`objecttree.ORGANISING`): renaming, moving, labelling,
-    pinning or archiving a task leaves its place in the list where it was.
+    archiving a task leaves its place in the list where it was.
     """
     if not folder:
         return "", [], 0.0
@@ -2056,13 +2056,13 @@ def project_data(store: objects.ObjectStore, root, rel: str,
 # everything above is defined, and every name in them that anything else reads
 # stays reachable as `objectindex.<name>`, as it was before they moved.
 from .objectindex_panels import (  # noqa: E402, F401
-    ARCHIVED_PILL, DOWNLOAD_ICON, PIN_SVG, SLACK_MARK, UPLOAD_SVG, WHOSE_ITEMS, _CHEVRON, _CROSS,
+    ARCHIVED_PILL, DOWNLOAD_ICON, SLACK_MARK, UPLOAD_SVG, WHOSE_ITEMS, _CHEVRON, _CROSS,
     _GOAL_STATUS, _HANDING_OVER, _PDF_ITEMS, _RUN_ASKING, _RUN_GOING, _SEND_ARROW, _answer_form,
     _answer_goes, _answered_in, _answered_panel, _asking, _asking_panel, _chat_line, _chat_named,
     _decision_mount, _decision_of, _decision_top, _dismiss, _dismissed_line, _dots_line,
     _dots_menu, _download, _file_line, _file_word, _folder_listing, _for_pill, _goal_row,
     folder_dots,
-    _goal_step_panel, _is_goal_folder, _item_acts, _item_line, _job_said, _menu_item, _pin_button,
+    _goal_step_panel, _is_goal_folder, _item_acts, _item_line, _job_said, _menu_item,
     _plain_file, _said_when, _sent_up, _sent_up_row, _silo_chips, _slack_section, _sources_section,
     _archive_section, _subtask_dots, _subtask_section, _task_dots, _task_files_section, _upload_button,
     _waiting_panel, _whose_items, slack_line)

@@ -105,10 +105,8 @@ def _subtasks(root, tree: _Tree, under: _Under, here: dict, rel: str,
                      if page.lower() == docview.STEP_FILE
                      else pages.url_for(f"{folder}/{page}")),
             "holds": _holds_words(counts),
-            # The page's own file in its folder, for the PDF in its three dots, and whether it
-            # is pinned, for their Pin (`_subtask_dots`).
+            # The page's own file in its folder, for the PDF in its three dots (`_subtask_dots`).
             "page_file": page,
-            "pinned": bool((row or {}).get("pinned")),
             "kids": (_subtasks(root, tree, under, row if row is not None else {}, folder, depth + 1,
                                kept)
                      if folder and depth < MAX_DEPTH else []),
@@ -539,7 +537,7 @@ def _head(at: _Here, status: str, shelved: bool, made_for, main_page: str, when:
             f'<span id="tkName">{html.escape(here["title"] or here["slug"] or rel)}</span>'
             f'</span>{status}{ARCHIVED_PILL if shelved else ""}{_for_pill(made_for)}</h1>'
             f'{_was_line(at.store, ident, _changed_on(when, at.now))}'
-            f'{_task_dots(called, shelved, bool(here.get("pinned")), bool(ident), made_for, main_page)}</div>'
+            f'{_task_dots(called, shelved, bool(ident), made_for, main_page)}</div>'
             f'</header>')
 
 

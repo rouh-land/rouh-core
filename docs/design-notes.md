@@ -136,7 +136,7 @@ sign-in: a username and a password, on an account of your own.
   a page of their own at `/runs`, opened from their link like Reminders and
   Goals, with everything the list had: **New run**, the tally, the archived
   tick, Pinned (your pinned projects and runs), the projects that hold runs,
-  and the cards with their dots. The Control Room and its pins are untouched.
+  and the cards with their dots.
   Since 14 October 2026 that page is **Metabolism**, at `/metabolism` (`/runs`
   is sent on to it), split in two tabs, each with its own count: **Everyday
   work**, your own errands and jobs in your workspace, and **Mutations**, at
@@ -216,7 +216,7 @@ sign-in: a username and a password, on an account of your own.
   each started, the tasks by number. What is pinned is drawn in the **Pinned**
   section at the head of its own list and is taken out of the list below it,
   so nothing in the column is ever drawn twice: a pinned project
-  goes there rather than in the runs' Projects group, a chat, a task or a run
+  goes there rather than in the runs' Projects group, a chat or a run
   goes there rather than staying where it was, and a project you open says
   "Its chats are pinned, above" rather than showing them again - its count
   still counts them, because it does hold them. A project in Pinned opens
@@ -227,10 +227,13 @@ sign-in: a username and a password, on an account of your own.
   there, not because you put it there, and it stays at the head of the chats.
   Nothing is kept from anything by being pinned: nothing here is archived or
   deleted on a clock, so a pin is a note to yourself and not a reprieve. The
-  same pin is offered on every row of a search result, and on every card on
+  same pin is offered on every row of a search result but a task's, and on every card on
   the projects page.
-  A task is not born pinned. It was until 22 September 2026, while nothing
-  drew the mark; a pin that all 49 of them had sorted nothing and said nothing.
+  A task or a subtask has no pin, in any menu, on its page, in the task
+  browser or by asking Rouh, since 31 December 2026 (Petar: "What do those pins
+  do? ... remove it"). Active is where the work you are on is kept, and what a
+  device keeps whole for when it is offline. What was pinned keeps its mark in
+  the `pinned` column of `task`, and nothing reads it.
 - **Has one menu, wherever there are three dots.** The dots on a row, on a
   run's card, on a search result, at the head of the chat you are in and on a
   project's own page, the task browser's menu on a project and the menu behind
@@ -1304,7 +1307,8 @@ until that sentence has arrived. There is not a second delete for search
 results, and a search result cascades exactly as the cross beside the same
 thing in the rail does.
 
-Pin means the same thing on all five: a mark the person sets, and nothing more,
+Pin means the same thing on a chat, a project, a run and an artifact (a task has none since
+31 December 2026, `searching.TASK_ACTIONS`): a mark the person sets, and nothing more,
 because nothing here is archived or deleted on a clock. `project` and `run` got
 a `pinned` column on 22 September 2026 so that they could carry it too, rather
 than the menu offering a word that meant nothing on two of the five.
@@ -2871,7 +2875,7 @@ So the copy is the same on the laptop and the phone, and holds nine kinds, in hi
 the calendar, every event from 30 days before today to 30 days after on every calendar Rouh shows, whole (`pack_calendar`, read five days at a time so Google's page of 250 is never the edge);
 the decisions;
 Clockwork, the goals and the quests, kept as their own pages read them (`/api/reminders`, `/api/goals` with every goal's page and its steps' pages, `/api/quests` and `/api/quests/<n>`), by the device itself through the service worker, so they open with no connection exactly as they do with one;
-the tasks, every task listed with its name, status and project, and whole (notes, steps, and the pages the canvas opens for the task, its steps and what they built, whose pictures and styles come inside each page) for every task of a Control Room cluster above its quiet edge, read from `controlroom.room` afresh each time, and every pinned task;
+the tasks, every task listed with its name, status and project, and whole (notes, steps, and the pages the canvas opens for the task, its steps and what they built, whose pictures and styles come inside each page) for every task and every subtask in Active, read from `controlslots.state` afresh each time (`_ranked`; a subtask in Active has a row of its own, `_subtasks_whole`);
 the chats, every chat with something said in it in the last two weeks, whole with its cards, each with all its forks whatever their age (`pack_chats`);
 the email, both inboxes, thirty days of headers and bodies, five days to a request (`pack_mail`);
 and the contacts.

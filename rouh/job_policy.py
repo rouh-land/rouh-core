@@ -308,7 +308,7 @@ NEVERS = frozenset({
     # The screen, the canvas and the orb, which are the owner's live chat.
     "show_on_screen", "what_was_on_screen", "show_again", "revise_on_screen", "set_panels",
     "show_canvas", "show_workspace_page", "keep_fact", "show_inbox", "show_contact", "show_the_gaps",
-    "ask_for_location", "rename_this_chat", "make_a_task", "pin",
+    "ask_for_location", "rename_this_chat", "make_a_task",
     # Boxes, which are the owner's to make and open.
     "open_box", "new_box",
     # What answers for the owner.

@@ -5227,7 +5227,7 @@ function projectDots(project, name) {
    leaves out the runs that are, because they are in here. This section is
    the one place that never leaves anything out - it is the list of what the
    person pinned, and a pin that puts a row somewhere it cannot be found is
-   not a pin. The Control Room's pins are the tasks', and are not these. */
+   not a pin. A task is never pinned. */
 function pinnedProjects() {
   var out = [], i;
   if (!CHATS) return out;
@@ -6534,13 +6534,13 @@ function canvasLost(at, got) {
   body.className = 'tasks-body blocks';
   body.textContent = '';
   var box = el('div', 'lost');
-  // No connection, and the page is not in this device's copy: a task not in Active
-  // and not pinned, or one never opened since the copy was made (app/offline.js).
+  // No connection, and the page is not in this device's copy: a task not in Active,
+  // or one never opened since the copy was made (app/offline.js).
   var away = !status && window.RouhOffline && !window.RouhOffline.online();
   if (away) {
     box.appendChild(el('h2', null, 'Not available offline'));
-    box.appendChild(el('p', 'lost-why', 'This page is not in this device’s copy. The copy keeps every task in '
-      + 'Active, and every pinned one, whole; this one opens again once you are back online.'));
+    box.appendChild(el('p', 'lost-why', 'This page is not in this device’s copy. The copy keeps every task and '
+      + 'subtask in Active whole; this one opens again once you are back online.'));
   }
   if (!away) box.appendChild(el('h2', null, status === 404
     ? 'That page is not here any more'
@@ -16792,13 +16792,10 @@ function controlRow() {
 }
 
 // What `controlroom.js` is handed: going to an address the way a link in
-// Rouh goes there, closing the layer, and the pin on a card, which is the
-// same `pin_object` the rail's menu sends (`rouh/pinning.py`). False when
-// the socket is not open, and nothing was sent.
+// Rouh goes there, and closing the layer.
 window.RouhControlHost = {
   go: function (href) { return goToAddress(href); },
-  close: controlClose,
-  pin: function (id, on) { return !!send({ type: 'pin_object', kind: 'task', id: id, on: !!on }); }
+  close: controlClose
 };
 
 (function () {

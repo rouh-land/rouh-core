@@ -8,8 +8,8 @@ him when there is no internet. This is phase one of that plan, the part Rouh rec
   here in parts (`PARTS`) and fetched one part at a time, so a part that fails costs that part
   and nothing else. Petar said what it holds, 12 October 2026, and it is the same on the laptop
   and the phone: the calendar a month either side of today, thirty days of both inboxes, every
-  chat of the last two weeks whole with all its forks, every task in Active (the Control room's
-  groups) whole, and every pinned one, the decisions, and the contacts. A device short
+  chat of the last two weeks whole with all its forks, every task and subtask in Active (the
+  Control room's groups) whole, the decisions, and the contacts. A device short
   of room leaves out the last kinds first, in his order (app/offline.js). What is in it is read
   through the code that already reads it for the page and the tools: the task rows and their
   notes (`steps`), Active's groups (`controlslots.state`), the decisions
@@ -149,15 +149,19 @@ def _root() -> Path:
 
 
 def pack_tasks(who) -> dict:
-    """Every task's row; the whole of every task in Active, and every pinned one.
+    """Every task's row, and the whole of every task and every subtask in Active.
 
     Every task is listed with its name, its status and its project, so the task browser and
     the Offline page can say what is there with no connection. The ones the device keeps whole
-    are the tasks in Active (`_ranked`, read afresh every time the copy is made), and every
-    pinned task. Whole is the task's notes (its AGENTS.md first), every
+    are the tasks in Active (`_ranked`, read afresh every time the copy is made). Whole is the task's notes (its AGENTS.md first), every
     step with its own notes and its page's words, and what the device reads to open each of
     them on the canvas (`pages`, the built pages of the task and its steps), whose pictures and
     styles come inside each page (`pages.with_files`).
+
+    A subtask in Active has a row of its own here, whole, with `step` true and `task` the folder it is in;
+    the task it is in is whole only when it is in Active itself. Until 31 December 2026 a subtask in Active
+    was not kept at all, because only numbered tasks were looked at, and a pinned task was: the owner had the pin
+    taken off tasks and subtasks that day, and what he keeps in Active is what a device keeps.
 
     A note carries the version it was read at, which is what an edit made offline names as
     what it started from.
@@ -166,40 +170,71 @@ def pack_tasks(who) -> dict:
     step of a live task with its pages. Petar, 30 November 2026: "it should ignore the archived
     tasks".
     """
-    from . import pinning, steps
+    from . import steps
 
     root = _root()
     rows = steps.index_rows(root)
-    pinned_numbers = {str(p.get("number") or "") for p in pinning.listing()}
     active, why = _ranked(who)
-    projects = _project_names()
+    projects, said = _project_names(), _statuses({row["rel"] for row in rows} | set(active))
     tasks = []
     for row in rows:
         if row.get("archived"):
             continue
         number = row.get("number")
         rel = row["rel"]
-        is_pinned = str(number) in pinned_numbers
         ranked = active.get(rel)
         one = {"rel": rel, "number": number, "name": row.get("name") or "",
-               "status": row.get("status") or "", "said": row.get("said") or "",
+               "status": said.get(rel) or row.get("status") or "", "said": row.get("said") or "",
                "steps": row.get("steps") or 0, "changed": row.get("changed"),
                "project": _project_of(rel, projects),
-               "pinned": is_pinned, "whole": False,
+               "whole": False,
                "cluster": (ranked or {}).get("cluster", ""), "size": (ranked or {}).get("size", "")}
-        if ranked or is_pinned:
+        if ranked:
             try:
                 one.update(_task_whole(root, rel))
                 one["whole"] = True
             except Exception:  # noqa: BLE001 - one unreadable task is that task, not the copy
                 log.exception("offline: task %s could not be read whole", rel)
         tasks.append(one)
-    return {"tasks": tasks, "pinned": sorted(n for n in pinned_numbers if n),
-            "whole": sum(1 for t in tasks if t["whole"]), "why": why}
+    tasks.extend(_subtasks_whole(root, active, {row["rel"] for row in rows}, projects, said))
+    return {"tasks": tasks, "whole": sum(1 for t in tasks if t["whole"]), "why": why}
+
+
+def _subtasks_whole(root: Path, active: dict[str, dict], tasks: set[str], projects: dict[str, str],
+                    said: dict[str, str]) -> list[dict]:
+    """Every subtask in Active, whole, as a row beside the tasks: the ones Active names that are no task of
+    their own (`steps.index_rows`), less the archived."""
+    from . import steps
+
+    wanted = [rel for rel in active if rel not in tasks]
+    if not wanted:
+        return []
+    shelved = steps._archived_folders()
+    rows = {row["folder"]: row for row in steps.task_rows(root)}
+    out = []
+    for rel in wanted:
+        row = rows.get(rel)
+        if row is None or rel in shelved:
+            continue
+        folder = root / rel
+        one = {"rel": rel, "step": True, "task": rel.rsplit("/", 1)[0], "number": steps.number_of(folder.name),
+               "name": row.get("title") or folder.name, "status": said.get(rel) or row.get("status") or "",
+               "said": "", "steps": 0,
+               "changed": _newest(folder, folder / steps.STEP_FILE, folder / "index.html", folder / "AGENTS.md"),
+               "project": _project_of(rel, projects), "whole": False,
+               "cluster": active[rel].get("cluster", ""), "size": active[rel].get("size", "")}
+        try:
+            one.update(_subtask_whole(root, rel))
+            one["steps"] = len(one["step_list"])
+            one["whole"] = True
+        except Exception:  # noqa: BLE001 - one unreadable subtask is that subtask, not the copy
+            log.exception("offline: subtask %s could not be read whole", rel)
+        out.append(one)
+    return out
 
 
 def _ranked(who) -> tuple[dict[str, dict], str]:
-    """The tasks in Active (the Control room's groups at the top of the left column), by folder.
+    """The tasks and subtasks in Active (the Control room's groups at the top of the left column), by folder.
 
     Until 15 December 2026 these were the tasks of the old map's clusters above its quiet edge; the
     map was taken out on the owner's word ("I removed control room. We shouldn't have that feature
@@ -208,9 +243,9 @@ def _ranked(who) -> tuple[dict[str, dict], str]:
 
     try:
         got = controlslots.state(who)
-    except Exception as exc:  # noqa: BLE001 - the pinned tasks still come
+    except Exception as exc:  # noqa: BLE001 - every task's row still comes
         log.exception("offline: Active could not be read")
-        return {}, f"Active could not be read, so only pinned tasks are whole: {exc}"
+        return {}, f"Active could not be read, so no task is whole: {exc}"
     out: dict[str, dict] = {}
     for slot in got.get("slots") or []:
         name = " ".join(x for x in (str(slot.get("emoji") or ""), str(slot.get("word") or "")) if x) or "Active"
@@ -219,6 +254,23 @@ def _ranked(who) -> tuple[dict[str, dict], str]:
             if item.get("kind") == "task" and folder:
                 out.setdefault(folder, {"cluster": name, "size": "active"})
     return out, ""
+
+
+#: A status as its task's own page says it.
+STATUS_SAID = {"in-progress": "in progress", "not-started": "not started", "waiting": "needs you"}
+
+
+def _statuses(folders: set[str]) -> dict[str, str]:
+    """How far along each of these tasks and subtasks is, in words, by its folder: the task's own status, which until
+    31 December 2026 the copy said only as "open" or "done"."""
+    from .models import Task
+
+    try:
+        return {folder: STATUS_SAID.get(status, status)  # bounded: only the tasks of this copy, by folder
+                for folder, status in Task.objects.filter(folder__in=folders).values_list("folder", "status")}
+    except Exception:  # noqa: BLE001 - the row's own word stands in
+        log.exception("offline: the tasks' statuses could not be read")
+        return {}
 
 
 def _project_names() -> dict[str, str]:
@@ -264,39 +316,63 @@ def _task_whole(root: Path, rel: str) -> dict:
     from . import steps
 
     detail = steps.task_detail(root, rel)
-    folder = root / detail["rel"]
-    notes = [_note_of(root, path) for path in _notes_in(folder)]
-    shown = []
-    shelved = []
-    for step in detail.get("steps") or []:
-        if step.get("archived"):
-            shelved.append(str(step.get("rel") or ""))
-            continue
-        item = {"rel": step.get("rel"), "title": step.get("title") or step.get("folder") or "",
-                "number": step.get("number"), "state": step.get("state") or "",
-                "kind": step.get("kind") or ""}
-        step_folder = root / (step.get("rel") or "")
-        md = step_folder / steps.STEP_FILE
-        # When the step itself last changed, so the device reads its page again only then: a
-        # task being worked on changes all day, and until 29 November 2026 every step of it was
-        # read again with it, hundreds of pages each time the copy was made.
-        item["changed"] = _newest(step_folder, md, step_folder / "index.html", step_folder / "AGENTS.md")
-        if md.is_file():
-            item["note"] = _note_of(root, md)
-        elif step.get("kind") == "page":
-            page = step_folder / "index.html"
-            if page.is_file():
-                item["words"] = _page_words(page.read_text(encoding="utf-8", errors="replace"),
-                                            PAGE_WORDS_MOST)
-        for extra in _notes_in(step_folder, first=False):
-            item.setdefault("notes", []).append(_note_of(root, extra))
-        shown.append(item)
+    notes = [_note_of(root, path) for path in _notes_in(root / detail["rel"])]
+    shown, shelved = _steps_whole(root, detail.get("steps") or [])
+    return {"notes": notes, "step_list": shown, "pages": _pages_built(root, detail["rel"], shelved)}
+
+
+def _subtask_whole(root: Path, rel: str) -> dict:
+    """One subtask as the device keeps it: its own notes and its page's words, what is under it, and its pages."""
+    from . import steps
+
+    own, inside = steps.step_detail(root, rel)
+    kept = _step_whole(root, own)
+    notes = [kept["note"]] if kept.get("note") else []
+    notes += [_note_of(root, path) for path in _notes_in(root / own["rel"])]
+    shown, shelved = _steps_whole(root, inside)
+    return {"notes": notes, "words": kept.get("words") or "", "step_list": shown,
+            "pages": _pages_built(root, own["rel"], shelved)}
+
+
+def _pages_built(root: Path, rel: str, shelved: list[str]) -> list[str]:
+    """Every page a task or a subtask built, but those of an archived step of it."""
+    from . import steps
+
     try:
-        built = [p["rel"] for p in steps.pages_in(root, detail["rel"]).get("pages") or []]
-        built = [rel for rel in built if not any(s and (rel == s or rel.startswith(s + "/")) for s in shelved)]
+        built = [p["rel"] for p in steps.pages_in(root, rel).get("pages") or []]
+        return [page for page in built if not any(s and (page == s or page.startswith(s + "/")) for s in shelved)]
     except Exception:  # noqa: BLE001 - its notes are still worth keeping
-        built = []
-    return {"notes": notes, "step_list": shown, "pages": built}
+        return []
+
+
+def _steps_whole(root: Path, found: list[dict]) -> tuple[list[dict], list[str]]:
+    """These steps as the device keeps them, and the folders of the archived ones, which it does not."""
+    return ([_step_whole(root, step) for step in found if not step.get("archived")],
+            [str(step.get("rel") or "") for step in found if step.get("archived")])
+
+
+def _step_whole(root: Path, step: dict) -> dict:
+    """One step: its line, its notes and its page's words."""
+    from . import steps
+
+    item = {"rel": step.get("rel"), "title": step.get("title") or step.get("folder") or "",
+            "number": step.get("number"), "state": step.get("state") or "",
+            "kind": step.get("kind") or ""}
+    folder = root / (step.get("rel") or "")
+    md = folder / steps.STEP_FILE
+    # When the step itself last changed, so the device reads its page again only then: a
+    # task being worked on changes all day, and until 29 November 2026 every step of it was
+    # read again with it, hundreds of pages each time the copy was made.
+    item["changed"] = _newest(folder, md, folder / "index.html", folder / "AGENTS.md")
+    if md.is_file():
+        item["note"] = _note_of(root, md)
+    elif step.get("kind") == "page":
+        page = folder / "index.html"
+        if page.is_file():
+            item["words"] = _page_words(page.read_text(encoding="utf-8", errors="replace"), PAGE_WORDS_MOST)
+    for extra in _notes_in(folder, first=False):
+        item.setdefault("notes", []).append(_note_of(root, extra))
+    return item
 
 
 def _notes_in(folder: Path, first: bool = True) -> list[Path]:

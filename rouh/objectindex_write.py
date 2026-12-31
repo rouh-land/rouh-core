@@ -171,16 +171,6 @@ def change(root, body: dict, names=(), person=None) -> dict:
             if not task and body.get("folder"):
                 task = owning.task_at(str(body.get("folder") or ""))
             done = archiving.archive(task, body.get("on") is not False)
-        elif action == "pin":
-            # Pinned, or unpinned with `on` false: what the Control Room shows
-            # (`rouh/pinning.py`). The task browser names a task or a step by
-            # id; a task's own page by the folder Rouh framed.
-            from . import pinning
-
-            task = str(body.get("task") or "")
-            if not task and body.get("folder"):
-                task = owning.task_at(str(body.get("folder") or ""))
-            done = pinning.pin(task, body.get("on") is not False)
         elif action == "show_others":
             # "Others' tasks" switched on or off: kept for the person, so the
             # browser, the Control Room and every device show the same

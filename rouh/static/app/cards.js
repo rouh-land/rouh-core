@@ -4868,7 +4868,7 @@ function taskPageAct(frame, m) {
   }
   var folder = taskPageFolder();
   if (frame !== tasksFrame() || !ownPage(frame) || !folder
-      || ['rename', 'delete', 'archive', 'unarchive', 'move', 'new_task', 'promote', 'pin', 'unpin',
+      || ['rename', 'delete', 'archive', 'unarchive', 'move', 'new_task', 'promote',
           'drop_file', 'mine', 'not_mine', 'rouhs', 'pdf', 'cards', 'slack_unlink',
           'slack_remove', 'check_sources', 'doc_changes', 'doc_names', 'doc_on_page', 'doc_add',
           'doc_comments', 'doc_comments_apply', 'deck_rehearse', 'deck_picture', 'deck_rehearsed', 'doc_attach',
@@ -4907,7 +4907,7 @@ function taskPageAct(frame, m) {
   if (m.sub) {
     sub = String(m.sub).replace(/^\/+|\/+$/g, '');
     if (!sub || sub.split('/').some(function (p) { return !p || p === '.' || p === '..'; })
-        || ['pdf', 'pin', 'unpin', 'move', 'room', 'new_task', 'promote', 'archive', 'unarchive', 'delete'].indexOf(m.act) === -1) {
+        || ['pdf', 'move', 'room', 'new_task', 'promote', 'archive', 'unarchive', 'delete'].indexOf(m.act) === -1) {
       projectSay(frame, m.id, { ok: false, error: 'Rouh will not change that subtask from here.' });
       return;
     }
@@ -5162,23 +5162,6 @@ function taskPageAct(frame, m) {
         ? { ok: true, text: String(got.text || '') }
         : { ok: false, error: (got && got.error) || 'It could not be read.' });
     });
-    return;
-  }
-  if (m.act === 'pin' || m.act === 'unpin') {
-    // The pin in the page's header: this task or step alone, pinned to the
-    // Control Room or taken off it (`rouh/pinning.py`). The page drew it
-    // already, so only a refusal has anything to say.
-    clockPost(FILING, { action: 'pin', folder: folder, on: m.act === 'pin' })
-      .then(function (answer) {
-        var out = answer.out || {};
-        if (!answer.ok || !out.ok) {
-          projectSay(frame, m.id, { ok: false, error: out.error || 'The pin could not be changed.' });
-          return;
-        }
-        projectSay(frame, m.id, { ok: true });
-      }).catch(function () {
-        projectSay(frame, m.id, { ok: false, error: 'Rouh could not be reached. Try again in a moment.' });
-      });
     return;
   }
   if (m.act === 'slack_unlink' || m.act === 'slack_remove') {
@@ -6517,8 +6500,7 @@ function renderCard(spec, older, stay) {
    - **Keep open**, at a desk, puts it on the canvas on purpose
      (`cardKeep`). Kept cards stay while new ones arrive in the chat,
      newest kept on top, each with Close; nothing closes or replaces one by
-     itself. Not called Pin: "Pin is associated these days with favorites",
-     and Pin is the Control Room's.
+     itself. Not called Pin: "Pin is associated these days with favorites".
 
    There is still exactly one of each card. It is moved between its place in
    the conversation, the drawer and the canvas, never drawn twice, and its

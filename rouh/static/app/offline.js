@@ -821,7 +821,10 @@ function warmTasks(part, room, before) {
     }
   }
   tasks.forEach(function (t) {
-    var mine = [framed(taskHref(t.rel)), '/api/workspace/task?rel=' + encodeURIComponent(t.rel)];
+    var mine = [framed(taskHref(t.rel))];
+    // A subtask in Active is a row of its own, read as a step; its task's line is what names it in the bar.
+    if (t.step) mine.push('/api/workspace/step?rel=' + encodeURIComponent(t.rel));
+    mine.push('/api/workspace/task?rel=' + encodeURIComponent(t.step ? t.task : t.rel));
     (t.pages || []).forEach(function (p) { mine.push(framed(pageHref(p))); });
     var loose = [];
     (t.step_list || []).forEach(function (s) {
@@ -839,6 +842,8 @@ function warmTasks(part, room, before) {
   return readUrls(urls, room ? room.budget - room.used : undefined).then(function (got) {
     OFF.meta.warmed = now;
     var wasMissing = had.missing || [];
+    // A subtask in Active is kept once, though its task may be in Active too, with the same pages.
+    keptUrls = keptUrls.filter(function (u, i) { return keptUrls.indexOf(u) === i && urls.indexOf(u) < 0; });
     got.missing = got.missing.concat(keptUrls.filter(function (u) { return wasMissing.indexOf(u) >= 0; }));
     keptUrls = keptUrls.filter(function (u) { return wasMissing.indexOf(u) < 0; });
     if (keptUrls.length && had.urls && had.urls.length) {

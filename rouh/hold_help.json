@@ -1100,8 +1100,7 @@
    "name": "Pin",
    "say": "Moves this chat to the top of your chat list with a pin mark so it stays in view; press again to unpin. It is only a marker and deletes or protects nothing.",
    "guide": [
-    "chat-threads",
-    "pin"
+    "chat-threads"
    ],
    "first": {
     "say": "Pins this chat to the top of your chats so it stays in view. It is only your own mark; nothing is deleted either way."
@@ -6583,9 +6582,8 @@
     "#rowMenuPin"
    ],
    "name": "Pin",
-   "say": "Pins this chat, run or task so it stays at the top of its list, above the unpinned ones. On a pinned row the item says Un-pin and unpins it.",
+   "say": "Pins this chat, run or project so it stays at the top of its list, above the unpinned ones. On a pinned row the item says Un-pin and unpins it.",
    "guide": [
-    "pin",
     "chat-threads"
    ],
    "first": {
@@ -6796,9 +6794,8 @@
     "#findPin"
    ],
    "name": "Pin",
-   "say": "Pins this search result so it stays at the top of its list in the left column. On something already pinned the item says Un-pin. Key 3 does the same.",
+   "say": "Pins this search result so it stays at the top of its own list. On something already pinned the item says Un-pin. Key 3 does the same. It is not on a task or a subtask: Active keeps those.",
    "guide": [
-    "pin",
     "search#Ask Rouh instead"
    ],
    "first": {

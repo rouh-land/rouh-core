@@ -687,7 +687,7 @@
       {
        "title": "A result and its menu",
        "text": [
-        "Press a result to open it here. Its three dots open a menu: Open, Open in new tab, Pin, Rename, and Delete where the thing can be deleted. Delete says what goes with it and asks first, because it cannot be undone."
+        "Press a result to open it here. Its three dots open a menu: Open, Open in new tab, Pin where the thing can be pinned (a task cannot), Rename, and Delete where the thing can be deleted. Delete says what goes with it and asks first, because it cannot be undone."
        ]
       },
       {
@@ -3435,35 +3435,11 @@
      "glyph": "folder"
     },
     {
-     "id": "pin",
-     "title": "Pin what you are working on",
-     "minutes": 2,
-     "summary": [
-      "Pin the few tasks you are on this week. A pinned task has an amber pin in the Task browser and stays in view there when the list hides others. It is also kept whole in the copy for when you are offline."
-     ],
-     "how": [
-      "Say which task to pin, by name or number. Or press Pin at the top of its page.",
-      "Ask what is pinned to hear the list.",
-      "Unpin a task when it is done."
-     ],
-     "says": [
-      "Pin the offsite task.",
-      "What is pinned?"
-     ],
-     "open": {
-      "label": "Task browser",
-      "href": "/tasks"
-     },
-     "detect": "pinned",
-     "talk": true,
-     "glyph": "pin"
-    },
-    {
      "id": "active",
      "title": "Keep your work in Active",
      "minutes": 2,
      "summary": [
-      "Active keeps the chats, tasks and runs you are on now, each group in a slot you open with one press; a slot that holds several lists them by name first. At a computer the slots stand in a bar down the left edge; on a phone they are in the menu, under Active."
+      "Active keeps the chats, tasks and runs you are on now, each group in a slot you open with one press; a slot that holds several lists them by name first. At a computer the slots stand in a bar down the left edge; on a phone they are in the menu, under Active. The tasks and subtasks in it are also the ones Make the copy now, on the Offline page, keeps on your device to read with no internet."
      ],
      "sections": [
       {
@@ -3491,25 +3467,7 @@
       "href": "/control"
      },
      "talk": true,
-     "glyph": "pin"
-    },
-    {
-     "id": "pro-pins",
-     "title": "Pin this week's work",
-     "minutes": 1,
-     "tag": "Pro tip",
-     "summary": [
-      "Pin the few tasks you are on, so they stay in view in the Task browser."
-     ],
-     "how": [
-      "Say which tasks to pin and which to unpin, by number.",
-      "To keep chats, runs and tasks together, one press away, use Active instead."
-     ],
-     "says": [
-      "Pin 58 and unpin 19."
-     ],
-     "talk": true,
-     "glyph": "pin"
+     "glyph": "bolt"
     },
     {
      "id": "research",
@@ -3597,7 +3555,7 @@
      "glyph": "share"
     }
    ],
-   "topics": "Tasks, steps and their numbers like 58-02, pinning, Active, research, sharing"
+   "topics": "Tasks, steps and their numbers like 58-02, Active, research, sharing"
   },
   {
    "id": "delegate",
@@ -5586,7 +5544,7 @@
       {
        "title": "Offline",
        "text": [
-        "Make the copy now puts a copy on this device, encrypted, to read and act on with no connection: your calendar a month either side of today, 30 days of email, two weeks of chats, the tasks in Active and the pinned ones, your decisions, schedule, goals and quests. Rouh never makes it by itself, so press it before a flight. What you do offline waits in the outbox and goes to Rouh when the connection is back; Send the outbox now sends it at once. The copy is deleted when you sign out.",
+        "Make the copy now puts a copy on this device, encrypted, to read and act on with no connection: your calendar a month either side of today, 30 days of email, two weeks of chats, the tasks and subtasks in Active, your decisions, schedule, goals and quests. Rouh never makes it by itself, so press it before a flight. What you do offline waits in the outbox and goes to Rouh when the connection is back; Send the outbox now sends it at once. The copy is deleted when you sign out.",
         "While the connection is away, a small amber sign says so, with how many things wait to be sent; it turns green once it is back. If it says Evolving, your internet is fine: Rouh is starting again on a new version, usually for less than a minute. On battery power shows when the machine Rouh runs on has lost mains power."
        ]
       },
@@ -5753,6 +5711,7 @@
   "folder": "<path d=\"M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z\"/>",
   "steps": "<path d=\"M9 6h11M9 12h11M9 18h11\"/><path d=\"M4 5.5h1.5v2M4 11.5h2l-2 2h2M4 17h2v3H4M4 18.5h2\"/>",
   "pin": "<path d=\"M9 3h6l-1 6 3 3H7l3-3-1-6zM12 12v9\"/>",
+  "bolt": "<path d=\"M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z\"/>",
   "book": "<path d=\"M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z\"/><path d=\"M4 19a2 2 0 0 1 2-2h13M8 7h7M8 10.5h5\"/>",
   "share": "<circle cx=\"6\" cy=\"12\" r=\"2.5\"/><circle cx=\"18\" cy=\"6\" r=\"2.5\"/><circle cx=\"18\" cy=\"18\" r=\"2.5\"/><path d=\"M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6\"/>",
   "gear": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1\"/>",

@@ -283,7 +283,6 @@ class _TaskSnapshot:
             "title": row.title,
             "state": row.state,
             "folder": row.folder,
-            "pinned": bool(row.pinned),
             # Where its artifact is, so a press opens the finished thing
             # rather than a page listing it.
             "page": page,
@@ -324,8 +323,7 @@ class _TaskSnapshot:
         # work last moved, and a task counts whatever moved under it: filing a new
         # step into task 45 is task 45 being worked on, and a list that left it
         # where its own folder's date put it would bury the thing that just
-        # happened. The pin is still over the top of this, on the page, where
-        # every other list of the rail's puts it.
+        # happened.
         drawn.sort(key=lambda t: -t["changed_at"])
 
         # A project shows a dot when anything under it is unseen, however deep:
@@ -373,16 +371,15 @@ def snapshot() -> dict:
         projects = st.list_projects(limit=200)
 
     return {
-        # `pinned` is on every row because the rail draws the pinned ones
-        # first and puts the mark on them, and because the row menu has to
-        # know whether its first item reads Pin or Un-pin.
-        # `seen` is the other mark, and both dots are drawn from it: whether
+        # `seen` is a mark, and both dots are drawn from it: whether
         # the person has looked at this task since it stopped. A flag rather
         # than the clock behind it, because the question the page asks of it
         # is "is there anything here I have not seen". `new` beside it is the
         # same question asked of this row's artifact as well, which is what a
         # step has instead of stopping.
         "tasks": drawn,
+        # `pinned` is on a project because the Pinned section is drawn from
+        # it; a task is never pinned.
         # `folder` is what tells the two kinds of project apart: one of the
         # person's own projects for chats is a row and nothing else, and a
         # project of the workspace is a folder in the tree.

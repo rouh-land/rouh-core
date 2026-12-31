@@ -741,6 +741,28 @@ def _archived_folders() -> set[str]:
         return set()
 
 
+def _step_rows(base: Path, folder: Path, names: list[str]) -> list[dict]:
+    """These steps of one folder, newest first, each saying whether it is archived.
+
+    An archived step keeps its line, so the bar can still name it while it
+    is open, and says so: the menu of its siblings leaves it out (`runs.js`).
+    """
+    within = str(folder.relative_to(base)).replace(os.sep, "/")
+    said = listed_steps(folder)
+    shelved = _archived_folders()
+    out = [_step_row(base, within, name, said) for name in reversed(names)]
+    for step in out:
+        step["archived"] = step["rel"] in shelved
+    return out
+
+
+def step_detail(root, rel: str) -> tuple[dict, list[dict]]:
+    """One step, and the steps under it: what a device keeps of a subtask in Active (`offline.py`)."""
+    base = Path(root).resolve()
+    folder = _step_folder(base, rel)
+    return _step_rows(base, folder.parent, [folder.name])[0], _step_rows(base, folder, _steps_of(folder))
+
+
 def task_detail(root, rel: str) -> dict:
     """One task and its steps: the step level of the canvas's breadcrumb.
 
@@ -752,13 +774,7 @@ def task_detail(root, rel: str) -> dict:
     folder = _task_folder(base, rel)
     task_rel = str(folder.relative_to(base)).replace(os.sep, "/")
     names = _steps_of(folder)
-    said = listed_steps(folder)
-    steps = [_step_row(base, task_rel, name, said) for name in reversed(names)]
-    # An archived step keeps its line, so the bar can still name it while it
-    # is open, and says so: the menu of its siblings leaves it out (`runs.js`).
-    shelved = _archived_folders()
-    for step in steps:
-        step["archived"] = step["rel"] in shelved
+    steps = _step_rows(base, folder, names)
     found = _TASK_FOLDER.match(folder.name)
     return {
         "rel": task_rel,

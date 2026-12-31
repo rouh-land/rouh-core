@@ -1,4 +1,4 @@
-"""The registry's tools for numbered work: a chat made a task, a task or a step moved or renamed, a pin, and the Active
+"""The registry's tools for numbered work: a chat made a task, a task or a step moved or renamed, and the Active
 list.
 
 `TaskTools` is one of the parts `ToolRegistry` (`rouh/tools.py`) is made of. `_task_tools` declares its tools
@@ -42,10 +42,10 @@ NEW_PROJECT_SCHEMA = {
 
 
 class TaskTools:
-    """Tools that make, move, rename and pin the person's numbered work."""
+    """Tools that make, move and rename the person's numbered work."""
 
     def _task_tools(self) -> None:
-        """A task made, moved, renamed; a step moved; a pin; the Active list."""
+        """A task made, moved, renamed; a step moved; the Active list."""
         from ..tools import FAMILY
 
         self._own(
@@ -131,35 +131,6 @@ class TaskTools:
         # Move a step (night 25, `rouh/step_move.py`): a step into another task, or out, in words.
         self._own(step_move.TOOL_NAME, step_move.DESCRIPTION, step_move.SCHEMA, self._move_step,
                   brief=FAMILY["task_moves"])
-        self._own(
-            "pin",
-            "Pin a task or a step, unpin one, or say what is pinned, because they have "
-            "just asked: 'pin 58', 'prioritise 62 dash 18', 'unpin 19', 'pin this', "
-            "'what have I pinned'. A pin marks the task in the rail's Pinned section and "
-            "keeps it whole in the offline copy.\n\n"
-            "A pin is on exactly the one thing named, at any depth: a task (58), a step "
-            "(62-18), or a step inside a step (19-4-1). Pinning a step never needs its "
-            "task pinned, and unpinning a task never unpins a step pinned inside it, so "
-            "say only what changed. There is no limit on pins.\n\n"
-            "Give `what` the way they said it: a number such as 58, 62-18 or '62 dash 18', "
-            "or the words of a name, or leave it out for the task this chat is in. If a "
-            "name fits several, nothing changes and you are told which: ask them which "
-            "one. Only on the person's own words. Say what is pinned now, in a few words.",
-            {
-                "type": "object",
-                "properties": {
-                    "action": {"type": "string", "enum": ["pin", "unpin", "list"],
-                               "description": "pin, unpin, or list what is pinned."},
-                    "what": {"type": "string",
-                             "description": "The task or step: 58, 62-18, '62 dash 18', "
-                                            "19-4-1, or its name. Leave it out for the task "
-                                            "this chat is in, and for list."},
-                },
-                "required": ["action"],
-            },
-            self._pin,
-            brief=FAMILY["task_moves"],
-        )
         # The Active list, read and changed from any chat (`rouh/activelist.py`).
         self._own(activelist.TOOL, activelist.DESCRIPTION, activelist.SCHEMA, self._active_list,
                   area="tasks", brief="The Active list: what is on it and what each is doing; add, edit, move, done, undo")
@@ -255,52 +226,6 @@ class TaskTools:
         return (f" There was no such project yet, so {home.choice.name} was made in "
                 f"{home.choice.column} for it: say so in a few words, and that it can be moved or "
                 "renamed.")
-
-    async def _pin(self, args, emit):
-        """Pin, unpin, or list the pins (`rouh/pinning.py`). Every tab is told at once, so the rail's
-        Pinned section and the task browser all draw the pin as it now is."""
-        from .. import pinning
-        from ..runtime import Hub, _announce_workspace, announce_objects, task_list
-
-        action = str(args.get("action") or "pin").strip().lower()
-
-        def pins_now() -> str:
-            got = pinning.listing()
-            if not got:
-                return "Nothing is pinned now."
-            lines = [f"- {p['number']} {p['title']}".replace("-  ", "- ")
-                     + (f" (a step of {p['in']})" if p.get("in") else "")
-                     + (" - done" if p["state"] == "done" else "")
-                     for p in got]
-            return f"Pinned now, {len(got)}:\n" + "\n".join(lines)
-
-        if action == "list":
-            return await asyncio.to_thread(pins_now)
-        if action not in ("pin", "unpin"):
-            return "That is not something the pin tool does: pin, unpin or list."
-        what = str(args.get("what") or "").strip()
-        if what:
-            found = await asyncio.to_thread(pinning.find, what)
-            if not found.get("ok"):
-                more = found.get("choices") or []
-                return (found.get("why") or "That could not be found.") + (
-                    " It could be: " + "; ".join(more) + "." if more else "") + " Nothing changed."
-            ident = found["id"]
-        else:
-            task = await asyncio.to_thread(conversations.task_of, self.memory.answering_chat())
-            if task is None:
-                return ("This chat is not a task, so say which task or step to "
-                        f"{action}, by number. Nothing changed.")
-            ident = task.id
-        done = await asyncio.to_thread(pinning.pin, ident, action == "pin")
-        if not done.get("ok"):
-            return (done.get("why") or "The pin could not be written down.") + " Nothing changed."
-        for tell in (announce_objects, _announce_workspace):
-            with contextlib.suppress(Exception):
-                await tell()
-        with contextlib.suppress(Exception):
-            await Hub.broadcast({"type": "tasks", "tasks": await task_list()})
-        return f"{done['did']}.\n" + await asyncio.to_thread(pins_now)
 
     async def _active_list(self, args, emit):
         """The person's Active list read or changed, every open tab told (`rouh/activelist.py`)."""

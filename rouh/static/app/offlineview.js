@@ -180,7 +180,7 @@ function statusCard() {
   var left = KINDS.filter(function (k) { return (OFF.meta.parts[k.id] || {}).left; });
   card.appendChild(el('p', 'off-line', 'This ' + OFF.device.name + ' keeps a copy for when there is no '
     + 'connection: the calendar a month either side of today, thirty days of email, two weeks of chats with all '
-    + 'their sub-chats, every task in Active and every pinned one, but not the archived ones, the decisions, and '
+    + 'their sub-chats, every task and subtask in Active, but not the archived ones, the decisions, and '
     + 'all of Clockwork (Schedule), the goals and the quests. It is made only when you press Make the copy now.'));
   var last = el('p', 'off-line off-last');
   if (OFF.refreshing) {
@@ -391,6 +391,14 @@ function said(entry) {
 
 /* ---------------------------------------------------------------- tasks */
 
+/** Where a task is in Active: its group's emoji and name, or the emoji alone for a group named after the
+    task itself, whose name is on the line already. @param {any} t @returns {string} */
+function groupSaid(t) {
+  var said = String(t.cluster || ''), at = said.indexOf(' ');
+  var word = said.slice(at + 1);
+  return at > 0 && (word === t.name || word === t.number + ' ' + t.name) ? said.slice(0, at) : said;
+}
+
 function tasksTab() {
   var wrap = el('div', 'off-sec');
   var part = OFF.parts.tasks;
@@ -412,14 +420,14 @@ function tasksTab() {
   browse.addEventListener('click', function () { offlineClose(); goToAddress('/tasks'); });
   acts.appendChild(browse);
   var whole = tasks.filter(function (x) { return x.whole; }).length;
-  acts.appendChild(el('span', 'off-hint', whole + ' of ' + tasks.length + ' tasks whole on this device: every one in '
-    + 'Active, and every pinned one.'));
+  acts.appendChild(el('span', 'off-hint', whole + ' of ' + tasks.length + ' saved to read offline: the tasks and '
+    + 'subtasks in Active. To save another, press Add to Active on its page, then make the copy again.'));
   wrap.appendChild(acts);
   if (part.why) wrap.appendChild(el('p', 'off-hint', part.why));
   if (OFFV.composing) wrap.appendChild(newTaskForm());
-  // The ones kept whole first, pinned first among them, then the rest by when they moved.
+  // The ones kept whole first, then the rest by when they moved.
   var sorted = tasks.slice().sort(function (a, b) {
-    return (b.whole ? 1 : 0) - (a.whole ? 1 : 0) || (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)
+    return (b.whole ? 1 : 0) - (a.whole ? 1 : 0)
       || (b.changed || 0) - (a.changed || 0);
   });
   var list = el('ul', 'off-list');
@@ -429,8 +437,8 @@ function tasksTab() {
     b.type = 'button';
     b.appendChild(el('span', 'off-num', t.number != null ? String(t.number) : ''));
     var main = el('span', 'off-main');
-    main.appendChild(el('span', 'off-title', (t.pinned ? '★ ' : '') + t.name));
-    main.appendChild(el('span', 'off-sub', [t.project, t.status, t.whole ? t.cluster : ''].filter(Boolean).join(' · ')));
+    main.appendChild(el('span', 'off-title', t.name));
+    main.appendChild(el('span', 'off-sub', [t.project, t.status, t.whole ? groupSaid(t) : ''].filter(Boolean).join(' · ')));
     b.appendChild(main);
     if (!t.whole) b.appendChild(el('span', 'off-badge off-not', 'Not available offline'));
     b.addEventListener('click', function () { OFFV.item = t.rel; OFFV.editing = ''; drawTab(); });
@@ -468,7 +476,7 @@ function taskOne(t) {
   wrap.appendChild(el('p', 'off-line', [t.project, t.status, t.said].filter(Boolean).join(' · ')));
   if (!t.whole) {
     wrap.appendChild(empty('Not available offline. Only its name, status and project are on this device: it is '
-      + 'not in Active, and it is not pinned.'));
+      + 'not in Active.'));
     return wrap;
   }
   var acts = el('div', 'off-acts');
@@ -477,10 +485,14 @@ function taskOne(t) {
   open.type = 'button';
   open.addEventListener('click', function () { offlineClose(); goToAddress('/task/' + t.rel); });
   acts.appendChild(open);
-  if (t.cluster) acts.appendChild(el('span', 'off-hint', 'In Active: ' + t.cluster));
+  if (t.cluster) acts.appendChild(el('span', 'off-hint', 'In Active: ' + groupSaid(t)));
   wrap.appendChild(acts);
   var where = (t.number != null ? t.number + '. ' : '') + t.name;
   (t.notes || []).forEach(function (n) { wrap.appendChild(noteBlock(n, where)); });
+  if (t.words) {
+    wrap.appendChild(el('p', 'off-hint', 'The page’s words, to read. Open its page for the page itself.'));
+    wrap.appendChild(el('div', 'off-text', t.words));
+  }
   var steps = t.step_list || [];
   if (steps.length) {
     wrap.appendChild(el('h5', 'off-h3', 'Steps'));
@@ -1338,9 +1350,10 @@ function drawFound() {
   var p = OFF.parts;
   ((p.tasks && p.tasks.tasks) || []).forEach(function (t) {
     var notes = (t.notes || []).map(function (n) { return n.text; }).join(' ')
-      + (t.step_list || []).map(function (s) { return [s.title, s.note && s.note.text, s.words].join(' '); }).join(' ');
+      + (t.step_list || []).map(function (s) { return [s.title, s.note && s.note.text, s.words].join(' '); }).join(' ')
+      + ' ' + (t.words || '');
     if (hit([t.number, t.name, t.said, t.status, notes].join(' '))) {
-      found.push({ tab: 'tasks', item: t.rel, title: (t.number != null ? t.number + '. ' : '') + t.name, sub: 'Task', text: notes });
+      found.push({ tab: 'tasks', item: t.rel, title: (t.number != null ? t.number + '. ' : '') + t.name, sub: t.step ? 'Subtask' : 'Task', text: notes });
     }
   });
   ((p.mail && p.mail.messages) || []).forEach(function (m) {

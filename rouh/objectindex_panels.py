@@ -27,8 +27,8 @@ from . import addressing, objects, pages, waiting
 from .objectindex_panels_files import (  # noqa: F401
     DOWNLOAD_ICON, _download, _file_line, _file_word, _folder_empty, _folder_item, folder_dots)
 from .objectindex_panels_menus import (  # noqa: F401
-    PIN_SVG, UPLOAD_SVG, WHOSE_ITEMS, _PDF_ITEMS, _chat_line, _dots_line, _dots_menu, _item_acts,
-    _item_line, _menu_item, _pin_button, _subtask_dots, _task_dots, _upload_button, _whose_items)
+    UPLOAD_SVG, WHOSE_ITEMS, _PDF_ITEMS, _chat_line, _dots_line, _dots_menu, _item_acts,
+    _item_line, _menu_item, _subtask_dots, _task_dots, _upload_button, _whose_items)
 from .objectindex_panels_sections import (  # noqa: F401
     ARCHIVED_PILL, SLACK_MARK, _decision_mount, _decision_of, _for_pill, _sent_up, _sent_up_row,
     _silo_chips, _slack_section, _sources_section, slack_line)

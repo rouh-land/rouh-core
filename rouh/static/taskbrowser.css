@@ -22,7 +22,7 @@
    and a task's steps under it, and their steps under them, in the browser. */
 --branch-rule:2px solid color-mix(in srgb,var(--cat-teal) 35%,transparent);
 /* How many steps a task or a step has, after its number: a soft amber, apart
-   from the grey number and the white name, and quieter than the pin's. */
+   from the grey number and the white name, and quiet. */
 --count:#cfae6c;
 --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,ui-sans-serif,sans-serif;
 --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
@@ -248,35 +248,21 @@ background:none;color:var(--subtle);padding:0;cursor:pointer;opacity:0;transitio
 .arch:hover{color:var(--copy);border-color:var(--border-strong);background:var(--bg)}
 .arch[data-out="true"]{opacity:.75}
 .arch[data-out="true"]:hover{color:var(--primary);border-color:color-mix(in srgb,var(--primary) 50%,var(--border))}
-/* The pin and the three dots share the last place on a task's line. */
+/* The last place on a task's line: its three dots, and in demo mode its eye. */
 .racts{display:inline-flex;align-items:center;gap:2px}
 /* The three dots, opening the task's menu (`rowMenu`): there on the line the
-   pointer or the keyboard is on, as the pin is. */
+   pointer or the keyboard is on. */
 .dots{width:26px;height:26px;display:grid;place-items:center;border:1px solid transparent;border-radius:6px;
 background:none;color:var(--subtle);padding:0;cursor:pointer;opacity:0;transition:opacity .12s,color .12s;flex:none}
 .dots .ic{width:16px;height:16px}
 .row:hover > .racts .dots,.row.on > .racts .dots,.dots:focus-visible{opacity:1}
 .dots:hover{color:var(--copy);border-color:var(--border-strong);background:var(--bg)}
 @media (hover:none){.dots{opacity:.7}}
-/* The pin (`pinButton`): on a task's line and on each step's. Amber, with its
-   head filled, and always there on one that is pinned; on the others only on
-   the line the pointer or the keyboard is on, as the archive box is. */
-.pin{width:26px;height:26px;display:grid;place-items:center;border:1px solid transparent;border-radius:6px;
-background:none;color:var(--subtle);padding:0;cursor:pointer;opacity:0;transition:opacity .12s,color .12s;flex:none}
-.pin .ic{width:15px;height:15px}
-.row:hover > .racts .pin,.row.on > .racts .pin,.sline:hover > .pin,
-.pin:focus-visible{opacity:1}
-.pin:hover{color:var(--copy);border-color:var(--border-strong);background:var(--bg)}
-.pin[aria-pressed="true"]{opacity:1;color:var(--cat-amber)}
-.pin[aria-pressed="true"] .pin-head{fill:currentColor}
-.pin[aria-pressed="true"]:hover{color:var(--cat-amber);border-color:color-mix(in srgb,var(--cat-amber) 50%,var(--border))}
 /* A step's line, and under it its own steps (`lines` in taskbrowser.js). */
 li.br{display:block;min-width:0}
 .sline{display:flex;align-items:center;gap:2px;min-width:0}
 .sline:hover > .arch,.sline:hover > .dots,.sline > .dots:focus-visible{opacity:1}
 .sline > .sub,.sline > .pg{flex:1 1 auto;min-width:0}
-@media (hover:none){.pin{opacity:.7}}
-.readonly .pin{display:none}
 @media (hover:none){.arch{opacity:.7}}
 .readonly .arch{display:none}
 /* The Archive's button, last in the bar and apart from the projects, and the
@@ -1352,8 +1338,8 @@ display:flex;align-items:center;justify-content:center}
 /* A task's and a subtask's three dots: Rename and Delete (`_task_dots`), level
    with the name at the right of it, after the date it last changed. */
 .obar{position:relative;flex:none;margin:6px -6px 0 -8px;z-index:12;display:flex;align-items:center;gap:4px}
-/* The pin before the dots (`_pin_button`): Pin, or Pinned in amber with its
-   head filled, on every task and subtask page. One press either way. */
+/* The buttons before the dots: Add to Active (`_room_button`) and Upload
+   (`_upload_button`), on every task and subtask page. */
 .opin{height:32px;display:inline-flex;align-items:center;gap:6px;padding:0 10px 0 8px;border-radius:9px;
 border:1px solid var(--border);background:none;color:var(--muted);font:inherit;font-size:12.5px;
 font-weight:560;cursor:pointer;white-space:nowrap}
@@ -1361,7 +1347,6 @@ font-weight:560;cursor:pointer;white-space:nowrap}
 .opin:hover{background:var(--chip);border-color:var(--border-strong);color:var(--copy)}
 .opin[aria-pressed="true"]{color:var(--cat-amber);border-color:color-mix(in srgb,var(--cat-amber) 45%,var(--border));
 background:color-mix(in srgb,var(--cat-amber) 10%,transparent)}
-.opin[aria-pressed="true"] .pin-head{fill:currentColor}
 .opin[aria-pressed="true"]:hover{background:color-mix(in srgb,var(--cat-amber) 16%,transparent)}
 .opin:disabled{cursor:progress}
 .opin:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
@@ -2173,7 +2158,7 @@ border:1px solid var(--border-strong);background:var(--surface);color:var(--copy
 .fdconfirm h2{font-size:18px;margin:0 0 8px;font-weight:650;letter-spacing:-.01em;overflow-wrap:anywhere}
 .fdconfirm p{margin:0 0 18px;color:var(--muted);font-size:14px}
 .fdconfirm-acts{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
-/* On a phone a folder's dots stay beside its name: unlike a task's, there is no date or pin to
+/* On a phone a folder's dots stay beside its name: unlike a task's, there is no date to
    make a line of their own with. */
 @media (max-width:560px){
   .otitle:has(>#fdBar){flex-wrap:nowrap}
@@ -2181,7 +2166,7 @@ border:1px solid var(--border-strong);background:var(--surface);color:var(--copy
   .otitle:has(>#fdBar)>.obar{margin:0 -6px 0 0}
 }
 
-/* Add to Active, beside Upload and the pin and on each subtask's card
+/* Add to Active, beside Upload and on each subtask's card
    (`objectindex_panels._room_button`, `taskpage.js`), as on a chat's and a run's head (`.cr-active-btn`,
    app.css): grey with a bolt while it is in no group, filled bright blue with its group's icon once it is. */
 .tk-room[hidden]{display:none}
@@ -2192,18 +2177,17 @@ border:1px solid var(--border-strong);background:var(--surface);color:var(--copy
 .tk-room.held,.tk-room.held:hover{color:var(--on-fg);background:var(--primary);border-color:var(--primary)}
 .tk-room.held:hover{filter:brightness(1.08)}
 /* No words, a circle with a finger's room around it: on a subtask's card, where they would repeat down the
-   list, and on a phone. Held, the bolt stays before the group's icon there, so it still says Active. */
+   list. Held, the bolt stays before the group's icon there, so it still says Active. The page's own button
+   keeps its words on a phone too since 31 December 2026: it is the one way to keep a task close now that a
+   task has no pin, and a bare bolt was not found. */
 .tk-room-s{position:relative;width:36px;height:36px;padding:0;justify-content:center}
 .tk-room-s .opin-w{display:none}
 .tk-room-s::after{content:'';position:absolute;inset:-4px}
 .tk-room-s:has(.tk-room-icon){width:auto;padding:0 10px 0 8px}
 .tk-room-s .tk-room-face>.ic{display:block}
 @media (max-width:560px){
-  .tk-room{position:relative;width:36px;height:36px;padding:0;justify-content:center}
-  .tk-room .opin-w{display:none}
-  .tk-room::after{content:'';position:absolute;inset:-4px}
-  .tk-room:has(.tk-room-icon){width:auto;padding:0 10px 0 8px}
-  .tk-room .tk-room-face>.ic{display:block}
+  .obar .tk-room{position:relative}
+  .obar .tk-room::after{content:'';position:absolute;inset:-6px 0}
 }
 .srow .tk-room{position:relative;z-index:1}
 .srow.sdotted:has(>.tk-room){grid-template-columns:minmax(0,1fr) auto auto auto auto}

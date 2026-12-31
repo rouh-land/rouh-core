@@ -1,6 +1,6 @@
 """The buttons, three dots and menus of a task's own page.
 
-The header's pin, Upload, Add to Active and three dots with everything in their
+The header's Upload, Add to Active and three dots with everything in their
 menu, and the three dots at the end of each line on the page: a file's, a
 page's, a chat's and a subtask's. A working folder's are in
 `objectindex_panels_files.py`. Every function here gives back markup and writes
@@ -14,36 +14,11 @@ from . import task_origin
 from .objectindex_rows import _its_emoji
 
 
-#: The pin: the same drawing as the pin in Rouh's menus (`menu.js`), with its
-#: head closed so a pinned one can be filled in.
-PIN_SVG = ('<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" '
-           'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '
-           'stroke-linejoin="round"><path class="pin-head" '
-           'd="M10 3.5V9l-3 3v1.5h10V12l-3-3V3.5z"/><path d="M9 3.5h6"/>'
-           '<path d="M12 13.5v7"/></svg>')
-
-#: An arrow up out of a tray: Upload, beside the pin (`_upload_button`).
+#: An arrow up out of a tray: Upload (`_upload_button`).
 UPLOAD_SVG = ('<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" '
               'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '
               'stroke-linejoin="round"><path d="M12 15V4.5"/><path d="M7.5 9 12 4.5 16.5 9"/>'
               '<path d="M4.5 14.5v4a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-4"/></svg>')
-
-
-def _pin_button(called: str, pinned: bool) -> str:
-    """The pin in the header of a task's or a subtask's own page: one press
-    pins it to the Control Room, and one more unpins it (`rouh/pinning.py`).
-
-    Petar, 29 September 2026: in the header of every task page and every step
-    page, and not in the three dots, which are for rarer things. It pins this
-    one and nothing above or below it."""
-    what = "subtask" if called == "Subtask" else "task"
-    says = (f"Pinned. Press to unpin this {what}" if pinned
-            else f"Pin this {what}, so it stays in view in the Task browser")
-    return (f'<button type="button" class="opin" id="tkPin" '
-            f'aria-pressed="{"true" if pinned else "false"}" '
-            f'aria-label="{"Unpin" if pinned else "Pin"}" '
-            f'title="{says}">{PIN_SVG}'
-            f'<span class="opin-w">{"Pinned" if pinned else "Pin"}</span></button>')
 
 
 #: Active's glyph, as on its box in the rail (`rouh/genes`, GROUPS "control").
@@ -53,7 +28,7 @@ ROOM_SVG = ('<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" 
 
 
 def _room_button(what: str, sub: str = "", title: str = "", small: bool = False) -> str:
-    """The Control room button on a task's or a subtask's own page, beside Upload and the pin,
+    """The Control room button on a task's or a subtask's own page, beside Upload,
     and on each subtask's card on its task's page (``sub``, its folder under this one).
 
     Petar, 13 December 2026: "Rather we should think of how to make it obvious from the chat and
@@ -71,7 +46,7 @@ def _room_button(what: str, sub: str = "", title: str = "", small: bool = False)
 
 
 def _upload_button(called: str) -> str:
-    """Upload, in the header of a task's or a subtask's own page, before the pin.
+    """Upload, in the header of a task's or a subtask's own page, before the three dots.
 
     A button of its own rather than an item in the three dots, which are for
     rarer things: it is the one way a file gets onto the task, and Petar asked
@@ -85,7 +60,7 @@ def _upload_button(called: str) -> str:
             f'<span class="opin-w">Upload</span></button>')
 
 
-def _task_dots(called: str, shelved: bool = False, pinned: bool = False,
+def _task_dots(called: str, shelved: bool = False,
                uploads: bool = False, made_for=None, page: str = "") -> str:
     """The three dots at the right of a task's or a subtask's name, and their
     menu: Rename, Move, Archive (or Unarchive, when it is archived), whose task
@@ -115,16 +90,17 @@ def _task_dots(called: str, shelved: bool = False, pinned: bool = False,
     dialog, which names the task and says what goes with it before anything
     does (`owning.plan`).
 
-    The pin sits before the dots, one press, never in the menu
-    (`_pin_button`), and Upload before the pin, for a task or a subtask that
-    has a row to keep its files under (`_upload_button`).
+    Upload sits before the dots, for a task or a subtask that has a row to
+    keep its files under (`_upload_button`), and Add to Active before it. A
+    Pin sat here too until 31 December 2026, when Petar had it taken out:
+    Active is where work he is on is kept.
 
     Drawn hidden, and shown by `taskpage.js` when Rouh is around the page to
     hand the press to: at the page's own address nothing can be changed.
     """
     what = "subtask" if called == "Subtask" else "task"
     up = _upload_button(called) if uploads else ""
-    return (f'<div class="obar" id="tkBar" hidden>{_room_button(what)}{up}{_pin_button(called, pinned)}'
+    return (f'<div class="obar" id="tkBar" hidden>{_room_button(what)}{up}'
             f'<button type="button" class="odots" id="tkMore" aria-haspopup="menu" '
             f'aria-expanded="false" aria-controls="tkMenu" '
             f'aria-label="What to do with this {what}" '
@@ -317,8 +293,8 @@ def _chat_line(row: str, chat, person) -> str:
 
 def _subtask_dots(one: dict, rel: str, person) -> str:
     """A subtask's own three dots on its task's page, before its arrow: a PDF of the page it
-    built, and what its dots on its own page offer that make sense from here (Pin, Move, Put in
-    Control room, Archive, Delete; `_task_dots`). Renaming stays on its own page, where its name is.
+    built, and what its dots on its own page offer that make sense from here (Move, Add to
+    Active, Archive, Delete; `_task_dots`). Renaming stays on its own page, where its name is.
 
     Petar, 15 October 2026 (fr_e8be3507d4d6): "Subtasks can have at least the dots if not pdf".
     Only for a subtask whose folder is inside this level's, which is how Rouh finds it again from
@@ -331,10 +307,8 @@ def _subtask_dots(one: dict, rel: str, person) -> str:
     parts = []
     if page and _item_acts(page, person):
         parts.append(_PDF_ITEMS.format(what="subtask's page"))
-    pinned, shelved = bool(one.get("pinned")), bool(one.get("archived"))
-    parts.append(_menu_item("unpin" if pinned else "pin", "unpin" if pinned else "pin",
-                            "Un-pin" if pinned else "Pin")
-                 + _menu_item("move", "move", "Move")
+    shelved = bool(one.get("archived"))
+    parts.append(_menu_item("move", "move", "Move")
                  # Into the Control room, as from its own page's dots (`_task_dots`).
                  + _menu_item("room", "bolt", "Add to Active")
                  + _move_out_items("Subtask")

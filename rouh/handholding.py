@@ -274,7 +274,6 @@ def _checks(who) -> dict:
         "repeat": (lambda: Reminder.objects.filter(**me, kind__in=("remind", "do"))
                    .exclude(repeat="once").exists(), "Something of yours is on repeat in Clockwork."),
         "task": (lambda: Task.objects.filter(number__isnull=False).exists(), "You have a task."),
-        "pinned": (lambda: Task.objects.filter(pinned=True).exists(), "You have pinned a task."),
         "goal": (lambda: Task.objects.filter(meta__tags__contains=["goal"]).exists(), "You have a goal."),
         "run": (lambda: Run.objects.exists(), "Rouh has run work in the background for you."),
         "decision": (lambda: Decision.objects.filter(**me, status__in=("answered", "applied")).exists(),
@@ -496,7 +495,7 @@ def remembers(who) -> dict | None:
 
 
 #: The detectors that see something that exists, not something this person did: never a tick by themselves.
-ALREADY_THERE = frozenset({"task", "pinned", "goal", "run", "artifact"})
+ALREADY_THERE = frozenset({"task", "goal", "run", "artifact"})
 
 
 def _detector(lesson: str) -> str:

@@ -352,7 +352,7 @@
                      icon: face ? (face.textContent || '').trim() : '' });
       });
     }
-    /* The Control room button, beside Upload and the pin and on each subtask's card
+    /* The Control room button, beside Upload and on each subtask's card
        (`objectindex_panels._room_button`). Petar, 13 December 2026: "make it obvious from the
        chat and content that those can be added to control room." A press is the same as Put in
        Control room in the dots; Rouh says which slot holds each one (`rouh-room-held`), and the
@@ -460,8 +460,8 @@
      pdf". Each line says what it is - `data-item` a file in this task,
      `data-chat` a chat, `data-sub` a subtask's folder under this one - and
      every item of its menu hands its `data-act` up with that, for Rouh to do
-     to the thing the line names (`taskPageAct` in app.js). A Pin is drawn as
-     Un-pin once Rouh has done it, and back. */
+     to the thing the line names (`taskPageAct` in app.js). A chat's Pin is
+     drawn as Un-pin once Rouh has done it, and back. */
   /* Check sources, at the end of a page's line under Sources
      (`objectindex._sources_section`). Petar, 17 October 2026
      (fr_563bcb1bdb26): "make the check sources off by default and on demand
@@ -609,31 +609,7 @@
     field.select();
   }
 
-  /* The pin, before the three dots: one press pins this task or subtask to
-     the Control Room, one more unpins it (`rouh/pinning.py`). Petar, 29
-     September 2026: in the header of every task and step page, not in the
-     menu. It is drawn at once and put back if Rouh says no; it pins this
-     one only, never the task above it or the steps under it. */
-  var tkPin = document.getElementById('tkPin');
-  if (tkPin && tkBar && !tkBar.hidden) {
-    var drawPin = function (on) {
-      tkPin.setAttribute('aria-pressed', on ? 'true' : 'false');
-      tkPin.setAttribute('aria-label', on ? 'Unpin' : 'Pin');
-      tkPin.title = on ? 'Pinned. Press to unpin' : 'Pin, so it stays in view in the Task browser';
-      tkPin.querySelector('.opin-w').textContent = on ? 'Pinned' : 'Pin';
-    };
-    tkPin.addEventListener('click', function () {
-      var on = tkPin.getAttribute('aria-pressed') !== 'true';
-      drawPin(on);
-      tkPin.disabled = true;
-      tell(TASK, { act: on ? 'pin' : 'unpin' }, function () {
-        drawPin(!on);
-        tkPin.disabled = false;
-      }, function () { tkPin.disabled = false; });
-    });
-  }
-
-  /* Upload, before the pin: files onto this task or subtask, from the
+  /* Upload, before the three dots: files onto this task or subtask, from the
      browser's own picker, several at once (`objectindex._upload_button`).
 
      Petar, 15 October 2026 (fr_f79f49b86538): "when I open a task, please

@@ -100,7 +100,6 @@ summary
 .tw
 .racts
 .dots
-.pin
 .tmark
 .c
 .lab .eye
@@ -251,10 +250,10 @@ _FRAME_SCRIPT = (
     "for(var i=0;i<t.length;i++){t[i].setAttribute('data-demo-title','');t[i].removeAttribute('title');t[i].removeAttribute('data-about')}"
     "var f=document.querySelectorAll('input,textarea,form');"
     "for(var j=0;j<f.length;j++)f[j].setAttribute('autocomplete','off')}}"
-    # A task's or a step's own page: Show in demo beside its pin, one press to show it to the
+    # A task's or a step's own page: Show in demo before its three dots, one press to show it to the
     # audience as it is now, another to hide it again (`rouh/demo.py`).
-    "function eye(){var pin=document.getElementById('tkPin'),n=%s;"
-    "if(!pin||!n||document.getElementById('tkDemo'))return;var on=d.hasAttribute('data-demo-ok');"
+    "function eye(){var dots=document.getElementById('tkMore'),n=%s;"
+    "if(!dots||!n||document.getElementById('tkDemo'))return;var on=d.hasAttribute('data-demo-ok');"
     "var b=document.createElement('button');b.type='button';b.id='tkDemo';b.className='opin';"
     "b.setAttribute('data-ui','');b.setAttribute('aria-pressed',on?'true':'false');"
     "b.innerHTML='<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" aria-hidden=\"true\" fill=\"none\" "
@@ -265,7 +264,7 @@ _FRAME_SCRIPT = (
     "if(on)b.style.color='#b57bff';"
     "b.addEventListener('click',function(){b.disabled=true;try{parent.postMessage({type:'rouh-page-demo',"
     "act:on?'unapprove':'approve',kind:n.indexOf('-')>0?'step':'task',ref:n},'*')}catch(e){}});"
-    "pin.parentNode.insertBefore(b,pin)}"
+    "dots.parentNode.insertBefore(b,dots)}"
     "document.addEventListener('DOMContentLoaded',function(){plain();eye();"
     "new MutationObserver(plain).observe(document.documentElement,{subtree:true,childList:true,"
     "attributes:true,attributeFilter:['title','data-about']})});"
