@@ -1720,6 +1720,27 @@ ORB_CORNFIELD = "orb_cornfield"
 ORB_CORNFIELD_TITLE = "The open orb's music as Cornfield Chase, Hans Zimmer's piece, whose rights are not Rouh's"
 
 
+#: The switch for Active in the look called "Clearer status" (`CLEAR` in `rouh/static/app/controlslots.js` and the last
+#: part of `rouh/static/controlslots.css`): the Creator Rouh's owner's alone until he says it may go to every Rouh.
+ACTIVE_CLEAR = "active_clear"
+
+
+def _active_clear(request: HttpRequest) -> bool:
+    """Whether Active is drawn in its clearer look here. On the Creator Rouh its switch is written the first time a
+    page asks, so its owner finds it under Mutations' Other switches; anything that goes wrong is the look before."""
+    try:
+        from .. import creator_marks
+
+        me = who(request)
+        org = getattr(me, "org_id", None) or None
+        if not creator_marks.here(org):
+            return False
+        switches.register(ACTIVE_CLEAR, switches.CREATOR_OWN[ACTIVE_CLEAR], org_id=org)
+        return switches.on_for(ACTIVE_CLEAR, me)
+    except Exception:
+        return False
+
+
 def _orb_cornfield(request: HttpRequest) -> bool:
     """Whether the open orb plays the Cornfield Chase arrangement here: only once its switch has
     been turned on. It is made off the first time a page asks, so it is listed under Mutations'
@@ -1897,6 +1918,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "PLAINER": _plainer(request),
         # The open orb's music: Rouh's own, or the Cornfield Chase arrangement where its switch is on.
         "ORB_CORNFIELD": _orb_cornfield(request),
+        # Active in its clearer look, on the Creator Rouh first (`switches.CREATOR_OWN`).
+        "ACTIVE_CLEAR": _active_clear(request),
         # When the chats have no AI service at all, the standard chat says so in plain words, with
         # one button to set it up and what it costs (`providerkeys.chat_setup`, review 51).
         "CHATS_NEED_KEY": _chats_need_key(request),

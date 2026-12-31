@@ -33,7 +33,9 @@
   /* The Active bar on a desk: the page's own gap, a circle as wide as every other bar (`--bar-w`,
      app.css), and the room of the ⋯, which stands in the middle of it, 20 px clear on both sides. */
   --crr-dots-room: 44px;
-  --crr-strip: calc(var(--gutter) + var(--bar-w) + var(--crr-dots-room));
+  /* The > stands left of the circle, in the page's own gap at the window's edge. */
+  --crr-chev-room: var(--gutter);
+  --crr-strip: calc(var(--crr-chev-room) + var(--bar-w) + var(--crr-dots-room));
 }
 /* Rouh is dark only today; the light values are in designs/control-room/HANDOFF.md for when it has one. */
 
@@ -245,7 +247,7 @@
    page, and the sign starts under it (Petar's screenshot, 30 December 2026: neither could be read). */
 .crr-shead {
   flex: 0 0 auto; box-sizing: border-box;
-  width: var(--bar-w); height: var(--bar-w); margin: var(--edge-t, var(--gutter)) 0 0 var(--gutter);
+  width: var(--bar-w); height: var(--bar-w); margin: var(--edge-t, var(--gutter)) 0 0 var(--crr-chev-room);
   display: flex; flex-direction: column; align-items: center; justify-content: space-between;
 }
 .crr-ssign { font-size: 12px; line-height: 14px; font-weight: 650; color: var(--text); white-space: nowrap; }
@@ -270,7 +272,7 @@
 .crr-sslot { position: relative; margin: 0; padding: 0; }
 .crr-sslot.dragging { opacity: 0.45; }
 .crr-sslot.drop-over { box-shadow: inset 0 2px 0 var(--accent); }
-.crr-srow { display: grid; grid-template-columns: var(--gutter) var(--bar-w) var(--crr-dots-room); align-items: center; }
+.crr-srow { display: grid; grid-template-columns: var(--crr-chev-room) var(--bar-w) var(--crr-dots-room); align-items: center; }
 .crr-sdots {
   height: var(--bar-w); padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
@@ -278,7 +280,7 @@
   cursor: pointer;
 }
 /* The > of an icon that opens a list, part of the icon's own button, in the gap at the window's edge. */
-.crr-schev { position: absolute; left: calc(-1 * var(--gutter)); top: 0; width: var(--gutter); height: 100%; display: inline-flex; align-items: center; justify-content: center; color: var(--text); }
+.crr-schev { position: absolute; left: calc(-1 * var(--crr-chev-room)); top: 0; width: var(--crr-chev-room); height: 100%; display: inline-flex; align-items: center; justify-content: center; color: var(--text); }
 .crr-schev svg { flex: 0 0 auto; width: 11px; height: 11px; }
 /* The whole of the room between the circle and the next bar presses the ⋯; what lights up is a
    smaller pill round the dots. */
@@ -325,7 +327,7 @@
   border: 2px solid var(--dim); border-radius: 16px;
 }
 /* The > moves clear of the ring. */
-.crr-sslot.here .crr-schev { left: calc(-1 * var(--gutter) - 2px); }
+.crr-sslot.here .crr-schev { left: calc(-1 * var(--crr-chev-room) - 2px); }
 :is(.crr-stile, .crr-shist, .crr-smore):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .crr-sdots:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
 /* One red number on the circle's shoulder: how many things in it need him. */
@@ -337,7 +339,7 @@
   box-shadow: 0 0 0 2px var(--sb-bg);
 }
 /* Under the circle, its status: the four stages per thing (`stageLine`). */
-.crr-slines { display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 6px 0 0 var(--gutter); width: var(--bar-w); }
+.crr-slines { display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 6px 0 0 var(--crr-chev-room); width: var(--bar-w); }
 .crr-slines .crr-line, .crr-scard-said .crr-line { grid-template-columns: repeat(4, 7px); }
 .crr-strip .crr-line i, .crr-scard .crr-line i { background: color-mix(in srgb, var(--dim) 60%, transparent); }
 .crr-strip .crr-line[data-how="going"] i.on, .crr-scard .crr-line[data-how="going"] i.on { background: var(--accent); opacity: .55; }
@@ -374,7 +376,7 @@
 
 /* What is out of view each way, at the end it points to: "↑ +N ●M" under the sign, "↓ +N ●M" at the foot,
    with History under it. */
-.crr-sfoot { flex: 0 0 auto; width: var(--bar-w); margin-left: var(--gutter); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 0 4px; }
+.crr-sfoot { flex: 0 0 auto; width: var(--bar-w); margin-left: var(--crr-chev-room); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 0 4px; }
 .crr-smore {
   flex: 0 0 auto;
   min-width: 44px; min-height: 30px; padding: 0 6px; white-space: nowrap;
@@ -679,3 +681,104 @@
   .crr-said-more { margin-left: 4px; white-space: nowrap; }
   .crr-open { gap: 7px; }
 }
+
+/* ---------------------------------------------------------------- the clearer look of Active */
+/* "Clearer status", which the owner picked on 31 December 2026 from four versions of his own bar (step 169-25), with
+   three changes of his: a bar for every job and never a "+3", a little less room round the ⋯ and a little more round
+   the >, and names on one line at the size they were. Only where the page says so (`_active_clear` in
+   rouh/web/views.py), so taking it back is its switch, or this part with what `CLEAR` guards in app/controlslots.js.
+   The same presses in the same places: filled shapes for thin outlines, and a status read without reading. */
+
+:root[data-active-look="clear"] {
+  --crr-dots-room: 36px;
+  --crr-chev-room: 16px;
+  /* The line of what is still to come, and of quiet. */
+  --crr-still: color-mix(in srgb, var(--dim) 58%, transparent);
+}
+
+/* One set of marks wherever a status is drawn (the bar, its card, the open list, the menu), told apart by shape as
+   well as colour: quiet a thin grey line, working a blue bar and then a line, done a green line, needs you a thick
+   amber bar, stopped a red block and then dots. */
+:root[data-active-look="clear"] .crr-line { align-items: center; gap: 0; grid-template-columns: repeat(4, 1fr); height: 7px; }
+:root[data-active-look="clear"] .crr-line[data-how] i { height: 2px; border-radius: 0; opacity: 1; background: var(--crr-still); }
+:root[data-active-look="clear"] .crr-line[data-how] i:first-child { border-radius: 3px 0 0 3px; }
+:root[data-active-look="clear"] .crr-line[data-how] i:nth-child(4) { border-radius: 0 3px 3px 0; }
+:root[data-active-look="clear"] .crr-line[data-how="done"] i { height: 3px; background: var(--good); }
+:root[data-active-look="clear"] .crr-line[data-how="turn"] i { height: 7px; background: var(--warn); }
+:root[data-active-look="clear"] .crr-line[data-how="going"] i:is(.on, .now) { height: 5px; background: var(--accent); }
+:root[data-active-look="clear"] .crr-line[data-how="going"] i.now { border-radius: 0 3px 3px 0; }
+:root[data-active-look="clear"] .crr-line[data-how="going"] i.now:first-child { border-radius: 3px; }
+:root[data-active-look="clear"] .crr-line[data-how="stopped"] i:is(.on, .now) { height: 7px; background: var(--bad); }
+:root[data-active-look="clear"] .crr-line[data-how="stopped"] i:not(.on, .now) { justify-self: center; width: 3px; height: 3px; border-radius: 50%; }
+:root[data-active-look="clear"] :is(.crr-spop, .crr-scard) .crr-line { width: 42px; }
+:root[data-active-look="clear"] :is(.crr-run, .crr-sub-open) > .crr-line { width: 30px; }
+
+/* Every job's bar under the picture (`statusBars`): as wide as the picture together, always in the room of two rows. */
+:root[data-active-look="clear"] :is(.crr-slines, .crr-bars) {
+  display: grid; grid-template-columns: repeat(var(--across, 1), minmax(0, 1fr)); align-content: start;
+  gap: 2px 3px; min-height: 12px;
+}
+:root[data-active-look="clear"] :is(.crr-slines, .crr-bars) .crr-line { width: auto; }
+/* Two rows: each bar a little lower. The first step is the widest, so work just begun is seen at this size too. */
+:root[data-active-look="clear"] :is([data-bars="row"], [data-bars="rows"], [data-bars="many"]) .crr-line { grid-template-columns: 2fr 1fr 1fr 1fr; }
+:root[data-active-look="clear"] :is([data-bars="rows"], [data-bars="many"]) .crr-line { height: 5px; }
+:root[data-active-look="clear"] :is([data-bars="rows"], [data-bars="many"]) .crr-line:is([data-how="turn"], [data-how="stopped"]) i:is(.on, .now) { height: 5px; }
+:root[data-active-look="clear"] :is([data-bars="row"], [data-bars="rows"]) .crr-line[data-how="stopped"] i:not(.on, .now) { width: 2px; height: 2px; }
+/* More than eight: too narrow for steps, so each says its state alone; how far it has got is in its card and list. */
+:root[data-active-look="clear"] [data-bars="many"] { column-gap: 2px; }
+:root[data-active-look="clear"] [data-bars="many"] .crr-line:is([data-how="going"], [data-how="stopped"]) i:not(.now) { display: none; }
+:root[data-active-look="clear"] [data-bars="many"] .crr-line i.now { grid-column: 1 / -1; border-radius: 1px; }
+
+/* The bar on a desk. */
+:root[data-active-look="clear"] .crr-slist { gap: 6px; }
+:root[data-active-look="clear"] .crr-slines { margin-top: 3px; }
+/* Clear of the open one's ring, and of nothing else: it moves nobody. */
+:root[data-active-look="clear"] .crr-sslot:is(.here, :has(.crr-stile:focus-visible)) .crr-slines { position: relative; top: 2px; }
+:root[data-active-look="clear"] .crr-stile .crr-tile { background: oklch(from var(--c) 0.5 c h); box-shadow: none; }
+:root[data-active-look="clear"] .crr-sslot[data-calm="still"] .crr-tile { background: oklch(from var(--c) 0.26 calc(c * 0.4) h); }
+:root[data-active-look="clear"] .crr-sslot[data-calm="over"] .crr-tile { background: oklch(from var(--c) 0.38 calc(c * 0.8) h); }
+:root[data-active-look="clear"] .crr-stile:is(:hover, :focus-visible, [aria-expanded="true"]) .crr-tile { background: oklch(from var(--c) 0.6 c h); }
+:root[data-active-look="clear"] .crr-sslot.here .crr-stile .crr-tile { border: 0; background: color-mix(in srgb, var(--c) 90%, #fff); box-shadow: none; }
+:root[data-active-look="clear"] .crr-sslot.here .crr-stile .crr-tile::after { inset: calc(-1 * var(--crr-ring)); border: 2.5px solid var(--text); border-radius: 16px; box-shadow: inset 0 0 0 2px var(--sb-bg); }
+:root[data-active-look="clear"] .crr-sbadge { top: -4px; right: -5px; min-width: 20px; height: 20px; border-radius: 10px; font-size: 12px; line-height: 20px; }
+/* The ⋯ of every icon steps back until its icon is pointed at or open. */
+:root[data-active-look="clear"] .crr-sdots { opacity: 0.45; }
+:root[data-active-look="clear"] :is(.crr-sslot:hover > .crr-srow > .crr-sdots, .crr-sslot.here > .crr-srow > .crr-sdots, .crr-sdots:focus-visible, .crr-sdots[aria-expanded="true"]) { opacity: 1; }
+@media (hover: none) { :root[data-active-look="clear"] .crr-sdots { opacity: 0.6; } }
+:root[data-active-look="clear"] .crr-smore { border-color: transparent; background: var(--panel-2); font-size: 12px; }
+:root[data-active-look="clear"] :is(.crr-spop, .crr-scard) { border-color: transparent; background: var(--panel-2); }
+:root[data-active-look="clear"] .crr-spop :is(.crr-sub-open, .crr-run):hover, :root[data-active-look="clear"] .crr-spop .crr-sub.here { background: color-mix(in srgb, var(--panel-2) 86%, #fff); }
+
+/* The card names every job: more than twelve stand in two columns, and more than
+   thirty-two on one line each, so it never runs off the screen. */
+:root[data-active-look="clear"] .crr-scard:has(.crr-scard-said > li:nth-child(13)) { max-width: min(620px, calc(100vw - var(--crr-strip) - 24px)); }
+:root[data-active-look="clear"] .crr-scard-said:has(> li:nth-child(13)) { display: block; columns: 2; column-gap: 18px; }
+:root[data-active-look="clear"] .crr-scard-said:has(> li:nth-child(13)) > li { break-inside: avoid; padding: 2px 0; }
+:root[data-active-look="clear"] .crr-scard-said:has(> li:nth-child(33)) > li > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The menu's list: the status under the picture, and its old column goes to the name. */
+.crr-stand { flex: 0 0 auto; display: flex; flex-direction: column; gap: 3px; }
+:root[data-active-look="clear"] .crr-stand .crr-tile { width: 34px; height: 34px; border-radius: 11px; background: oklch(from var(--c) 0.5 c h); box-shadow: none; }
+:root[data-active-look="clear"] .crr-slot[data-calm="still"] .crr-stand .crr-tile { background: oklch(from var(--c) 0.26 calc(c * 0.4) h); }
+:root[data-active-look="clear"] .crr-slot[data-calm="over"] .crr-stand .crr-tile { background: oklch(from var(--c) 0.38 calc(c * 0.8) h); }
+:root[data-active-look="clear"] .crr-stand .crr-emoji { font-size: 19px; }
+:root[data-active-look="clear"] .crr-bars { width: 34px; }
+:root[data-active-look="clear"] .crr-slot > .crr-open { padding-block: 2px; }
+/* A little more round the >, a little less round the ⋯, whose press is as wide as before and as tall as its row. */
+:root[data-active-look="clear"] .crr-chev { width: 16px; margin-right: -3px; }
+:root[data-active-look="clear"] .crr-slot > .crr-dots { position: relative; width: 22px; padding: 0; }
+:root[data-active-look="clear"] .crr-slot > .crr-dots svg { width: 14px; height: 14px; }
+:root[data-active-look="clear"] .crr-slot > .crr-dots::after { content: ""; position: absolute; inset: -8px -8px -8px 0; }
+/* The list reaches the panel's edge, so that press is not cut off where the list ends. */
+:root[data-active-look="clear"] .crr-slots { margin-right: -8px; padding-right: 8px; }
+
+/* What stands with it in the picture he picked: the menu's open group as the one solid thing, the spend beside the orb,
+   and the strips of the chats above, filled rather than outlined. */
+:root[data-active-look="clear"] .sb-rail { border-right-color: transparent; }
+:root[data-active-look="clear"] .sb-tab[aria-selected="true"] { background: var(--accent); }
+:root[data-active-look="clear"] .sb-tab[aria-selected="true"], :root[data-active-look="clear"] .sb-tab[aria-selected="true"] .sb-tab-glyph { color: var(--accent-ink); }
+:root[data-active-look="clear"] .orb-cost { background: var(--panel-2); }
+:root[data-active-look="clear"] .orb-cost:not(.near, .reached) { border-color: transparent; }
+:root[data-active-look="clear"] .col-chat.stripped .fork-pane.fork-strip { border-color: transparent; background: var(--panel); }
+:root[data-active-look="clear"] .col-chat.stripped .fork-pane.fork-strip:hover { background: var(--panel-2); }
+:root[data-active-look="clear"] .fork-strip-no { border-color: transparent; background: var(--panel-2); color: var(--text); font-family: inherit; font-size: 11.5px; }

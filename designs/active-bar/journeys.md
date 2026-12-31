@@ -170,3 +170,12 @@ Petar: "Some of those runs are old and outdated. We were supposed to have a mech
 | Something works, waits for me, or ended unseen | never leaves for this | yes |
 
 The rule adds one line to the one above: a seen, finished job that a later job or his own words overtook leaves. Which ones is read from the chat by a model (`rouh/outdated_runs.py`), only when the chat has gone on, and when in doubt the job stays. Nothing drawn changes.
+
+## 31 December 2026: the clearer look
+
+Petar picked "Clearer status" from four versions of this bar, with three changes: "instead of +3 if we have more than 3 run for a group, we should list all status bars", "slightly less spacing on the left and right of the context menu dots and maybe slightly more around the >", and "keep the main title one line like it is now ... Dint make font bigger to offset that gain".
+
+- "Which of my groups needs me, and how is each of its jobs?" Every job has its bar under the picture, told apart by shape and colour. 0 presses, 1 s.
+- "What are they called?" Resting on the icon: every job by name and state, however many. 0 presses.
+- "Open that one." One press, marked at once, as before.
+- On a phone, "which group is this?" The status is under the picture, so the name has a third more room on its one line. 0 presses.

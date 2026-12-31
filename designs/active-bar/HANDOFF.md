@@ -96,3 +96,9 @@ Rouh's own (app.css); the bar adds none. Light values for when Rouh has a light 
 - Petar, of the menu's "N more below" button on his iPad: "Remove that crappy bug, nothing looking button and add the one we have defined for all screen sizes". The menu's list (`#crRoomSlots`, below 900 px) now has the bar's own pills, made and worded by the same code (`arrowMake`, `arrowsSay`, `arrowsRoom`): "↑ +N ●M" in the middle over the list, "↓ +N ●M" in the middle under it, History below. **Replaced:** `#crRoomMore`, "4 more below · 1 your turn", beside History.
 - What counts is the 24 December rule: a slot counts once on the side its own row is out of view, and the things listed under it one by one where they run past an edge their slot does not. A red number counts what needs him on the row that says so (`data-turns` on the row), never twice.
 - Both keep their room while the list does not fit, and take none when it does. A finger has 44 px round the 30 px pill, on the bar too.
+
+## The clearer look (31 December 2026)
+
+On only where the page has `data-active-look="clear"`: the switch `active_clear` (`CREATOR_OWN` in rouh/switches.py), so it reaches no other Rouh. Its drawing is what `CLEAR` guards in `controlslots.js` and the last part of `controlslots.css`.
+To give it to everybody, take `active_clear` out of `CREATOR_OWN`, and take out the old look with it. To take it back, press its switch, or revert its one commit.
+Up to 4 bars stand in one row, 5 to 24 in two, and more in a third. The room of two rows is always kept, so nothing moves as jobs come and go.

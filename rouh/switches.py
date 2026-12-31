@@ -198,7 +198,10 @@ CREATOR_OWN = {"orb_cornfield": "The open orb's music as Cornfield Chase, Hans Z
                # Petar, 24 December 2026. Before other Rouhs have it: the Rouh Mail Terms and privacy text that say so,
                # a switch of their owner's in Settings, Connections, Rmail, and new mail handled without a Google inbox.
                "rouhmail_handling": "Rouh works through mail to its own rouhmail.com address by itself, as it does at its "
-                                    "Google inbox"}
+                                    "Google inbox",
+               # The owner, 31 December 2026: on their own Rouh first; on other people's only once they have used it and are
+               # happy with it. Then this line goes, and every Rouh has it.
+               "active_clear": "Active in its clearer look: a bar for every job under its picture, and room for the name"}
 
 _trial_names: set[str] = set()
 _owner_only: dict[str, str] = {}

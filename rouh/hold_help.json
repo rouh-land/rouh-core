@@ -15475,7 +15475,7 @@
     ".crr-slot > .crr-open"
    ],
    "name": "A slot in Active",
-   "say": "One piece of work you keep going, with its emoji, colour and word and a dot for its state: red when it is your turn, blue while it works. Press it to open it, or with several things in it, to unfold them.",
+   "say": "One piece of work you keep going, with its emoji, colour and word and a small bar for its state: blue while it works, green when it is finished, amber when it needs you, red when it stopped. Press it to open it, or with several things in it, to unfold them.",
    "guide": [
     "active#Slots"
    ],
@@ -15483,7 +15483,7 @@
    "where": "in Active",
    "own_name": true,
    "first": {
-    "say": "One piece of work you keep going, with its emoji, colour and word and a dot for its state: red when it is your turn, blue while it works. Press it to open it, or with several things in it, to unfold them."
+    "say": "One piece of work you keep going, with its emoji, colour and word and a small bar for its state: blue while it works, green when it is finished, amber when it needs you, red when it stopped. Press it to open it, or with several things in it, to unfold them."
    }
   },
   "b2-crr-dots": {
@@ -15553,7 +15553,7 @@
     "#crRoomStrip .crr-stile"
    ],
    "name": "A tile of the Active bar",
-   "say": "One Active slot on the bar down the left edge: its emoji and colour, one red number for the things in it that need you, and under it a line of four dashes per thing showing how far each has got. The square with two rings is the one open now. Press it to open it; one with a small arrow on its left holds several things, and a press lists each by name, to open the one you want. A second press closes the list.",
+   "say": "One Active slot on the bar down the left edge: its emoji and colour, one red number for the things in it that need you, and under it a small bar for each job in it: blue as far as it has got, green when it is finished, amber when it needs you, red when it stopped, grey when it is quiet. The square with a ring is the one open now. Press it to open it; one with a small arrow on its left holds several things, and a press lists each by name, to open the one you want. A second press closes the list.",
    "guide": [
     "active#Slots"
    ],
@@ -15561,7 +15561,7 @@
    "where": "down the left edge",
    "own_name": true,
    "first": {
-    "say": "One Active slot on the bar down the left edge: its emoji and colour, one red number for the things in it that need you, and under it a line of four dashes per thing showing how far each has got. The square with two rings is the one open now. Press it to open it; one with a small arrow on its left holds several things, and a press lists each by name, to open the one you want. A second press closes the list."
+    "say": "One Active slot on the bar down the left edge: its emoji and colour, one red number for the things in it that need you, and under it a small bar for each job in it: blue as far as it has got, green when it is finished, amber when it needs you, red when it stopped, grey when it is quiet. The square with a ring is the one open now. Press it to open it; one with a small arrow on its left holds several things, and a press lists each by name, to open the one you want. A second press closes the list."
    }
   },
   "b2-crr-smore": {

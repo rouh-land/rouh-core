@@ -641,6 +641,30 @@ function slotMarks(now) {
 /** As many lines as a row shows; past them the group's other things are under its fold. */
 var LINES_MAX = 6;
 
+/** Whether Active is drawn as "Clearer status" (`_active_clear` in rouh/web/views.py): the look he picked on 31
+    December 2026 from step 169-25, on his own Rouh first. Its style is the last part of controlslots.css. */
+var CLEAR = document.documentElement.getAttribute('data-active-look') === 'clear';
+
+/** Every line of a group as a bar under its picture, never a "+N": one as wide as the picture, up to four side by
+    side, five to eight in two rows of four, more in two rows of narrower ones, and a third row only past 24.
+    The room is always that of two rows, so a job that starts or ends moves no row. The owner, 31 December 2026:
+    "instead of +3 if we have more than 3 run for a group, we should list all status bars".
+    @param {HTMLElement} box @param {any[]} lines */
+function statusBars(box, lines) {
+  var n = lines.length, across = n <= 4 ? n : n <= 8 ? 4 : Math.min(12, Math.max(8, Math.ceil(n / 2)));
+  box.style.setProperty('--across', String(across || 1));
+  box.setAttribute('data-bars', n <= 1 ? 'one' : n <= 4 ? 'row' : n <= 8 ? 'rows' : 'many');
+  lines.forEach(function (/** @type {any} */ line) { box.appendChild(stageLine(line)); });
+}
+
+/** What the clearer look reads off a group's lines: `still` with nothing going on, `over` when what was going on is
+    done and nothing in it is his turn, so what moves or needs him stands out. @param {ReturnType<typeof slotNow>} now */
+function calmOf(now) {
+  var hows = now.lines.map(function (n) { return lineOf(n).how; });
+  if (hows.every(function (how) { return how === 'quiet'; })) return 'still';
+  return !now.count && hows.every(function (how) { return how === 'quiet' || how === 'done'; }) ? 'over' : '';
+}
+
 /** What one line says. @param {any} n a thing (`itemNow`) or one of its runs (`runLineNow`) */
 function lineOf(n) {
   var stage = n.working && n.run ? runStage(n.run) : null;
@@ -937,10 +961,25 @@ function drawColumn() {
     open.appendChild(chev);
     var face = tile(slot);
     if (now.state === 'turn' || now.state === 'stopped') face.appendChild(turnDot(now.items.length > 1 || now.state === 'stopped' ? now.said : 'your turn'));
-    open.appendChild(face);
-    open.appendChild(slotWords(now));
     // Its runs by name stand under it, each with its own line: not twice.
-    if (now.items.length !== 1 || !now.items[0].now.lines.length) open.appendChild(slotMarks(now));
+    var marked = now.items.length !== 1 || !now.items[0].now.lines.length;
+    if (CLEAR) {
+      // The status under the picture, as on the bar, and what it took beside the name goes to the name.
+      li.setAttribute('data-calm', calmOf(now));
+      var stand = el('span', 'crr-stand');
+      stand.appendChild(face);
+      if (marked) {
+        var bars = el('span', 'crr-bars');
+        statusBars(bars, now.lines);
+        stand.appendChild(bars);
+      }
+      open.appendChild(stand);
+      open.appendChild(slotWords(now));
+    } else {
+      open.appendChild(face);
+      open.appendChild(slotWords(now));
+      if (marked) open.appendChild(slotMarks(now));
+    }
     li.appendChild(open);
     var dots = el('button', 'crr-dots');
     dots.type = 'button';
@@ -1249,8 +1288,13 @@ function drawStrip() {
     // Under the tile, its status: one line of the four stages for each thing in it.
     var lines = el('div', 'crr-slines');
     lines.setAttribute('aria-hidden', 'true');
-    linesFit(now.lines, STRIP_LINES).forEach(function (n) { lines.appendChild(stageLine(n)); });
-    if (now.lines.length > STRIP_LINES) lines.appendChild(el('span', 'crr-slines-more', '+' + (now.lines.length - STRIP_LINES)));
+    if (CLEAR) {
+      li.setAttribute('data-calm', calmOf(now));
+      statusBars(lines, now.lines);
+    } else {
+      linesFit(now.lines, STRIP_LINES).forEach(function (n) { lines.appendChild(stageLine(n)); });
+      if (now.lines.length > STRIP_LINES) lines.appendChild(el('span', 'crr-slines-more', '+' + (now.lines.length - STRIP_LINES)));
+    }
     li.appendChild(lines);
     rows.appendChild(li);
   });
@@ -1471,7 +1515,7 @@ function cardShow(target) {
   if (now.ended || !now.items.length) under.setAttribute('data-state', 'ended');
   if (!same) card.appendChild(under);
   // Each line by name: a chat's current runs by their own names, so two of them are told apart.
-  var all = now.lines, shown = linesFit(all, 6);
+  var all = now.lines, shown = CLEAR ? all : linesFit(all, 6);
   if (shown.length) {
     var ul = el('ul', 'crr-scard-said');
     shown.forEach(function (x) {
