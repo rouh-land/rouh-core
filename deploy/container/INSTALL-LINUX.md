@@ -13,7 +13,7 @@ curl -fsSL https://rouh.land/install.sh | sh
 Run it as a normal user with sudo, not as root (it refuses `/root`).
 It goes in this order, and can be run again at any time:
 
-1. **It checks the server and says what it found**: which Linux, the processor and its cores (2 at least, 4 to run well), memory (4 GB at least, 8 to run well), free disk (15 GB at least, 64 to run well), Python, whether port 8420 is free, and whether the server reaches rouh.land, ghcr.io (GitHub's container registry) and github.com.
+1. **It checks the server and says what it found**: which Linux, the processor and its cores (2 at least, 4 to run well), memory (4 GB at least, 16 to run well), free disk (15 GB at least, 100 to run well), Python, whether port 8420 is free, and whether the server reaches rouh.land, ghcr.io (GitHub's container registry) and github.com.
    Ubuntu 22.04 and 24.04 and Debian 12 and 13 are tested; others may work.
 2. **It says what it will do, and asks once**: what it installs, about 2 GB to download, about 5 minutes. `--yes` does not ask, for a script or cloud-init (`curl -fsSL https://rouh.land/install.sh | sh -s -- --yes`).
 3. **It installs what is missing**: curl, git, openssl, Docker with Compose (Docker's own get.docker.com), and, when the server's Python is older than 3.12 (Debian 12 has 3.11), a standalone Python 3.12 for Rouh's updater, pinned by its SHA-256, into `~/.local/share/rouh/python`.
@@ -63,6 +63,18 @@ The code that set your Rouh up is dead once you are its owner, and none is kept 
 It first brings the updater to rouh.land's newest tested, signed commit (forward only), then runs `linux_stack.py update`: the newest signed release, its images pulled beside the running ones, the database saved first, the new base checked with this Rouh's own code, then started, and if it is not healthy the release before runs again by itself.
 Its log is `~/rouh/logs/update.log`; `rouh status` shows the last line.
 `rouh update --off` turns it off; `rouh update` updates now.
+
+## Stop, start and restart
+
+```bash
+docker compose -p rouh restart
+docker compose -p rouh stop
+docker compose -p rouh start
+```
+
+`rouh status` says when it runs again: within a minute, 15 seconds on 4 cores (measured on a clean Ubuntu 24.04, 31 December 2026).
+Rouh also comes back by itself when the server or Docker restarts, unless you stopped it.
+The same questions, for somebody who has just installed it: https://rouh.land/start/linux/
 
 ## The switch on Permissions, ready by itself
 

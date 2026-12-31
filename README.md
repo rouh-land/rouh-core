@@ -167,10 +167,20 @@ The install itself takes about 5 minutes and downloads about 2 GB. Google (mail,
 
 ### Requirements
 
-| | Minimum |
+**The machine we recommend**, on Mac, Linux or Windows, with at least 4 processor cores. These are estimates from what we measured: about 2 GB of memory for Rouh itself and 1.7 GB more for each heavy job (long work, such as research or building a feature).
+
+| Use | Memory | Storage |
+|---|---|---|
+| **Light:** mail, calendar and chat, a heavy job now and then | 16 GB | 250 GB, at least 100 GB of it free |
+| **Everyday:** two or three heavy jobs at once | 24 GB | 500 GB |
+| **Heavy:** building software, up to six heavy jobs at once | 32 GB | 1 TB |
+
+**The least it starts on**, and what else you need:
+
+| | |
 |---|---|
 | **Mac** | Apple silicon or Intel, macOS 14+, 8 GB RAM, 40 GB free disk |
-| **Linux** | 64-bit (x86 or ARM), 4 cores, 8 GB RAM, 64 GB disk, Docker (installed for you if missing) |
+| **Linux** | 64-bit (x86 or ARM), 2 cores, 4 GB RAM, 15 GB free disk, Docker (installed for you if missing) |
 | **Windows** | Windows 11, or 10 from version 2004, 8 GB RAM, 20 GB free disk: [download the app](https://rouh.land/start/#windows) |
 | **AI key** | An Anthropic, OpenAI or Google (Gemini) API key with credit (about $20 is a good start) |
 | **Plan, strongly recommended** | A Claude plan (Pro or Max) or a ChatGPT plan (Plus or Pro), so background jobs and nightly builds run on the plan instead of your key |
