@@ -834,8 +834,9 @@
     try {
       const res = await fetch(dropUrl(), { method: "POST", body, credentials: "same-origin" });
       const got = await res.json().catch(() => ({}));
-      if (!res.ok || !got.ok) throw new Error(got.why || (res.status === 413
-        ? "that file is too big: the most one may be is 20 MB"
+      if (!res.ok || !got.ok) throw new Error(got.why || ([413, 502, 503, 504].includes(res.status)
+        // The program says why in words of its own: with none, it was not the one that answered.
+        ? "Rouh is restarting: drop it again in a minute"
         : "the program could not take that file"));
       if (state.selected !== id) { dropping.busy = false; return; }
       const kept = (got.files || []).map((f) => f.name);

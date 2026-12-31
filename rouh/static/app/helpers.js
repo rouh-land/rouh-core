@@ -494,3 +494,123 @@ export function chatCanvas(s) {
   if (s.left) return 'keep';
   return s.tasks ? 'bare' : 'keep';
 }
+
+/* ---------- one file on its way up ----------
+ *
+ * Petar, 31 December 2026: "I tried to upload a photo and it gave me error 413 which means nothing." The
+ * photo was 421 kB. Rouh was starting again on a new version, and what answers on its address meanwhile (the
+ * recovery page, `guard/rescue/service.py`) refused anything over 64 kB with a bare 413. So:
+ *
+ * - An answer that is not Rouh's own (`notRouh`), or none at all, is Rouh being away, not the file being
+ *   wrong: the file is kept, `/healthz` is asked until Rouh is back, and it goes up again by itself.
+ * - Only when Rouh is there and the same thing still happens has it failed, and then `uploadWhy` says what is
+ *   wrong and what to do, never a number.
+ */
+
+/** Whether an answer came from what stands in front of Rouh, or in for it. Rouh says why in its own words
+ *  (`error`), so a 413 with none is not Rouh's. @param {number} status @param {any} said */
+export function notRouh(status, said) {
+  if (said && (said.error || said.why)) return false;
+  return status === 413 || status === 502 || status === 503 || status === 504;
+}
+
+/** Why a file did not go up, where Rouh itself gave no words. `there` is said when Rouh is known to be up: only
+ *  then is a 413 about the file and not the recovery page's. @param {number} status @param {boolean} [there] */
+export function uploadWhy(status, there) {
+  if (status === 401 || status === 403) return 'You are signed out, so it did not go up. Reload Rouh and sign in again.';
+  if (status === 413) {
+    return there ? 'It is too big to get through to Rouh. Send a smaller one.'
+      : 'Rouh could not take it just now. Try again in a minute, or send a smaller one.';
+  }
+  if (status === 502 || status === 503 || status === 504) return 'Rouh is restarting, so it did not go up. Try again in a minute.';
+  if (status >= 500) return 'Rouh could not save it. Try again.';
+  if (!status) return 'It broke off on the way to Rouh. Try again.';
+  return 'Rouh did not take it. Try again.';
+}
+
+var UP_RESTART = 'Goes up by itself once Rouh is back.';
+var UP_AWAY = 'Goes up by itself once you are connected.';
+
+/** Rouh's own answer on `/healthz`: 'up', 'restarting' (something answers in its place) or 'away'.
+ *  @returns {Promise<'up'|'restarting'|'away'>} */
+function rouhThere() {
+  var ctl = new AbortController();
+  var late = setTimeout(function () { ctl.abort(); }, 8000);
+  return fetch('/healthz', { cache: 'no-store', credentials: 'same-origin', signal: ctl.signal }).then(function (r) {
+    return r.json().catch(function () { return null; }).then(function (said) {
+      return /** @type {'up'|'restarting'} */ (r.ok && said && said.ok ? 'up' : 'restarting');
+    });
+  }).catch(function () { return /** @type {'away'} */ ('away'); })
+    .finally(function () { clearTimeout(late); });
+}
+
+/** Those words where a Retry button stands beside them, which says the last of them. @param {string} words */
+export function besideRetry(words) { return words.replace(/ Try again\.$/, ''); }
+
+/** Send one file up, and wait for Rouh when it is not there. Exactly one of `done` and `failed` is called,
+ *  unless it is aborted; `waiting` as often as what it waits for changes, and with '' as it goes up again.
+ *  @param {string} url @param {FormData} form
+ *  @param {{progress?: (part: number) => void, waiting?: (words: string) => void, done: (said: any) => void,
+ *    failed: (words: string) => void}} on
+ *  @returns {{abort: () => void}} */
+export function sendUp(url, form, on) {
+  var xhr = /** @type {XMLHttpRequest | null} */ (null);
+  var timer = 0, over = false, looking = false, words = '';
+  //: How often it failed with Rouh itself there in between, never away.
+  var broke = 0;
+
+  function end() {
+    over = true;
+    clearTimeout(timer);
+    window.removeEventListener('online', look);
+    window.removeEventListener('rouh:socket-back', look);
+  }
+  /** @param {string} now */
+  function say(now) {
+    if (now === words) return;
+    words = now;
+    if (on.waiting) on.waiting(now);
+  }
+  function go() {
+    say('');
+    var x = xhr = new XMLHttpRequest();
+    x.open('POST', url);
+    x.upload.onprogress = function (e) {
+      if (!over && on.progress && e.lengthComputable) on.progress(e.total ? e.loaded / e.total : 0);
+    };
+    x.onload = function () {
+      if (over) return;
+      var said = safeParse(x.responseText) || {};
+      if (x.status >= 200 && x.status < 300 && said.id) { end(); on.done(said); return; }
+      if (notRouh(x.status, said)) { wait(x.status); return; }
+      end();
+      on.failed(said.error || uploadWhy(x.status >= 200 && x.status < 300 ? 500 : x.status));
+    };
+    x.onerror = function () { if (!over) wait(0); };
+    x.send(form);
+  }
+  /** @param {number} status */
+  function wait(status) {
+    xhr = null;
+    if (++broke > 3) { end(); on.failed(uploadWhy(status, true)); return; }
+    say(status ? UP_RESTART : UP_AWAY);
+    timer = window.setTimeout(look, 800 * broke * broke);
+  }
+  function look() {
+    if (over || xhr || looking) return;
+    clearTimeout(timer);
+    looking = true;
+    rouhThere().then(function (there) {
+      looking = false;
+      if (over) return;
+      if (there === 'up') { go(); return; }
+      broke = 0;
+      say(there === 'restarting' ? UP_RESTART : UP_AWAY);
+      timer = window.setTimeout(look, 2000);
+    });
+  }
+  window.addEventListener('online', look);
+  window.addEventListener('rouh:socket-back', look);
+  go();
+  return { abort: function () { if (over) return; end(); if (xhr) xhr.abort(); } };
+}

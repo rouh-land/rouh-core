@@ -1437,6 +1437,8 @@ function safeToReload() {
   if (typing && /^(INPUT|TEXTAREA)$/.test(typing.tagName) && typing.value) return false;
   if (typing && typing.isContentEditable) return false;
   if (A.stream || MIC.opening) return false;
+  // A file on its way up, or waiting for Rouh to be back.
+  if (shared.attached.some(function (/** @type {any} */ a) { return a.status === 'uploading'; })) return false;
   if (document.querySelector('dialog[open]')) return false;
   return true;
 }

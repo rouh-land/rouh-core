@@ -11,7 +11,7 @@ import { ago, byStart, JOBVIEW, jobViewing, markSeen, railPaint, renderTasks, ru
 import { shared } from 'app/shared.js';
 import { withoutReplies } from 'app/cardblocks.js';
 import { newHereOn, newHereUsed, plainKeyBox, plainKeyRefused } from 'app/new_here.js';
-import { $, browserTakes, el, esc, linkTo, penStill, safeParse, siloChip, expectedWords, topEdge } from 'app/helpers.js';
+import { $, browserTakes, el, esc, linkTo, notRouh, penStill, safeParse, siloChip, expectedWords, topEdge } from 'app/helpers.js';
 import { anatomyGroups, anatomyMoved, navNowCount } from 'app/navgroups.js';
 import { drop, load, store } from 'app/settings.js';
 import { notify } from 'app/notices.js';
@@ -865,7 +865,7 @@ function picsSend(id, files) {
     files.forEach(function (f) { body.append('file', f, f.name); });
     fetch(oneDropUrl(), { method: 'POST', body: body, credentials: 'same-origin' })
       .then(function (res) { return res.json().catch(function () { return {}; }).then(function (got) {
-        if (!res.ok || !got.ok) throw new Error(got.why || 'the program could not take the pictures');
+        if (!res.ok || !got.ok) throw new Error(got.why || (notRouh(res.status, got) ? 'Rouh is restarting' : 'the program could not take the pictures'));
         return got;
       }); })
       .then(function (got) {
@@ -1958,8 +1958,8 @@ function oneDropFiles(files) {
   fetch(oneDropUrl(), { method: 'POST', body: body, credentials: 'same-origin' })
     .then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (got) {
-        if (!res.ok || !got.ok) throw new Error(got.why || (res.status === 413
-          ? 'that drop is too big for the program to take'
+        if (!res.ok || !got.ok) throw new Error(got.why || (notRouh(res.status, got)
+          ? 'Rouh is restarting: drop it again in a minute'
           : 'the program could not take that file'));
         return got;
       });

@@ -8609,6 +8609,8 @@ a.att-name:hover { text-decoration: underline; }
   font-size: 11px; line-height: 15px; color: var(--bad);
   max-width: 240px; white-space: normal;
 }
+/* What a file waits for before it goes up by itself: nothing is wrong, so it is not red. */
+.att-wait { font-size: 11px; line-height: 15px; color: var(--dim); max-width: 240px; }
 
 /* The same chips inside a message that has been sent. Read-only, and they sit
    above the words. */

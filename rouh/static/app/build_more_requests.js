@@ -8,7 +8,7 @@ import {
   realFetch, screenName, screenNow, SWIFT, swiftOn, swiftUsed
 } from 'app/build_more_shared.js';
 import { ours, seen, WATCH } from 'app/build_more_watch.js';
-import { $, el, laterOf } from 'app/helpers.js';
+import { $, el, laterOf, notRouh } from 'app/helpers.js';
 import { notify } from 'app/notices.js';
 import { ONE, oneOpen, oneStartOpen } from 'app/runs.js';
 import { S } from 'app/socket.js';
@@ -187,6 +187,13 @@ function watched(path) {
 /** The answer came from the proxy, not from Rouh: Rouh was not there. @param {number} status */
 function proxyAway(status) { return status === 502 || status === 503 || status === 504; }
 
+/** A 413 with none of Rouh's own words: the recovery page, which answers while Rouh starts again, refusing a file
+ * it cannot take (`sendUp` in app/helpers.js). Anything else is false at once. @param {Response} r @returns {Promise<boolean>} */
+function standInRefused(r) {
+  if (r.status !== 413) return Promise.resolve(false);
+  return r.clone().json().catch(function () { return null; }).then(function (said) { return notRouh(413, said); });
+}
+
 /** The request once more, as it was first sent; null when its body cannot be sent twice.
  * @param {RequestInfo|URL} input @param {RequestInit|undefined} init @param {Request|null} spare */
 function sendAgain(input, init, spare) {
@@ -250,12 +257,16 @@ function setUpRequestBroke() {
         }).catch(function () {});
       };
       return realFetch(input, init).then(function (r) {
-        if (r.status < 500) return r;
-        var away = proxyAway(r.status) || S.renewing;
+        return standInRefused(r).then(function (refused) { return answered(r, refused); });
+      });
+      /** @param {Response} r @param {boolean} refused */
+      function answered(r, refused) {
+        if (r.status < 500 && !refused) return r;
+        var away = refused || proxyAway(r.status) || S.renewing;
         if (!away) { fault(r, ''); return r; }
         // Asked again only when doing it twice cannot do it twice: a reading, or a change the
         // proxy never handed to Rouh. A 504, or a 5xx from Rouh itself as it went, may have been done.
-        var safe = onlyReads(method) || r.status === 502 || r.status === 503;
+        var safe = refused || onlyReads(method) || r.status === 502 || r.status === 503;
         if (!safe) { awaySay(method, path, true); return r; }
         return afterBack(onlyReads(method) ? method + ' ' + path : '', function () {
           return sendAgain(input, init, spare && spare.clone());
@@ -265,7 +276,7 @@ function setUpRequestBroke() {
             + ' was sent again once Rouh\'s /healthz answered, and failed again.');
           return again;
         });
-      });
+      }
     };
   }
 }

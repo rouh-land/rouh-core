@@ -6,7 +6,7 @@
 import { actBtn, cardInAnswer, cardInLiveAnswer, copyFrom, dropEmpty, keepEnd, scrollDown, stopTheTurn, T,
   putBackNow, stillSpeaking, turnIsRunning } from 'app/transcript.js';
 import { shared } from 'app/shared.js';
-import { $, browserTakes, chatsListOn, clamp, el, esc, linkTo, scrollerUnsettled, siloChip, siloChips } from 'app/helpers.js';
+import { $, browserTakes, chatsListOn, clamp, el, esc, linkTo, scrollerUnsettled, sendUp, siloChip, siloChips, uploadWhy } from 'app/helpers.js';
 import { drop, load, store } from 'app/settings.js';
 import { notify } from 'app/notices.js';
 import { demoFrame } from 'app/demo.js';
@@ -2034,12 +2034,9 @@ function composeBlock(b, cardId, own) {
     drawFiles();
     var form = new FormData();
     form.append('file', file, file.name);
-    var xhr = new XMLHttpRequest();
-    xhr.open('POST', '/attachments/' + encodeURIComponent(S.sessionId));
-    xhr.onload = function () {
-      var answer = {};
-      try { answer = JSON.parse(xhr.responseText) || {}; } catch (e) {}
-      if (xhr.status >= 200 && xhr.status < 300 && answer.id) {
+    sendUp('/attachments/' + encodeURIComponent(S.sessionId), form, {
+      waiting: function (words) { if (node.__say) node.__say(words && file.name + ': ' + words); },
+      done: function (answer) {
         chip.id = answer.id;
         chip.size = answer.size || chip.size;
         chip.going = false;
@@ -2049,18 +2046,14 @@ function composeBlock(b, cardId, own) {
         // after a reload, because nothing had been saved.
         node.__dirty = true;
         saveNow();
-      } else {
-        files.splice(files.indexOf(chip), 1);
+      },
+      failed: function (words) {
+        var at = files.indexOf(chip);
+        if (at >= 0) files.splice(at, 1);
         drawFiles();
-        if (node.__say) node.__say(answer.error || 'That file could not be attached.');
+        if (node.__say) node.__say(file.name + ' was not attached. ' + words);
       }
-    };
-    xhr.onerror = function () {
-      files.splice(files.indexOf(chip), 1);
-      drawFiles();
-      if (node.__say) node.__say('That file did not reach the server.');
-    };
-    xhr.send(form);
+    });
   }
 
   function number() {
@@ -5607,9 +5600,7 @@ function projectUpload(frame, m) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         projectSay(frame, id, {
           ok: !!j.ok && r.ok, project: j.project || null,
-          error: j.error || (r.ok ? '' : (r.status === 401 || r.status === 403
-            ? 'Your sign-in has run out. Reload Rouh and try again.'
-            : 'Rouh could not attach that: the server said ' + r.status + '.'))
+          error: j.error || (r.ok ? '' : uploadWhy(r.status))
         });
       });
     })
@@ -5654,10 +5645,7 @@ function taskIconAct(frame, m) {
   var told = function (/** @type {any} */ j, /** @type {boolean} */ ok, /** @type {number} */ status) {
     projectSay(frame, id, {
       ok: !!j.ok && ok, shown: j.shown || null,
-      error: j.error || (ok ? '' : (status === 401 || status === 403
-        ? 'Your sign-in has run out. Reload Rouh and try again.'
-        : status === 413 ? 'That picture is too big for an icon.'
-        : 'Rouh could not keep that icon: the server said ' + status + '.'))
+      error: j.error || (ok ? '' : uploadWhy(status))
     });
   };
   if (m.bytes instanceof ArrayBuffer) {
@@ -5702,10 +5690,7 @@ function taskUpload(frame, m) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         projectSay(frame, id, {
           ok: !!j.ok && r.ok, files: j.files || null,
-          error: j.error || (r.ok ? '' : (r.status === 401 || r.status === 403
-            ? 'Your sign-in has run out. Reload Rouh and try again.'
-            : r.status === 413 ? m.name + ' is too big to upload.'
-            : 'Rouh could not upload that: the server said ' + r.status + '.'))
+          error: j.error || (r.ok ? '' : uploadWhy(r.status))
         });
       });
     })
@@ -5760,10 +5745,9 @@ function taskFolderAct(frame, m) {
   asked.then(function (r) {
     return r.json().catch(function () { return {}; }).then(function (got) {
       if (!r.ok || !got.ok) {
-        return { error: got.error || (r.status === 401 || r.status === 403
-          ? 'Your sign-in has run out. Reload Rouh and try again.'
-          : r.status === 413 ? String(m.name || 'That file') + ' is too big to upload.'
-          : 'That could not be done: the server said ' + r.status + '.') };
+        return { error: got.error || (m.act === 'upload' ? uploadWhy(r.status)
+          : r.status === 401 || r.status === 403 ? 'Your sign-in has run out. Reload Rouh and try again.'
+          : 'Rouh could not do that just now. Try again in a minute.') };
       }
       return got;
     });

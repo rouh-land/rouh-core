@@ -225,6 +225,42 @@ function keep(name, value) {
 }
 function kept(name) { return dbGet('kv', kvKey(name)).then(unseal); }
 
+/* A file attached while Rouh was away, sealed like the rest and gone with it, until it has gone up
+   (app/attachments.js, `fileHold`). Its id starts with when, so one nobody came back for goes after two days. */
+var FILE_DAYS = 2;
+function fileKeep(id, file) {
+  return Promise.all([sealKey(), readable(file)]).then(function (got) {
+    var key = got[0];
+    if (!key || !got[1]) return false;
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, got[1]).then(function (data) {
+      return dbPut('kv', kvKey('file:' + id), { iv: iv, data: data, name: file.name, type: file.type });
+    }).then(function (put) { return put !== undefined; });
+  }).catch(function () { return false; });
+}
+/** @param {File} file @returns {Promise<ArrayBuffer>} */
+function readable(file) { return file.arrayBuffer(); }
+/** @param {string} id @returns {Promise<File|null>} */
+function fileBack(id) {
+  return Promise.all([sealKey(), dbGet('kv', kvKey('file:' + id))]).then(function (got) {
+    var key = got[0], box = got[1];
+    if (!key || !box) return null;
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: box.iv }, key, box.data)
+      .then(function (plain) { return new File([plain], box.name || 'file', { type: box.type || '' }); });
+  }).catch(function () { return null; });
+}
+/** @param {string} id */
+function fileDrop(id) { return dbDel('kv', kvKey('file:' + id)); }
+function filesOld() {
+  return dbKeys('kv').then(function (keys) {
+    var from = kvKey('file:');
+    keys.forEach(function (/** @type {any} */ k) {
+      if (String(k).indexOf(from) !== 0) return;
+      if (!(Date.now() - parseInt(String(k).slice(from.length), 36) < FILE_DAYS * 86400000)) dbDel('kv', k);
+    });
+  });
+}
+
 /* Everything this page keeps, and its key, gone: signing out, or another person's page. */
 function forgetAll() {
   OFF.key = null;
@@ -288,6 +324,7 @@ function start() {
   }).then(function (rows) {
     OFF.box = (rows || []).filter(Boolean).sort(function (a, b) { return a.made_at - b.made_at; });
     paint();
+    filesOld();
   }).catch(function (e) { console.warn('rouh offline: the store could not be opened', e); });
   registerWorker();
   measureStorage();
@@ -1395,6 +1432,9 @@ window.RouhOffline = {
   //: How many of this device's actions wait to be sent.
   waiting: function () { return waiting().length; },
   prime: primeCopy,
+  fileKeep: fileKeep,
+  fileBack: fileBack,
+  fileDrop: fileDrop,
   hasChat: hasChat,
   wholeTasks: wholeTasks,
   //: The folder of the task with this number, as the copy has it, or '': for an address by number.

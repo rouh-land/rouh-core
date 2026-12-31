@@ -2804,7 +2804,11 @@ function boxFit() {
   var here = String(S.sessionId || '');
   // Nobody's yet, on a page still opening: what is typed meanwhile is for the chat it opens on. Once that
   // chat is the one its address asked for, the box is that chat's.
-  if (!BOX_AT.id && !ADDR.wanted) BOX_AT.id = here;
+  if (!BOX_AT.id && !ADDR.wanted && here) {
+    BOX_AT.id = here;
+    // Said like any other move, so that this chat's files are put back over it (app/attachments.js).
+    boxMoved('', here);
+  }
   var to = chatsListOn() ? BOX_NEW : boxComing() || here;
   if (to) boxGo(to);
   // A Send that waited for its chat to open, once it has.
@@ -2868,9 +2872,16 @@ function boxGive(id, text) {
   document.dispatchEvent(new CustomEvent('rouh:box-give', { detail: { chat: id, text: words } }));
 }
 
+var SEND_SOON = 0;
 /* A Send that waited for an upload, now that nothing is going up. */
 function sendUploaded() {
   if (!shared.sendWhenUploaded || attUploading() || boxComing()) return;
+  // The file is up before this page is connected again, when Rouh was away: the message waits for that too.
+  if (!S.readyHere || S.switching || !S.ws || S.ws.readyState !== WebSocket.OPEN) {
+    clearTimeout(SEND_SOON);
+    SEND_SOON = window.setTimeout(sendUploaded, 500);
+    return;
+  }
   var fork = shared.sendWhenUploaded === 'fork';
   shared.sendWhenUploaded = false;
   sendTyped(fork);
@@ -2915,7 +2926,8 @@ function sendTyped(asFork) {
   if (!text && !files.length && !attUploading()) { sendNothing(); return; }
   // Sent before the conversation it is for is on the screen: it is held, on
   // the screen as the person's own, and goes the moment it is (`earlyHold`).
-  if (!asFork && text && !files.length && !conversationUp()) { earlyHold(text, shared.chiefPick(text)); return; }
+  // With a file still going up it waits for that instead, below: the words never go without it.
+  if (!asFork && text && !files.length && !attUploading() && !conversationUp()) { earlyHold(text, shared.chiefPick(text)); return; }
   // Sent while an answer is being written, it waits for the model to read it
   // at its next step rather than stopping the answer (`drawWaiting`). A fork
   // is a new chat asked from this one as it stands, which it does not yet.

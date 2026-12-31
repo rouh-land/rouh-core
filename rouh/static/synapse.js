@@ -3224,7 +3224,10 @@
         var fd = new FormData();
         for (var i = 0; i < input.files.length; i++) fd.append('files', input.files[i]);
         go.disabled = true;
-        api(dsPath('/upload'), { body: fd }).then(function (j) { afterStore(j); }).catch(function (e) { go.disabled = false; flash(e.message, 'bad'); });
+        api(dsPath('/upload'), { body: fd }).then(function (j) { afterStore(j); }).catch(function (e) {
+          go.disabled = false;
+          flash(/^HTTP \d/.test(e.message) ? 'Rouh did not take those files. It may be restarting: try again in a minute.' : e.message, 'bad');
+        });
       }), 'a-syn-upload');
       add(f, el('p', 'syn-note', 'Text, Markdown, PDF and email (.eml) files. Each becomes an item with its words unchanged; an email keeps its sender, recipients, date and thread.'), input, go);
       pane.appendChild(f);

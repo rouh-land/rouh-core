@@ -3,9 +3,9 @@
  * Imports app/attachments.js first so that it runs after it, exactly where its
  * code ran in the one file: app.js says why that matters.
  */
-import { ATT_BLOCKED, ATT_MAX, ATT_SHOWABLE, attExt, attRetryButton, attSize, attTookIn, dragHasFiles, droppedFiles,
+import { ATT_BLOCKED, ATT_MAX, ATT_SHOWABLE, attExt, attRetryButton, attSize, attTookIn, attWaitLine, dragHasFiles, droppedFiles,
   dropTypes, openImage, takeInFile } from 'app/attachments.js';
-import { $, el, now, safeParse } from 'app/helpers.js';
+import { $, besideRetry, el, now, safeParse, sendUp } from 'app/helpers.js';
 import { cfg, load } from 'app/settings.js';
 import { S } from 'app/socket.js';
 import { A, debug, MIC, openThreshold } from 'app/voice.js';
@@ -94,7 +94,7 @@ function gtFetch(url, opts) {
     if (r.status === 401) { location.href = '/login'; throw new Error('Sign in again.'); }
     return r.text().then(function (text) {
       var body = safeParse(text) || {};
-      if (!r.ok) throw new Error(body.error || ('That came back ' + r.status + '.'));
+      if (!r.ok) throw new Error(body.error || 'Rouh could not take that just now. Try again in a minute.');
       return body;
     });
   });
@@ -132,9 +132,10 @@ function gtFiles(node, opts) {
       if (a.status === 'failed') text.appendChild(el('div', 'att-err', a.error));
       else if (a.note) text.appendChild(el('div', 'att-err', a.note));
       else if (a.reading) text.appendChild(el('div', 'att-size', 'Reading it…'));
+      else if (a.waiting) text.appendChild(attWaitLine(a.waiting));
       else if (a.status === 'uploading') {
-        text.appendChild(el('div', 'att-size',
-          Math.round(a.pct * 100) + '% of ' + attSize(a.size)));
+        a.part = el('div', 'att-size', Math.round(a.pct * 100) + '% of ' + attSize(a.size));
+        text.appendChild(a.part);
       } else if (!(opts && opts.bare)) text.appendChild(el('div', 'att-size', attSize(a.size)));
       chip.appendChild(text);
       if (a.status === 'failed' && a.retry) chip.appendChild(attRetryButton(a, retry));
@@ -176,6 +177,8 @@ function gtFiles(node, opts) {
     }
     draw();
     changed();
+    // What waited on this one alone goes now, without it.
+    if (onSettled && !uploading()) { var f = onSettled; onSettled = null; f(); }
   }
 
   function changed() { if (opts && opts.changed) opts.changed(); }
@@ -241,42 +244,34 @@ function gtFiles(node, opts) {
   function send(a, file) {
     var form = new FormData();
     form.append('file', file, a.name);
-    var xhr = new XMLHttpRequest();
-    a.xhr = xhr;
-    xhr.open('POST', '/attachments/' + encodeURIComponent(session));
-    xhr.upload.onprogress = function (e) {
-      if (!e.lengthComputable) return;
-      a.pct = e.total ? e.loaded / e.total : 0;
-      if (a.bar) a.bar.style.width = Math.round(a.pct * 100) + '%';
-    };
-    xhr.onload = function () {
-      var body = safeParse(xhr.responseText) || {};
-      if (xhr.status >= 200 && xhr.status < 300 && body.id) {
+    a.xhr = sendUp('/attachments/' + encodeURIComponent(session), form, {
+      progress: function (part) {
+        a.pct = part;
+        if (a.bar) a.bar.style.width = Math.round(a.pct * 100) + '%';
+        if (a.part) a.part.textContent = Math.round(a.pct * 100) + '% of ' + attSize(a.size);
+      },
+      waiting: function (words) { a.waiting = words; a.pct = 0; draw(); },
+      done: function (body) {
         a.status = 'ready';
         a.id = body.id;
         a.size = body.size || a.size;
         a.media_type = body.media_type || '';
         a.kind = body.kind || 'file';
         attTookIn(a, body, session);
-      } else {
+        settled(a);
+      },
+      failed: function (words) {
         a.status = 'failed';
-        a.error = body.error || ('That upload came back ' + xhr.status + '.');
+        a.error = besideRetry(words);
         a.retry = function () { send(a, file); };
+        settled(a);
       }
-      settled(a);
-    };
-    xhr.onerror = function () {
-      a.status = 'failed';
-      a.error = 'The upload did not reach the server.';
-      a.retry = function () { send(a, file); };
-      settled(a);
-    };
-    xhr.onabort = function () { settled(a); };
-    xhr.send(form);
+    });
   }
 
   function settled(a) {
     a.xhr = null;
+    a.waiting = '';
     draw();
     if (a.status === 'ready') changed();
     if (onSettled && !uploading()) { var f = onSettled; onSettled = null; f(); }

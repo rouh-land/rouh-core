@@ -5,7 +5,7 @@
  */
 import { boxAt, boxSent, growInput, input, micSays, narrow, sendTyped, sendUploaded, setMic } from 'app/controls.js';
 import { shared } from 'app/shared.js';
-import { $, el, now, safeParse } from 'app/helpers.js';
+import { $, besideRetry, el, now, safeParse, sendUp } from 'app/helpers.js';
 import { cfg } from 'app/settings.js';
 import { errorFold, notify, techLines } from 'app/notices.js';
 import { connect, S, send } from 'app/socket.js';
@@ -150,8 +150,10 @@ function drawAttachments() {
     if (a.status === 'failed') text.appendChild(el('div', 'att-err', a.error));
     else if (a.note) text.appendChild(el('div', 'att-err', a.note));
     else if (a.reading) text.appendChild(el('div', 'att-size', 'Reading it…'));
+    else if (a.waiting) text.appendChild(attWaitLine(a.waiting));
     else if (a.status === 'uploading') {
-      text.appendChild(el('div', 'att-size', Math.round(a.pct * 100) + '% of ' + attSize(a.size)));
+      a.part = el('div', 'att-size', Math.round(a.pct * 100) + '% of ' + attSize(a.size));
+      text.appendChild(a.part);
     } else if (a.over) text.appendChild(el('div', 'att-err', a.over));
     else text.appendChild(el('div', 'att-size', attSize(a.size)));
     chip.appendChild(text);
@@ -204,7 +206,8 @@ function filesKeep() {
   var chat = boxAt();
   if (!chat || !FILES_BACK[chat]) return;
   filesPut(chat, shared.attached.filter(function (a) { return a.status !== 'failed' || a.lost; }).map(function (a) {
-    return { id: a.id, name: a.name, size: a.size, media_type: a.media_type, kind: a.kind, session: a.session, note: a.note || '' };
+    return { id: a.id, name: a.name, size: a.size, media_type: a.media_type, kind: a.kind, session: a.session, note: a.note || '',
+             held: a.into ? a.held || '' : '', into: a.into || '' };
   }));
 }
 
@@ -216,11 +219,10 @@ document.addEventListener('rouh:box-moved', function (e) {
     var a = { key: 'att' + (++attSeq), name: String(k.name || 'file'), size: k.size || 0, status: 'ready', pct: 1, id: k.id || null,
               media_type: k.media_type || '', kind: k.kind || '', thumb: null, error: '', xhr: null, session: k.session || '', file: null };
     if (a.id) attTookIn(a, { unseen: k.note }, a.session || chat);
-    else {
-      a.status = 'failed';
-      /** @type {any} */ (a).lost = true;
-      a.error = 'It was still going up when the page loaded again. Attach it again.';
-    }
+    else if (k.held) {
+      Object.assign(a, { status: 'uploading', pct: 0, held: String(k.held), into: String(k.into || chat) });
+      fileAgain(a);
+    } else attLost(a);
     return a;
   });
   if (!list.length) { if (shared.attached.length) filesKeep(); return; }
@@ -256,6 +258,13 @@ function attThumb(a) {
   return box;
 }
 
+/** What a file that is not going up yet waits for. @param {string} words */
+function attWaitLine(words) {
+  var line = el('div', 'att-wait', words);
+  line.setAttribute('role', 'status');
+  return line;
+}
+
 // Retry, on a chip whose upload failed: the same file again, without the
 // picker. Only a failure that trying again could mend has one; a program, or
 // a file over the limit, would only fail the same way twice.
@@ -286,10 +295,12 @@ function removeAttachment(key) {
     a.gone = true;
     if (a.xhr && a.status === 'uploading') { try { a.xhr.abort(); } catch (e) {} }
     if (a.thumb) { try { URL.revokeObjectURL(a.thumb); } catch (e) {} }
+    fileLet(a);
     shared.attached.splice(i, 1);
     break;
   }
-  drawAttachments();
+  // A message waiting on this one alone goes now, without it.
+  attSettled();
 }
 
 function clearAttachments() {
@@ -397,10 +408,10 @@ function uploadFile(a, file) {
   // A file goes up to whichever chat is open: the message that carries it says which (`a.session`).
   var up = /** @type {import('./address.js').FreshGo} */ (function () { uploadFile(a, file); });
   up.lost = up;
-  if (freshChatFirst(up)) return;
+  if (!a.into && freshChatFirst(up)) return;
   // What Retry does once this has failed: the bytes already read, sent again.
   var again = function () { uploadFile(a, file); };
-  if (!S.sessionId) {
+  if (!a.into && !S.sessionId) {
     a.status = 'failed';
     a.error = 'Not connected yet, so there is nowhere to put it.';
     a.retry = again;
@@ -408,22 +419,24 @@ function uploadFile(a, file) {
   }
   var form = new FormData();
   form.append('file', file, a.name);
-  var xhr = new XMLHttpRequest();
-  a.xhr = xhr;
   // The chat it goes up to, which the message carrying it names: a message
   // that starts a new chat is sent in another one (`listSend`).
-  var into = S.sessionId;
-  xhr.open('POST', '/attachments/' + encodeURIComponent(into));
-  xhr.upload.onprogress = function (e) {
-    if (!e.lengthComputable) return;
-    a.pct = e.total ? e.loaded / e.total : 0;
-    // Only the bar moves, so a file going up does not redraw the whole row
-    // several times a second under the person's cursor.
-    if (a.bar) a.bar.style.width = Math.round(a.pct * 100) + '%';
-  };
-  xhr.onload = function () {
-    var body = safeParse(xhr.responseText) || {};
-    if (xhr.status >= 200 && xhr.status < 300 && body.id) {
+  var into = a.into || S.sessionId;
+  a.xhr = sendUp('/attachments/' + encodeURIComponent(into), form, {
+    progress: function (part) {
+      a.pct = part;
+      // Only the bar and its number move, so a file going up does not redraw the
+      // whole row several times a second under the person's cursor.
+      if (a.bar) a.bar.style.width = Math.round(a.pct * 100) + '%';
+      if (a.part) a.part.textContent = Math.round(a.pct * 100) + '% of ' + attSize(a.size);
+    },
+    waiting: function (words) {
+      a.waiting = words;
+      a.pct = 0;
+      if (words) fileHold(a, file, into);
+      drawAttachments();
+    },
+    done: function (body) {
       a.status = 'ready';
       a.id = body.id;
       a.session = into;
@@ -434,26 +447,69 @@ function uploadFile(a, file) {
       a.media_type = body.media_type || '';
       a.kind = body.kind || 'file';
       attTookIn(a, body, into);
-    } else {
+      settled();
+    },
+    failed: function (words) {
       a.status = 'failed';
-      a.error = body.error || ('That upload came back ' + xhr.status + '.');
+      a.error = besideRetry(words);
       a.retry = again;
+      settled();
     }
-    settled();
-  };
-  xhr.onerror = function () {
-    a.status = 'failed';
-    a.error = 'The upload did not reach the server.';
-    a.retry = again;
-    settled();
-  };
-  xhr.onabort = function () { settled(); };
-  xhr.send(form);
+  });
 
   function settled() {
     a.xhr = null;
+    a.waiting = '';
+    fileLet(a);
     attSettled();
   }
+}
+
+/* A file waiting for Rouh to be back is kept on this device too, sealed (app/offline.js), so that loading the
+   page again meanwhile - the first thing anyone tries - does not lose it. */
+/** @param {any} a @param {File} file @param {string} into */
+function fileHold(a, file, into) {
+  var store = window.RouhOffline;
+  if (a.held || !store || !store.fileKeep || file.size > ATT_READ_FIRST) return;
+  var held = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  a.held = held;
+  store.fileKeep(held, file).then(function (kept) {
+    if (!kept) return;
+    // It went up, or was taken off, while it was being kept.
+    if (a.gone || a.status !== 'uploading') { store.fileDrop(held); return; }
+    a.into = into;
+    filesKeep();
+  });
+}
+
+/** Not kept on this device any more. @param {any} a */
+function fileLet(a) {
+  if (a.held && window.RouhOffline) window.RouhOffline.fileDrop(a.held);
+  a.held = '';
+}
+
+/** A file kept over a reload, going up again. @param {any} a */
+function fileAgain(a) {
+  var go = function () {
+    var store = window.RouhOffline;
+    (store && store.fileBack ? store.fileBack(a.held) : Promise.resolve(null)).then(function (/** @type {File|null} */ file) {
+      if (a.gone) return;
+      if (!file) { attLost(a); attSettled(); return; }
+      if (ATT_SHOWABLE[file.type]) { try { a.thumb = URL.createObjectURL(file); } catch (e) {} }
+      uploadFile(a, file);
+      drawAttachments();
+    });
+  };
+  // The store is a module that runs after this one.
+  if (window.RouhOffline || document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
+}
+
+/** It was going up when the page went, and nothing of it is here. @param {any} a */
+function attLost(a) {
+  a.status = 'failed';
+  a.lost = true;
+  a.held = '';
+  a.error = 'It was still going up when the page loaded again. Attach it again.';
 }
 
 /* --- what + brings: files, photos and a photo just taken. The menu itself is app/composer_extras.js --- */
@@ -1971,13 +2027,11 @@ function peBlob(canvas, type, quality) {
 function peUpload(blob, name) {
   var form = new FormData();
   form.append('file', blob, name);
-  return fetch('/attachments/' + encodeURIComponent(S.sessionId), { method: 'POST', body: form })
-    .then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (body) {
-        if (!r.ok || !body.id) throw new Error(body.error || ('the upload came back ' + r.status));
-        return body;
-      });
+  return new Promise(function (ok, no) {
+    sendUp('/attachments/' + encodeURIComponent(S.sessionId), form, {
+      done: ok, failed: function (words) { no(new Error(words)); }
     });
+  });
 }
 
 function peGo() {
@@ -2230,7 +2284,7 @@ window.addEventListener('pageshow', speakerBackFromAway);
   document.addEventListener(kind, unlockAudio, true);
 });
 
-export { addFiles, filesForget, ATT_BLOCKED, ATT_MAX, ATT_SHOWABLE, attExt, attReady, attRetryButton, attSize, attTookIn,
+export { addFiles, filesForget, ATT_BLOCKED, ATT_MAX, ATT_SHOWABLE, attExt, attReady, attRetryButton, attSize, attTookIn, attWaitLine,
   attUploading,
   clearAttachments, dragHasFiles, drawAttachments, drawTurnFiles, droppedFiles, dropTypes,
   editorOpen, isDrawn, onClip, onPicturePartial, onPictures, openImage, pastedName, PICS, picturesReady, sendPicture,

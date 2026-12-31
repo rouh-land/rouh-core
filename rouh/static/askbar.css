@@ -45,7 +45,8 @@
 .rab .att-text { flex: 0 1 auto; min-width: 0; }
 .rab .att-name { font-size: 13px; color: inherit; max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rab .att-size { font-size: 11px; color: var(--rab-soft); font-family: inherit; }
-.rab .att.is-failed { max-width: 100%; height: auto; min-height: 44px; padding-top: 4px; padding-bottom: 4px; }
+.rab .att.is-failed, .rab .att:has(.att-wait) { max-width: 100%; height: auto; min-height: 44px; padding-top: 4px; padding-bottom: 4px; }
+.rab .att-wait { font-size: 13px; color: var(--rab-soft); max-width: none; }
 .rab .att-err { font-size: 13px; color: var(--rab-bad); max-width: none; }
 .rab .att-x, .rab .att-retry { width: 44px; height: 44px; margin: 0; flex: none; border: 0; background: none; color: var(--rab-soft); border-radius: 14px; }
 .rab .att-retry { width: auto; padding: 0 8px; color: inherit; }
