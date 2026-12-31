@@ -17,7 +17,7 @@ without Rouh, in formats any other program opens.
     settings/settings.json    the account, its settings and which models answer
 
 What is never in it: a password, a key, a token or a saved login, nor any setting whose name says it holds
-one (`SECRET_WORDS`); incognito chats, which are not kept at all; the dream journal, which Rouh cannot open; what is in the person's mailbox, calendar
+one (`SECRET_WORDS`); incognito chats, which are not kept at all; the dream journal, which is kept apart; what is in the person's mailbox, calendar
 or Drive, which is theirs at Google already. Only an administrator of this Rouh downloads it, since its
 chats and tasks are the whole Rouh's (AGENTS.md, "Whose data is it": the account's own ids in every query
 that has them).
@@ -377,7 +377,7 @@ def _readme(counts: dict, left: list[str], made: str) -> str:
         "Not in here, on purpose:",
         "- passwords, keys, tokens and saved logins, and any setting that holds one;",
         "- incognito chats, which Rouh never keeps;",
-        "- your dream journal, which Rouh cannot open: read it on its own page;",
+        "- your dream journal, which is kept apart from everything else: read it on its own page;",
         "- your mail, calendar and Drive, which stay where they are, at Google;",
         "- Rouh itself. A copy of the whole Rouh, to move it to another machine, is a different file:",
         "  python manage.py export_rouh --out rouh.bundle (see deploy/container/INSTALL-LINUX.md).",

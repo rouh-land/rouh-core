@@ -512,6 +512,10 @@ async def plan_known(use: str) -> None:
         await codex_plan.know()
 
 
+#: What is written down when a private question (`Use.private`) failed: an error's own words can quote it.
+PRIVATE_FAILED = "It could not be answered. Its words are not kept."
+
+
 async def ask_claude_code(model: str, effort: str, *, system: str = "", messages, timeout: float | None = None,
                           use: str = "", subject: str = "", said: dict | None = None,
                           codex: bool = True) -> Answer:
@@ -530,7 +534,11 @@ async def ask_claude_code(model: str, effort: str, *, system: str = "", messages
     Since 20 December 2026 (task 182), when Claude Code says the plan's limit was reached or it is not signed in,
     a use moved onto the subscription is asked once of Codex on the owner's own ChatGPT plan instead, on every Rouh
     whose owner consents (`codex_plan`): the answer then says `usage["plan"]` "codex" and its model is OpenAI's. `codex=False` for a caller that goes on
-    to Codex by itself, at its own level and within its own ceiling (memory's reading, `synapse/ai.py`)."""
+    to Codex by itself, at its own level and within its own ceiling (memory's reading, `synapse/ai.py`).
+
+    Of a private use (`Use.private`, the dream journal) no word is written down: not the answer, not what a refused
+    model had written, not an error's own text, which can hold either."""
+    from . import modeldefaults
     from .config import effort_for
     from .one_client import OneClient, OneRefused, OneUnavailable
 
@@ -538,6 +546,7 @@ async def ask_claude_code(model: str, effort: str, *, system: str = "", messages
     level = effort_for(model, effort if effort not in ("", "none") else "low")
     about = {"purpose": use, **(said or {})}
     said_by = dict(said or {})
+    private = getattr(modeldefaults.BY_ID.get(use), "private", False)
     from . import owner
 
     system, messages = await owner.asked(system, messages, str(about.get("user_id") or ""), use)
@@ -549,7 +558,8 @@ async def ask_claude_code(model: str, effort: str, *, system: str = "", messages
         await asyncio.to_thread(llmlog.plan_call, model=model, effort=level, began=began, said=about, error=str(exc))
         raise Cannot(f"it asks Claude Code through the one program, and {str(exc)[:1].lower()}{str(exc)[1:]}")
     except OneRefused as exc:
-        await asyncio.to_thread(llmlog.plan_call, model=model, effort=level, began=began, said=about, error=str(exc))
+        await asyncio.to_thread(llmlog.plan_call, model=model, effort=level, began=began, said=about,
+                                error=PRIVATE_FAILED if private else str(exc))
         from . import codex_plan
 
         if codex and codex_plan.plan_out(str(exc)) and await asyncio.to_thread(
@@ -571,18 +581,22 @@ async def ask_claude_code(model: str, effort: str, *, system: str = "", messages
         plan_state.heard(plan_state.CLAUDE, 100, said.get("resets_at"))
         usage.update(overage=True, resets_at=float(said.get("resets_at") or 0))
     await asyncio.to_thread(llmlog.plan_call, model=model, effort=level, began=began, said=about, usage=usage,
-                            served=str(said.get("model") or model), text=str(said.get("text") or ""),
-                            ms=int(said.get("ms") or 0))
+                            served=str(said.get("model") or model),
+                            text="" if private else str(said.get("text") or ""), ms=int(said.get("ms") or 0))
     refusal = said.get("refusal")
     if isinstance(refusal, dict):
         # A refusal keeps what the model had written before its safeguards stopped it, and why
         # (`one/claude_ask.py`), and says it in the log, which before kept only the tokens.
         refusal = {**refusal, "model": model}
         usage["refusal"] = refusal
+        if private:
+            refusal = {"model": model, "category": refusal.get("category") or ""}
+            usage["refusal"] = refusal
         written = [w for w in refusal.get("written") or [] if w]
         log.warning("%s%s: %s refused on Claude Code (%s, request %s, %s safety stops): %s", use,
                     f" ({subject})" if subject else "", model, refusal.get("category") or "no category",
                     refusal.get("request_id") or "-", refusal.get("safety_stops"),
+                    "its words are not kept" if private else
                     (" | ".join(w[:400] for w in written) or "it wrote nothing before it was stopped").replace("\n", " "))
     log.info("%s%s: Claude Code on the subscription, %s, %s ms, %s in / %s out, $%.4f at list prices",
              use, f" ({subject})" if subject else "", model, said.get("ms"), usage.get("input_tokens"),

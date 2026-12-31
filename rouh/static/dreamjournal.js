@@ -2,38 +2,44 @@
 
    It is drawn on Rouh's own page, in a frame with a document of its own, and that is part of the
    lock: Rouh's page has features that read what is on the screen, count presses or hand words to a
-   model. None of that is here. This file, dreamcrypt.js and a style sheet are all that runs, and the
+   model. None of that is here. This file, dreamcrypt.js, dreamvoice.js and a style sheet are all that runs, and the
    document's own policy (its Content-Security-Policy) lets it talk to `/api/dream-journal/` and
    nowhere else. All of it is drawn in a closed shadow root (`ROOT`), so a script of the page around
    it finds an empty document here. The two say only fixed words to each other (`SAYS`).
 
-   What leaves this device is sealed text only. What is kept in this browser is sealed text only
-   (`KEEP`): a dream begun and not yet saved, and dreams waiting for a connection. The opened key
-   lives in this page's memory and goes when it locks: when another screen of Rouh takes its place
-   (the page around it says so, and takes the frame away), when the page is left, after a minute out of sight, or after three minutes with nobody touching it.
+   A dream is open or locked, as its owner chose. An open one is sent as words over the connection, and a
+   draft of it waits in this browser as words. A locked one leaves this device only sealed, but when its owner
+   asks for its picture or to explore it, and says yes to who then reads it (`VIEWS.consent`); in this browser
+   it is kept only sealed (`KEEP`), except in the minute before the very first one, when there is no lock yet to
+   seal it with. The opened key lives in this page's memory and goes when it locks: when another screen of Rouh
+   takes its place (the page around it says so, and takes the frame away), when the page is left, after a minute
+   out of sight, or after three minutes with nobody touching it. The open dreams stay on the screen.
 
-   A dream is written with nothing unlocked, because sealing one needs only the public key. */
+   Locking a dream needs nothing unlocked, because sealing one needs only the public key. */
 (function () {
   'use strict';
 
-  const L = window.RouhDreamLock;
+  const L = window.RouhDreamLock, V = window.RouhDreamVoice;
+  const WORKLET = document.getElementById('journal').dataset.worklet;
   const API = '/api/dream-journal/';
   const AWAY = 60 * 1000, IDLE = 3 * 60 * 1000, HALF = 5 * 60 * 1000;
   const PIN_LEAST = 4;
 
   const S = {
-    /** What Rouh says of the journal: {exists, count, public_key, ways, erase_at}. */
+    /** What Rouh says of the journal (`dream_journal.state`); `exists` says whether it has a lock. */
     state: null,
     /** The opened journal {key, pub, proof}, or null. */
     open: null,
     /** The private half itself, only while a way in is being made. */
     raw: null,
     view: '', arg: null,
-    /** The opened dreams by uid: {uid, rev, date, words, savedAt, sealed}. */
-    dreams: new Map(),
+    /** The dreams read so far, by uid (`opened1`), and the chats about them. */
+    dreams: new Map(), talks: new Map(),
     /** Whether every dream has been read, and where the next page starts. */
     all: false, next: 0, total: 0, reading: null,
-    month: '', night: '', find: '',
+    find: '',
+    /** An answer being typed while a dream is explored: {uid, words}. */
+    answer: null,
     draft: null, busy: false, gone: false, touched: Date.now(), hiddenAt: 0, note: ''
   };
 
@@ -72,14 +78,18 @@
   }
   /** The whole page, in `ROOT`: its views are told apart by its data-view and its classes. */
   const P = h('div', { class: 'page', hidden: true }, h('header', { class: 'top', id: 'topRight' }), h('main', { id: 'main' }),
-    h('div', { class: 'toast', id: 'toast', role: 'status', hidden: true }), h('div', { class: 'paper', id: 'paper', 'aria-hidden': 'true' }));
+    h('div', { class: 'toast', id: 'toast', role: 'status', hidden: true }));
   ROOT.append(P);
   const button = (cls, words, run, more) => h('button', Object.assign({ type: 'button', class: cls, on: { click: run } }, more), words);
   const ICONS = {
     down: 'M6 9.500 12 15.500l6-6',
     lock: 'M7 10.5V8a5 5 0 0 1 10 0v2.5M5.5 10.5h13v9.5h-13z',
     back: 'M14.5 5 8 12l6.5 7',
-    on: 'M9.5 5 16 12l-6.5 7',
+    mic: 'M12 3.500a3 3 0 0 0-3 3V11a3 3 0 0 0 6 0V6.500a3 3 0 0 0-3-3zM5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3',
+    up: 'M12 19V5.500M6 11.500l6-6 6 6',
+    set: 'M4 8h8.500M17 8h3M14.750 10.250a2.250 2.250 0 1 0 0-4.500 2.250 2.250 0 0 0 0 4.500zM4 16h3M11.500 16H20M9.250 18.250a2.250 2.250 0 1 0 0-4.500 2.250 2.250 0 0 0 0 4.500z',
+    dots: 'M5.500 12h.01M12 12h.01M18.500 12h.01',
+    mail: 'M3.500 6h17v12.500h-17zM4 7l8 6.500L20 7',
     find: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3 20 20',
     face: 'M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5M9 9v1.5M15 9v1.5M12 9v4h-1M9 15.6c1.8 1.4 4.2 1.4 6 0',
     words: 'M4 7.5h16v9H4zM7.5 12h.01M11 12h.01M14.5 12h.01',
@@ -100,12 +110,6 @@
   const said = (day, how) => dateOf(day).toLocaleDateString('en-GB', how);
   function longDay(day) {
     return said(day, { weekday: 'long', day: 'numeric', month: 'long', year: day.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' });
-  }
-  const monthName = (m) => said(m + '-01', { month: 'long', year: 'numeric' });
-  function monthStep(m, by) {
-    const d = dateOf(m + '-01');
-    d.setMonth(d.getMonth() + by);
-    return dayOf(d).slice(0, 7);
   }
   const counted = (n, one, many) => n.toLocaleString('en-GB') + ' ' + (n === 1 ? one : many);
 
@@ -142,6 +146,7 @@
     const init = { credentials: 'same-origin', cache: 'no-store', headers: {}, keepalive: !!(more && more.leaving) };
     if (S.open) init.headers['X-Dream-Proof'] = S.open.proof;
     if (more && more.proof) init.headers['X-Dream-Proof'] = more.proof;
+    if (more && more.sound) { init.method = 'POST'; init.headers['Content-Type'] = 'application/octet-stream'; init.headers['X-CSRFToken'] = csrf(); init.body = more.sound; }
     if (body) {
       init.method = 'POST';
       init.headers['Content-Type'] = 'application/json';
@@ -161,7 +166,7 @@
     return j;
   }
 
-  /* ---- what this browser keeps: sealed text only ---- */
+  /* ---- what this browser keeps until Rouh has it: a locked dream only sealed ---- */
 
   const KEEP = { draft: 'rouh-dream-draft', out: 'rouh-dream-waiting', pin: 'rouh-dream-lock' };
   function kept(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
@@ -183,27 +188,28 @@
     return keep(KEEP.out, waiting().filter((w) => w.uid !== item.uid).concat([item]));
   }
   /** Sent, or not wanted any more. A newer change to the same dream, made meanwhile, still waits. */
-  const unwait = (item) => keep(KEEP.out, waiting().filter((w) => w.uid !== item.uid || w.sealed !== item.sealed));
+  const unwait = (item) => keep(KEEP.out, waiting().filter((w) => w.uid !== item.uid || w.sealed !== item.sealed || JSON.stringify(w.dream) !== JSON.stringify(item.dream)));
 
   let sending = false;
   /** Send what waits. A change to a dream waits until the journal is open. */
   async function sendWaiting() {
-    if (sending || !S.state || !S.state.exists) return;
+    if (sending || !S.state) return;
     sending = true;
     let sent = false;
     try {
       for (const w of waiting()) {
-        if (w.pub !== S.state.public_key || (w.rev && !S.open)) continue;
+        if (!w.dream && (w.pub !== S.state.public_key || (w.rev && !S.open))) continue;
         try {
-          const j = await ask(w.rev ? 'change' : 'add', { uid: w.uid, sealed: w.sealed, rev: w.rev });
+          const j = w.dream ? await ask('write', { uid: w.uid, dream: w.dream, rev: w.rev || 0 }) : await ask(w.rev ? 'change' : 'add', { uid: w.uid, sealed: w.sealed, rev: w.rev, day: w.day });
           unwait(w); sent = true;
-          if (!w.rev) S.state.count++;
           const here = S.dreams.get(w.uid);
-          if (here) Object.assign(here, { waiting: false, rev: j.rev || 1 });
+          if (here) Object.assign(here, { waiting: false, rev: j.rev || 1 }, w.dream ? { picture: j.picture } : {});
         } catch (e) {
           if (e instanceof Offline) break;
           // Changed on another device meanwhile: both are kept, this one as a dream of its own.
-          if (e.status === 409 && w.rev && S.open) {
+          if (e.status === 409 && w.dream && w.rev) {
+            if (wait({ uid: newUid(), dream: w.dream })) unwait(w);
+          } else if (e.status === 409 && w.rev && S.open) {
             const d = await L.unseal(S.open, w.uid, w.sealed), uid = newUid();
             wait({ uid: uid, sealed: await L.seal(S.open.pub, uid, d), pub: w.pub });
             unwait(w);
@@ -211,12 +217,12 @@
         }
       }
     } finally { sending = false; }
-    if (sent && S.view === 'mine' && S.show) S.show();
+    if (sent && S.view === 'stories' && S.show) S.show();
   }
 
   const newUid = () => L.b64(L.random(16));
 
-  /* ---- the words being typed: sealed here a moment after every pause ---- */
+  /* ---- the words being typed: kept here a moment after every pause, a locked dream's sealed ---- */
 
   let draftSoon = 0;
   function typing(d) {
@@ -224,19 +230,23 @@
     clearTimeout(draftSoon);
     draftSoon = setTimeout(holdDraft, 1200);
   }
+  const keptWords = (d) => ({ date: d.date, words: d.words, title: d.title || '', emoji: d.emoji || '' });
   async function holdDraft() {
     clearTimeout(draftSoon);
     const d = S.draft;
-    if (!d || !S.state || !S.state.exists || !pinHolds()) return;
+    if (!d || !S.state) return;
     if (!d.words.trim()) { keep(KEEP.draft, null); return; }
-    const sealed = await L.seal(S.state.public_key, d.uid, d);
-    if (S.draft === d) keep(KEEP.draft, { uid: d.uid, sealed: sealed, rev: d.rev, pub: S.state.public_key });
+    if (!d.locked || !S.state.exists) { keep(KEEP.draft, { uid: d.uid, dream: keptWords(d), rev: d.rev, locked: d.locked }); return; }
+    if (!pinHolds()) return;
+    const sealed = await L.seal(S.state.public_key, d.uid, keptWords(d));
+    if (S.draft === d) keep(KEEP.draft, { uid: d.uid, day: d.date, sealed: sealed, rev: d.rev, pub: S.state.public_key });
   }
   function dropDraft() { S.draft = null; clearTimeout(draftSoon); keep(KEEP.draft, null); }
-  /** Words left behind by a page that was closed go in with the other dreams. */
+  /** Words left behind by a page that was closed: a sealed dream goes in with the others, an open one is back in its box. */
   function takeDraft() {
     const left = kept(KEEP.draft);
     if (!left) return false;
+    if (left.dream && !left.rev) { S.draft = Object.assign({ uid: left.uid, locked: !!left.locked }, left.dream); return false; }
     if (!wait(left)) return false;
     keep(KEEP.draft, null);
     S.draft = null;
@@ -250,27 +260,32 @@
     S.open = await L.open(raw, S.state.public_key);
     keep(KEEP.pin, S.state.public_key);
     S.touched = Date.now();
-    S.dreams.clear(); S.all = false; S.next = 0; S.find = ''; S.night = '';
-    S.month = today().slice(0, 7);
-    try { await sendWaiting(); await more(); } catch (e) { S.open = null; S.dreams.clear(); throw e; }
+    again();
+    try { await sendWaiting(); await more(); } catch (e) { S.open = null; again(); throw e; }
     if (S.state.erase_at) S.state.erase_at = 0;
   }
+  /** Read from the beginning: what may be read has changed. */
+  function again() { S.dreams.clear(); S.talks.clear(); PICS.clear(); S.all = false; S.next = 0; S.reading = null; }
 
-  /** Forget everything opened. What was half written is kept, sealed. */
+  /** Forget everything that was locked. What was half written of a locked dream is kept, sealed; the open ones stay. */
   async function lock(why) {
-    const changed = !!(S.draft && S.draft.rev), half = S.draft && S.draft.words.trim() && (S.draft.rev || why === 'half');
+    const d = S.draft, half = d && d.locked && S.state.exists && d.words.trim() && (d.rev || why === 'half');
     if (half) { await holdDraft(); takeDraft(); }
-    const was = S.open || S.raw;
-    $('toast').hidden = true;
-    if (was && waiting().some((w) => w.rev)) await sendWaiting();
+    const was = S.open || S.raw, at = S.arg && S.arg.uid && S.dreams.get(S.arg.uid);
+    if (was && waiting().some((w) => w.rev && !w.dream)) await sendWaiting();
     if (S.raw) S.raw.fill(0);
-    S.open = null; S.raw = null;
-    S.dreams.clear(); S.find = ''; S.night = '';
-    if (was || half) {
-      S.note = why === 'idle' ? 'It locked itself, after three quiet minutes.' + (half ? ' The change you were making is saved.' : '') : half && changed ? 'It is locked. The change you were making is saved.' : why === 'half' ? 'What you had begun is kept.' : '';
-      go('tonight');
-      sendWaiting();
+    const inside = MAKING.indexOf(S.view) >= 0 || S.view === 'settings' || S.view === 'stories' || !!(at && at.locked);
+    S.open = null; S.raw = null; PICS.clear();
+    [...S.dreams.values()].filter((x) => x.locked).forEach((x) => { put(shutRow(x.uid, x.date, x.savedAt)); S.talks.delete(x.uid); });
+    if (S.answer && at && at.locked) S.answer = null;
+    if (!was && !half) return;
+    if (why === 'half') { S.note = 'What you had begun is kept, locked.'; go('tonight'); }
+    else if (inside) {
+      V.shut(true);
+      go('stories');
+      toast((why === 'idle' ? 'Locked again, after three quiet minutes.' : 'Locked.') + (half ? ' The change you were making is saved.' : ''));
     }
+    sendWaiting();
   }
 
   /** Another screen of Rouh is in front: everything opened goes at once, and this document in a moment. */
@@ -279,8 +294,8 @@
     P.classList.add('covered');
     $('main').textContent = '';
     if (S.raw) S.raw.fill(0);
-    S.open = null; S.raw = null; S.dreams.clear();
-    NEW.pass = ''; NEW.key = null;
+    V.shut(true); letGo(); clearTimeout(looking);
+    S.open = null; S.raw = null; again();
     holdDraft();
     tell('still');
   }
@@ -294,19 +309,20 @@
       // Covered at once, so the picture a phone keeps of the page shows nothing.
       root.classList.add('covered');
       S.hiddenAt = Date.now();
+      V.shut();
       holdDraft();
       return;
     }
     const gone = Date.now() - S.hiddenAt;
     if ((S.open || S.raw) && gone > AWAY) lock('away');
-    else if (S.view === 'tonight' && S.draft && gone > HALF) lock('half');
+    else if (S.view === 'tonight' && S.draft && S.draft.locked && gone > HALF) lock('half');
     root.classList.remove('covered');
     sendWaiting();
   });
   // The page is left: nothing of it may come back with the Back button.
   window.addEventListener('pagehide', () => {
-    holdDraft();
-    S.open = null; S.raw = null; S.dreams.clear();
+    holdDraft(); letGo(); V.shut(true);
+    S.open = null; S.raw = null; again();
     $('main').textContent = '';
   });
   window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
@@ -320,31 +336,40 @@
 
   /* ---- reading ---- */
 
-  /** The next 40 dreams, newest kept first, opened here. */
+  /** A locked dream while nothing is opened: only its day. */
+  const shutRow = (uid, day, at) => ({ uid: uid, locked: true, shut: true, date: day, savedAt: at, words: '', title: '', emoji: '', picture: '' });
+  /** A dream as Rouh gave it, opened here when it is a locked one: {uid, rev, locked, date, words, title, emoji, picture ...}. */
+  async function opened1(d) {
+    let one = d, said = null;
+    if (d.shut) return shutRow(d.uid, d.day || dayOf(new Date(d.saved_at * 1000)), d.saved_at);
+    if (d.locked) {
+      try {
+        one = await L.unseal(S.open, d.uid, d.sealed);
+        if (d.said) said = JSON.parse(await L.unsealText(S.open, d.uid + ' said', d.said));   // what its picture's reading called it
+      } catch (e) { one = one === d ? { date: dayOf(new Date(d.saved_at * 1000)), words: '', broken: true } : one; }
+    }
+    return { uid: d.uid, rev: d.rev, locked: d.locked, date: one.date, words: one.words, broken: one.broken, title: one.title || (said && said.title) || '', emoji: (said && said.emoji) || one.emoji || '',
+      picture: d.picture, drawnAt: d.drawn_at, why: d.why, talked: d.talked, savedAt: d.saved_at, sealed: d.sealed };
+  }
+  const put = (d) => S.dreams.set(d.uid, d);
+  /** The next 40 dreams, newest kept first: the open ones, and the locked ones too while the journal is open. */
   function more() {
     if (S.all) return Promise.resolve();
     if (S.reading) return S.reading;
     const journal = S.open;
-    S.reading = (async () => {
+    const mine = S.reading = (async () => {
       const j = await ask('dreams?before=' + S.next);
       for (const d of j.dreams) {
-        let one;
-        try { one = await L.unseal(journal, d.uid, d.sealed); }
-        catch (e) { one = { date: dayOf(new Date(d.saved_at * 1000)), words: '', broken: true }; }
+        const one = await opened1(d);
         if (S.open !== journal) return;
-        S.dreams.set(d.uid, { uid: d.uid, rev: d.rev, date: one.date, words: one.words, broken: one.broken, savedAt: d.saved_at, sealed: d.sealed });
+        if (!going || going.d.uid !== d.uid) put(one);
       }
+      if (S.open !== journal) return;
       S.next = j.next; S.all = !j.next; S.total = j.total;
-    })().finally(() => { S.reading = null; });
+    })().finally(() => { if (S.reading === mine) S.reading = null; });
     return S.reading;
   }
-  async function everything() { while (S.open && !S.all) await more(); }
-  /** A dream is never dated after the day it was kept, so once one kept before the month is read, the month is whole. */
-  async function monthWhole(m) {
-    const from = dateOf(m + '-01').getTime() / 1000 - 12 * 3600;
-    const oldest = () => [...S.dreams.values()].reduce((a, d) => Math.min(a, d.savedAt), Infinity);
-    while (S.open && !S.all && oldest() >= from) await more();
-  }
+  async function everything() { while (!S.gone && !S.all) await more(); }
   const newestFirst = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.savedAt - a.savedAt);
   const dreamsOf = (test) => [...S.dreams.values()].filter(test).sort(newestFirst);
 
@@ -386,52 +411,54 @@
       '</g><circle r="100" filter="url(#dust)" opacity=".5"/><circle r="100" fill="url(#round)"/></g></g></svg>';
     return box;
   }
-  /** That night's moon, small, behind its number: the shaded side stays pale enough to read the number on. */
-  function nightMoon(day) {
-    const s = h('span', { class: 'disc', 'aria-hidden': 'true' });
-    s.innerHTML = '<svg viewBox="-51 -51 102 102"><circle class="moon-shade" r="50"/><path class="moon-lit" d="' + litPart(phase(dateOf(day)), 50) + '"/></svg>';
-    return s;
-  }
-
   /* ---- the frame ---- */
 
   const VIEWS = {};
   //: The views a way in is made on: the only ones the private half itself is kept for.
-  const MAKING = ['unlock', 'passphrase', 'recovery', 'face'];
+  const MAKING = ['unlock', 'forgot', 'passphrase', 'face'];
   function go(view, arg) {
     if (S.gone) return;
     if (S.raw && MAKING.indexOf(view) < 0) { S.raw.fill(0); S.raw = null; }   // reading needs only the key that cannot be taken out
     if (!$('toast').querySelector('button')) $('toast').hidden = true;
+    if (V.isOpen()) V.shut(true);
     S.view = view; S.arg = arg === undefined ? null : arg;
     draw();
     window.scrollTo(0, 0);
     const first = $('main').querySelector('[data-first]') || $('main').querySelector('h1');
     if (first) { if (first.tagName === 'H1') first.tabIndex = -1; first.focus({ preventScroll: true }); }
   }
+  //: The short views, which stand beside the moon on a wide screen.
+  const MOONLIT = ['unlock', 'forgot', 'passphrase', 'face', 'remove', 'lost', 'consent'];
   function draw() {
     P.dataset.view = S.view;
-    P.classList.toggle('with-moon', ['passphrase', 'recovery', 'remove', 'lost', 'ways', 'dream', 'edit'].indexOf(S.view) >= 0);
+    P.classList.toggle('with-moon', MOONLIT.indexOf(S.view) >= 0);
     P.classList.remove('typing', 'finding');
     drawTop();
-    $('main').replaceChildren(...[].concat(VIEWS[S.view](S.arg)));
+    const got = [].concat(VIEWS[S.view](S.arg));
+    $('main').replaceChildren(...(MOONLIT.indexOf(S.view) >= 0 ? [moon()].concat(got) : got));
   }
   function drawTop() {
-    const right = [];
-    if (S.open && S.view === 'tonight') right.push(button('quiet', 'My dreams', () => go('mine')));
-    // While a dream is being changed the only way out is Save, Cancel or Lock, which each say what becomes of the words.
-    else if (S.open && (S.view === 'mine' || S.view === 'dream')) right.push(button('quiet', 'Lock settings', () => go('ways')));
-    if (S.open) right.push(button('quiet', 'Lock', () => lock('asked')));
-    else if ((S.view === 'tonight' || S.view === 'saved') && S.state.exists) {
-      right.push(button('quiet', [icon('lock'), 'Open my dreams'], openMine, { id: 'openMine' }));
-    }
-    $('topRight').replaceChildren(...right);
+    const v = S.view, uid = S.arg && S.arg.uid, d = uid && S.dreams.get(uid), to = [];
+    const back = (words, view, arg) => to.push(button('quiet to-back', [icon('back'), words], () => go(view, arg)));
+    if (v === 'tonight' || v === 'saved') { if (S.state.count) to.push(button('quiet', 'My dreams', () => go('stories'))); }
+    else if (v === 'stories') { /* its settings stand beside Find */ }
+    else if (v === 'dream') {
+      back('My dreams', 'stories');
+      if (d && !d.locked && !d.waiting && !d.broken && L.able) to.push(button('quiet', [icon('lock'), 'Lock'], (e) => lockIt1(e.currentTarget, d)));
+      if (d && !d.broken) to.push(button('quiet', 'Edit', () => go('edit', { uid: uid })));
+      if (d) to.push(button('quiet dots', [icon('dots')], (e) => menu(e.currentTarget), { id: 'dots', 'aria-label': 'More for this dream', 'aria-haspopup': 'true' }));
+    } else if (v === 'explore' || v === 'consent') back('The dream', 'dream', { uid: uid });
+    // While a dream is being changed the only way out is Save or Cancel, which each say what becomes of the words.
+    else if (v === 'remove') back('Settings', 'settings');
+    else if (v !== 'edit' && v !== 'face' && !(v === 'passphrase' && S.arg && S.arg.first)) back('My dreams', 'stories');
+    $('topRight').replaceChildren(...to);
   }
-  function toast(words, undo) {
+  function toast(words, undo, long) {
     const t = $('toast');
     clearTimeout(toast.off);
     t.replaceChildren(h('span', { text: words }), undo ? button('quiet', 'Undo', () => { t.hidden = true; undo(); }) : '');
     t.hidden = false;
-    toast.off = setTimeout(() => { t.hidden = true; }, undo ? 9000 : 4500);
+    toast.off = setTimeout(() => { t.hidden = true; }, long || (undo ? 9000 : 4500));
   }
   function errorLine() { return h('p', { class: 'wrong', role: 'alert', hidden: true }); }
   function fail(line, words) { line.textContent = words; line.hidden = !words; }
@@ -459,7 +486,7 @@
   }
   const checkSaid = () => checkName.charAt(0).toUpperCase() + checkName.slice(1);
 
-  /* ---- Tonight: write a dream ---- */
+  /* ---- Tonight: write a dream, or say it ---- */
 
   function dayPicker(day, changed) {
     const pick = h('input', { type: 'date', value: day, max: today(), 'aria-label': 'The day you woke from it', class: 'day-in' });
@@ -472,76 +499,511 @@
     pick.addEventListener('click', () => { try { pick.showPicker(); } catch (e) { /* the field opens by itself */ } });
     return h('label', { class: 'day' }, shown, icon('down'), pick);
   }
+  // Nothing of it to a spelling service, a writing assistant or a password manager.
+  const QUIET = { spellcheck: 'false', autocomplete: 'off', writingsuggestions: 'false', 'data-gramm': 'false', 'data-enable-grammarly': 'false', 'data-lpignore': 'true', 'data-1p-ignore': true };
   function wordsBox(value, hint, changed) {
-    // Nothing of it to a spelling service, a writing assistant or a password manager.
-    const box = h('textarea', { class: 'words', 'aria-label': 'The dream', placeholder: hint, rows: 6, spellcheck: 'false', autocomplete: 'off',
-      autocapitalize: 'sentences', writingsuggestions: 'false', 'data-gramm': 'false', 'data-enable-grammarly': 'false', 'data-lpignore': 'true', 'data-1p-ignore': true, value: value });
+    const box = h('textarea', Object.assign({ class: 'words', 'aria-label': 'The dream', placeholder: hint, rows: 6, autocapitalize: 'sentences', value: value }, QUIET));
     const fit = () => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 'px'; };
     box.addEventListener('input', () => { fit(); changed(box.value); });
     box.addEventListener('focus', () => P.classList.add('typing'));
-    box.addEventListener('blur', () => setTimeout(() => { if (ROOT.activeElement !== box) P.classList.remove('typing'); }, 300));
+    box.addEventListener('blur', () => setTimeout(() => { if (!ROOT.activeElement || !ROOT.activeElement.matches('textarea')) P.classList.remove('typing'); }, 300));
     requestAnimationFrame(fit);
     return box;
   }
 
-  VIEWS.tonight = function () {
-    if (!S.state.exists) return VIEWS.welcome();
-    let d = S.draft && !S.draft.rev ? S.draft : { uid: newUid(), date: today(), words: '' };
-    const line = errorLine();
-    const save = button('main', 'Save', () => work(save, 'Saving', line, async () => {
-      if (!pinHolds()) throw new Error('This journal’s lock is not the one this device knows. Open it once here, then save.');
-      clearTimeout(draftSoon);
-      const item = { uid: d.uid, pub: S.state.public_key, sealed: await L.seal(S.state.public_key, d.uid, d) };
-      let later = false;
-      try { await ask('add', { uid: item.uid, sealed: item.sealed }); } catch (e) {
-        if (e.status === 409) {   // begun in another tab, and kept from there: this is a dream of its own
-          item.uid = newUid(); item.sealed = await L.seal(S.state.public_key, item.uid, d);
-          await ask('add', { uid: item.uid, sealed: item.sealed });
-        } else if (e instanceof Offline && wait(item)) later = true;
-        else throw e;
-      }
-      dropDraft();
-      if (!later) S.state.count++;
-      if (S.open) {
-        S.dreams.set(item.uid, { uid: item.uid, rev: 1, waiting: later, date: d.date, words: d.words, savedAt: Date.now() / 1000, sealed: item.sealed });
-        S.total++;
-      }
-      go('saved', { later: later, date: d.date });
-    }), { disabled: !d.words.trim() });
-    const box = wordsBox(d.words, 'A few words are enough', (v) => {
-      d = { uid: d.uid, date: d.date, words: v };
-      save.disabled = !v.trim();
-      typing(d);
+  /** Listen, and put what is said into `box` where the words end. `turn(state)`: on, last (the last words are on their way) or off. */
+  function listen(box, line, turn, level) {
+    fail(line, '');
+    box.blur();
+    turn('on');
+    V.open(WORKLET, (sound) => ask('hear', null, { sound: sound }).then((j) => j.words), {
+      words: (w) => {
+        S.touched = Date.now();
+        if (!box.isConnected) return;
+        box.value = (box.value.trim() ? box.value.trimEnd() + ' ' : '') + w.trim();
+        box.dispatchEvent(new Event('input'));
+        box.scrollTop = box.scrollHeight;
+      },
+      level: (n) => { S.touched = Date.now(); level(n); },
+      wrong: (words) => fail(line, words),
+      ended: () => turn('off')
     });
+  }
+  const hush = (turn) => { turn('last'); V.shut(); };
+  const canHear = () => S.state.hears && V.can();
+  /** Five bars that move with the voice. */
+  function bars() {
+    const n = h('span', { class: 'bars', 'aria-hidden': 'true' }, [0.45, 0.8, 1, 0.7, 0.4].map((k) => h('i', { 'data-k': k })));
+    return { box: n, level: (v) => n.querySelectorAll('i').forEach((i) => { /** @type {HTMLElement} */ (i).style.height = Math.round(5 + 25 * v * Number(i.dataset.k)) + 'px'; }) };
+  }
+
+  VIEWS.tonight = function () {
+    let d = S.draft && !S.draft.rev ? S.draft : { uid: newUid(), date: today(), words: '', title: '', locked: false };
+    const line = errorLine(), foot = h('div', { class: 'foot' });
+    let hearing = 'off';
+    const lockIt = button('lock-it', '', () => { d = Object.assign({}, d, { locked: !d.locked }); showLock(); if (d.words.trim()) typing(d); });
+    const showLock = () => { lockIt.setAttribute('aria-pressed', String(d.locked)); lockIt.replaceChildren(icon('lock'), d.locked ? 'Locked' : 'PIN lock'); };
+    showLock();
+    const save = button('main', 'Save', () => work(save, 'Saving', line, () => keepNew(d)));
+    const turn = (state) => { hearing = state; dress1(); if (state === 'off' && d.words.trim()) save.focus({ preventScroll: true }); };
+    const mic = button('mic', '', () => {
+      if (hearing === 'off') listen(box, line, turn, wave.level); else if (hearing === 'on') hush(turn);
+    });
+    const wave = bars();
+    let was = '';
+    function dress1() {
+      const has = !!d.words.trim(), now = hearing + has;
+      save.disabled = !has;
+      if (now === was) return;
+      was = now;
+      mic.className = 'mic' + (hearing === 'on' ? ' on' : has && hearing === 'off' ? ' side' : '');
+      mic.disabled = hearing === 'last';
+      mic.setAttribute('aria-label', hearing === 'on' ? 'I have said it' : has ? 'Say more' : 'Say it');
+      mic.replaceChildren(...(hearing === 'on' ? [wave.box, 'I have said it'] : hearing === 'last' ? ['Writing it down'] : has ? [icon('mic')] : [icon('mic'), 'Say it']));
+      foot.replaceChildren(...(!canHear() ? [save] : hearing !== 'off' || !has ? [mic] : [mic, save]));
+      box.placeholder = hearing === 'on' ? 'Listening' : canHear() ? 'Or type it here' : 'A few words are enough';
+    }
+    const box = wordsBox(d.words, '', (v) => { d = Object.assign({}, d, { words: v }); typing(d); dress1(); });
+    dress1();
     const note = S.note; S.note = '';
     return [moon(), h('section', { class: 'write' },
       h('h1', { text: 'What did you dream?' }),
       note && h('p', { class: 'note', role: 'status', text: note }),
-      dayPicker(d.date, (day) => { d = { uid: d.uid, date: day, words: d.words }; if (d.words.trim()) typing(d); }),
-      box, line,
-      h('div', { class: 'foot' }, save, !S.state.count && h('p', { class: 'small', text: 'Nothing to unlock now. Reading it later takes ' + (canPasskey && passkeysHere().length ? checkName + ' or ' : '') + 'your ' + passName() + '.' })))];
+      h('div', { class: 'row1' }, dayPicker(d.date, (day) => { d = Object.assign({}, d, { date: day }); if (d.words.trim()) typing(d); }), L.able && lockIt),
+      box, line, foot)];
   };
+
+  /** Keep a new dream: open, or sealed here when it is a locked one. A first locked one asks for a PIN before that. */
+  async function keepNew(d) {
+    clearTimeout(draftSoon);
+    if (d.locked && !S.state.exists) { S.draft = d; NEW.then = () => keepNew(d); go('passphrase', { first: true }); return; }
+    if (d.locked && !pinHolds()) throw new Error('This journal’s lock is not the one this device knows. Open it once here, then save.');
+    const it = { date: d.date, words: d.words.trim(), title: d.title || '', emoji: emojiFor(d.words) };
+    let uid = d.uid, item = null, got = null, later = false;
+    const make = async () => { item = d.locked ? { uid: uid, day: d.date, pub: S.state.public_key, sealed: await L.seal(S.state.public_key, uid, it) } : { uid: uid, dream: it }; };
+    const send = () => ask(d.locked ? 'add' : 'write', d.locked ? { uid: uid, sealed: item.sealed, day: d.date } : { uid: uid, dream: it });
+    await make();
+    try { got = await send(); } catch (e) {
+      if (e.status === 409) { uid = newUid(); await make(); got = await send(); }   // begun in another tab, and kept from there: a dream of its own
+      else if (e instanceof Offline && wait(item)) later = true;
+      else throw e;
+    }
+    dropDraft();
+    S.state.count++;
+    if (d.locked) S.state.locked++;
+    if (!d.locked || S.open) {
+      put(Object.assign({ uid: uid, rev: 1, locked: d.locked, savedAt: Date.now() / 1000, waiting: later, sealed: item.sealed }, it,
+        got && !d.locked ? { picture: got.picture, rev: got.rev, title: got.title, emoji: got.emoji || it.emoji } : {}));
+      go('dream', { uid: uid, kept: true });
+    } else {
+      put(shutRow(uid, d.date, Date.now() / 1000));
+      go('saved', { later: later, date: d.date });
+    }
+  }
 
   VIEWS.saved = function (was) {
-    const later = was.later;
     return [moon(), h('section', { class: 'write' },
-      h('h1', { text: later ? 'Kept on this device' : new Date().getHours() < 6 ? 'Kept. Sleep well.' : 'Kept.', role: 'status' }),
-      later && h('p', { class: 'lede', text: 'There is no connection. It is sealed here, and goes to your journal by itself when Rouh is back.' }),
-      !later && h('p', { class: 'lede', text: longDay(was.date) }),
-      h('div', { class: 'foot' }, S.open && button('main', 'Read my dreams', () => go('mine')), button(S.open ? 'link' : 'second', 'Write another', () => go('tonight'))))];
+      h('h1', { text: was.later ? 'Kept on this device' : new Date().getHours() < 6 ? 'Kept. Sleep well.' : 'Kept.', role: 'status' }),
+      h('p', { class: 'lede', text: was.later ? 'There is no connection. It goes to your journal by itself when Rouh is back.' : longDay(was.date) + ', locked.' }),
+      h('div', { class: 'foot' }, button('second', 'Write another', () => go('tonight'))))];
   };
 
-  /* ---- Unlock ---- */
+  /* ---- a fitting emoji, found here so that no dream has to leave the device for it ---- */
 
-  async function openMine() {
-    if (canPasskey && passkeysHere().length) {
+  const EMOJI = [['🕷️', 'spider|паяк'], ['🐍', 'snake|serpent|змия'], ['🐕', 'dog|puppy|куче'], ['🐈', 'cat|kitten|котка'], ['🐎', 'horse|кон'], ['🐺', 'wolf|wolves|вълк'], ['🐻', 'bear|мечка'], ['🐋', 'whale|кит'],
+    ['🐟', 'fish|риба'], ['🐦', 'bird|crow|птица'], ['🦋', 'butterfly|пеперуда'], ['🦷', 'teeth|tooth|зъб'], ['👶', 'baby|babies|бебе'], ['💍', 'wedding|married|сватба'], ['🎹', 'piano|пиано'], ['🎻', 'violin|orchestra|оркестър'],
+    ['✈️', 'plane|airport|самолет|летище'], ['🚂', 'train|station|влак|гара'], ['🚗', 'car|driving|кола'], ['🚢', 'ship|boat|кораб|лодка'], ['🚲', 'bicycle|bike|колело'], ['🛗', 'lift|elevator|асансьор'], ['🪜', 'stairs|staircase|ladder|стълб'],
+    ['🏫', 'school|exam|teacher|класн|училище|изпит'], ['🏥', 'hospital|doctor|болница|лекар'], ['⛪', 'church|църква'], ['🏰', 'castle|замък'], ['🏠', 'house|къща'], ['🚪', 'door|врата'], ['🪞', 'mirror|огледало'], ['🗝️', 'key|keys|ключ'], ['🕰️', 'clock|clocks|часовник'], ['📞', 'phone|телефон'],
+    ['🌊', 'sea|ocean|wave|waves|swimming|море|вълн|океан'], ['🏞️', 'river|река'], ['⛰️', 'mountain|планина'], ['🌲', 'forest|woods|гора'], ['❄️', 'snow|ice|сняг'], ['🌧️', 'rain|storm|дъжд|буря'], ['🔥', 'fire|burning|огън|пожар'], ['🌸', 'garden|flowers|градина|цвет'],
+    ['💰', 'money|bank|пари|банка'], ['🍞', 'bread|хляб'], ['🍎', 'apple|ябълк'], ['🎂', 'cake|birthday|торта'], ['🎭', 'theatre|stage|сцена|театър'], ['👻', 'ghost|призрак'], ['🏃', 'chase|chased|chasing|running|гони|бяга'], ['🪂', 'falling|fell|падах|падам'], ['🕊️', 'fly|flying|летя|летях'], ['🌕', 'moon|луна'], ['⭐', 'star|stars|звезд']];
+  function emojiFor(words) {
+    const w = words.toLowerCase();
+    let best = '🌙', at = Infinity;
+    EMOJI.forEach(([e, any]) => {
+      const m = new RegExp('(?<![\\p{L}])(?:' + any.replace(/[а-я]+/g, '$&\\p{L}{0,3}') + ')(?![\\p{L}])', 'u').exec(w);
+      if (m && m.index < at) { best = e; at = m.index; }
+    });
+    return best;
+  }
+
+  /* ---- a dream's picture, or its emoji until there is one ---- */
+
+  const PICS = new Map();   // the opened pictures of locked dreams, in memory only
+  function picture(d, big) {
+    const box = h('span', { class: 'pic' + (d.picture === 'drawing' ? ' drawing' : '') });
+    const em = h('span', { class: 'em', 'aria-hidden': 'true', text: d.emoji || '🌙' });
+    if (d.picture !== 'ready') { box.append(em); return box; }
+    const img = h('img', { alt: '', decoding: 'async', loading: big ? 'eager' : 'lazy' }), kind = big ? 'big' : 'small';
+    img.addEventListener('error', () => box.replaceChildren(em));
+    if (!d.locked) { img.src = API + 'drawn/' + d.uid + '/' + kind + '?v=' + Math.round(d.drawnAt); box.append(img); return box; }
+    box.append(em);
+    const key = d.uid + kind + d.drawnAt, journal = S.open;
+    const show = (src) => { img.src = src; box.replaceChildren(img); };
+    if (PICS.has(key)) show(PICS.get(key));
+    else ask('part?uid=' + d.uid + '&kind=' + kind).then((j) => (j.sealed ? L.unsealText(journal, d.uid + ' ' + kind, j.body) : j.body)).then((b) => {
+      if (S.open !== journal) return;
+      PICS.set(key, 'data:image/webp;base64,' + b.trim());
+      show(PICS.get(key));
+    }).catch(() => { /* the emoji stays */ });
+    return box;
+  }
+
+  const titleOf = (d) => d.title || (d.broken ? 'A dream that does not open' : d.words.split(/\s+/).slice(0, 6).join(' ').replace(/[.,;:!?]+$/, '') + (d.words.split(/\s+/).length > 6 ? '…' : ''));
+
+  let looking = 0;
+  /** While a picture is being drawn, ask after it, and show it where it stands. */
+  function watch() {
+    clearTimeout(looking);
+    const now = [...S.dreams.values()].filter((d) => d.picture === 'drawing');
+    if (!now.length || S.gone) return;
+    looking = setTimeout(async () => {
+      if (!document.hidden) for (const d of now.slice(0, 6)) {
+        try {
+          const got = await opened1(await ask('dream?uid=' + d.uid)), was = S.dreams.get(d.uid);
+          if (!was || S.busy) continue;
+          const news = was.picture !== got.picture || was.title !== got.title || was.emoji !== got.emoji;
+          Object.assign(was, got);
+          if (!news) continue;
+          if (S.view === 'dream' && S.arg.uid === d.uid && !$('menu')) draw(); else if (S.view === 'stories' && S.show) S.show();
+        } catch (e) { if (e.status === 404 || e.status === 403) d.picture = ''; }
+      }
+      watch();
+    }, 4000);
+  }
+
+  /* ---- Stories: every dream, the newest large ---- */
+
+  const matches = (d, find) => !d.shut && (d.title + ' ' + d.words + ' ' + longDay(d.date)).toLowerCase().includes(find);
+  const when = (d) => h('span', { class: 'when' }, d.locked && icon('lock'), longDay(d.date), d.locked && h('span', { class: 'offscreen', text: ', locked' }));
+
+  VIEWS.stories = function () {
+    const list = h('div', { class: 'stories' });
+    const find = h('input', Object.assign({ type: 'search', id: 'find', class: 'find', placeholder: 'Find', 'aria-label': 'Find a dream', value: S.find }, QUIET));
+    let turn = 0;
+    async function show() {
+      const mine = ++turn, find1 = S.find.trim().toLowerCase();
+      if (S.dreams.size) paint(find1, true);
+      try { if (find1) await everything(); else if (!S.dreams.size) await more(); } catch (e) { if (mine === turn) toast(wordsFor(e)); }
+      if (mine === turn && list.isConnected && !S.gone) { paint(find1, false); watch(); }
+    }
+    function paint(find1, busy) {
+      const got = dreamsOf((d) => !find1 || matches(d, find1)), out = [];
+      if (find1) out.push(h('h1', { class: got.length ? 'offscreen' : 'found', 'aria-live': 'polite', text: got.length ? counted(got.length, 'dream', 'dreams') : busy ? 'Looking' : 'Nothing found' }));
+      else if (!got.length && !busy) {
+        list.replaceChildren(h('section', { class: 'middle' }, h('h1', { text: 'Your first dream will be the first story here' }),
+          h('p', { class: 'lede', text: 'Say it or write it when you wake.' + (S.state.draws.draws ? ' It gets a title and a picture by itself.' : '') }),
+          h('div', { class: 'acts' }, button('main', 'Write a dream', () => go('tonight')))));
+        return;
+      }
+      if (find1 && !S.open && S.state.locked) out.push(behind());
+      const lead = find1 ? null : got.find((d) => !d.shut);
+      if (!find1 && !lead && got.length) out.push(h('section', { class: 'middle all-shut' }, h('h1', { text: got.length === 1 ? 'Your dream is locked' : 'Your dreams are locked' })));
+      if (lead) out.push(h('button', { type: 'button', class: 'lead', on: { click: () => go('dream', { uid: lead.uid }) } }, picture(lead, true),
+        h('span', null, when(lead), h('span', { class: 't', text: titleOf(lead) }), h('span', { class: 'w', text: lead.words }))));
+      if (!find1 && S.open && S.state.locked) out.push(behind());
+      out.push(h('div', { class: 'grid' }, runs(got.filter((d) => d !== lead)).map((d) => Array.isArray(d) ? shutRun(d) : h('button', { type: 'button', class: 'card', on: { click: () => go('dream', { uid: d.uid }) } },
+        picture(d), when(d), h('span', { class: 't', text: titleOf(d) }), d.waiting && h('span', { class: 'small', text: 'On this device until Rouh is back' })))));
+      if (!find1 && !S.all) {
+        const next = button('second more', 'Show more', () => work(next, 'Reading', null, async () => { await more(); paint(find1, false); }));
+        out.push(next);
+      }
+      list.replaceChildren(...out);
+    }
+    /** Locked dreams that stand next to each other are one line, with the day of each. */
+    const runs = (all) => all.reduce((out, d) => { const last = out[out.length - 1]; if (!d.shut) out.push(d); else if (Array.isArray(last)) last.push(d); else out.push([d]); return out; }, []);
+    const shutRun = (some) => {
+      const days = new Map();
+      for (const d of some) days.set(d.date, (days.get(d.date) || []).concat(d));
+      return h('div', { class: 'shut' }, h('span', null, [...days].map(([day, those]) => shutDay(day, those))),
+        button('go', 'Open', (e) => openThen(e.currentTarget, 'stories'), { 'aria-label': 'Open your locked dreams' }), icon('lock'));
+    };
+    /** One dream opens itself; several of the same day open the list. */
+    const shutDay = (day, those) => button('day-b', said(day, { day: 'numeric', month: 'long', year: day.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' }) + (those.length > 1 ? ', ' + counted(those.length, 'dream', 'dreams') : ''),
+      (e) => { if (those.length > 1) openThen(e.currentTarget, 'stories'); else openThen(e.currentTarget, 'dream', { uid: those[0].uid }); }, { 'aria-label': (those.length > 1 ? counted(those.length, 'locked dream', 'locked dreams') : 'Locked dream') + ', ' + longDay(day) });
+    /** The locked ones: that they are open, or that a search does not see them. */
+    function behind() {
+      const n = S.state.locked;
+      const b = button('behind', '', () => { if (S.open) lock('asked'); else openThen(b, 'stories'); });
+      b.append(h('b', { text: S.open ? counted(n, 'locked dream open', 'locked dreams open') : counted(n, 'locked dream not searched', 'locked dreams not searched') }), h('span', { class: 'go', text: S.open ? 'Lock now' : 'Open' }));
+      return b;
+    }
+    find.addEventListener('input', () => { S.find = find.value; show(); });
+    S.show = show;
+    setTimeout(show, 0);
+    return [h('h1', { class: 'offscreen', text: 'My dreams' }), h('div', { class: 'bar' }, h('span', { class: 'find-wrap' }, icon('find'), find), button('second gear', [icon('set')], () => go('settings'), { 'aria-label': 'Settings' }), button('main', 'Write a dream', () => go('tonight'))), list];
+  };
+
+  /* ---- One dream, as a story ---- */
+
+  VIEWS.dream = function (arg) {
+    const d = S.dreams.get(arg.uid);
+    if (!d || d.shut) {
+      const line1 = errorLine();
+      ask('dream?uid=' + arg.uid).then(opened1).then((got) => { put(got); if (S.view === 'dream' && S.arg.uid === arg.uid) draw(); }).catch((e) => fail(line1, wordsFor(e)));
+      return [line1];
+    }
+    const line = errorLine(), pic = picture(d, true), t = S.talks.get(d.uid);
+    if (d.picture === 'drawing') pic.append(h('span', { class: 'say', role: 'status', text: 'Drawing its picture, about a minute. You can leave.' }));
+    else if (d.picture === 'failed') pic.append(h('span', { class: 'say' }, d.why || 'The picture did not come out.', button('second small-b', 'Try again', (e) => drawIt(e.currentTarget, d, line))));
+    watch();
+    if (d.talked && !t && (!d.locked || S.open)) readTalk(d).then(() => { if (S.view === 'dream' && S.arg.uid === d.uid) draw(); }, () => {});
+    const last = t && t.conclusions[t.conclusions.length - 1];
+    const make = !d.picture && S.state.draws.draws && !d.broken && !d.waiting && button('second', 'Make a picture', (e) => drawIt(e.currentTarget, d, line));
+    return [h('article', { class: 'story' }, pic,
+      h('div', { class: 'col' }, arg.kept && (d.waiting || d.picture === 'drawing' || !d.picture) ? h('p', { class: 'when', role: 'status', text: d.waiting ? 'Kept on this device until Rouh is back' : 'Kept' + (d.locked ? ', locked. ' : '. ') + longDay(d.date) }) : when(d),
+        h('h1', { text: titleOf(d) }), line,
+        h('div', { class: 'dream', text: d.broken ? 'This one does not open. It may have been damaged where it is kept.' : d.words }),
+        last ? conclusion(t, () => explore(d)) : !d.broken && !d.waiting && h('div', { class: 'acts' }, button(arg.kept ? 'second' : 'main', d.talked ? 'Go on exploring' : 'Explore this dream', () => explore(d)), make),
+        last && make && h('div', { class: 'acts' }, make)))];
+  };
+
+  function conclusion(t, on) {
+    const last = t.conclusions[t.conclusions.length - 1], before = t.conclusions.slice(0, -1).reverse();
+    return h('section', { class: 'concl' }, h('h2', { text: 'What you see in it now' }), h('p', { text: last.said }),
+      !on && h('p', { class: 'small', text: 'Kept with your dream.' }),
+      on && button('main', 'Go on exploring', on),
+      on && before.length > 0 && h('details', null, h('summary', null, counted(before.length, 'earlier conclusion', 'earlier conclusions'), icon('down')),
+        before.map((c) => h('div', { class: 'old' }, h('span', { class: 'small', text: longDay(dayOf(new Date(c.at * 1000))) }), h('p', { text: c.said })))));
+  }
+
+  function drawIt(btn, d, line) {
+    if (d.locked) { go('consent', { uid: d.uid, what: 'picture' }); return; }
+    work(btn, 'Starting', line, async () => { Object.assign(d, await opened1(await ask('draw', { uid: d.uid }))); S.busy = false; go('dream', { uid: d.uid }); });
+  }
+
+  /** What may be done to this dream, behind the three dots. */
+  function menu(at) {
+    if ($('menu')) { $('menu').remove(); return; }
+    const d = S.dreams.get(S.arg.uid);
+    if (!d) return;
+    const item = (words, run) => button('item', words, (e) => { const b = e.currentTarget; run(b); if ($('menu') && !S.busy) $('menu').remove(); });
+    const m = h('div', { class: 'menu', id: 'menu' },
+      d.picture === 'ready' && S.state.draws.draws && item('Replace the picture', (b) => drawIt(b, d, null)),
+      !d.waiting && !d.broken && L.able && d.locked && item('Keep it unlocked', (b) => unlockIt(b, d)),
+      item('Delete this dream', () => deleteIt(d)));
+    at.after(m);
+    /** @type {HTMLElement} */ (m.firstChild).focus();
+  }
+  ROOT.addEventListener('pointerdown', (e) => { const t = /** @type {Element} */ (e.target); if ($('menu') && !t.closest('#menu, #dots')) $('menu').remove(); });
+
+  async function lockIt1(b, d) {
+    if (!S.state.exists) { NEW.then = () => lockNow(d); go('passphrase', { first: true, back: { view: 'dream', arg: { uid: d.uid } } }); return; }
+    work(b, 'Locking', null, () => lockNow(d));
+  }
+  async function lockNow(d) {
+    const got = await ask('lock', { uid: d.uid });
+    S.state.locked++; S.talks.delete(d.uid);
+    if (S.open) { Object.assign(d, { locked: true, sealed: got.sealed, rev: got.rev }); go('dream', { uid: d.uid }); }
+    else { put(shutRow(d.uid, d.date, d.savedAt)); go('stories'); }
+    toast('Locked. ' + (got.copies ? 'Backups made before now can still hold it as it was, for about ' + got.copies + '.' : 'Backups made before now can still hold it as it was.'), null, 12000);
+  }
+  async function unlockIt(b, d) {
+    work(b, 'Opening', null, async () => {
+      const parts = {};
+      for (const kind of ['big', 'small', 'talk']) {
+        try { parts[kind] = (await L.unsealText(S.open, d.uid + ' ' + kind, kind === 'talk' ? (await ask('talk?uid=' + d.uid)).sealed : (await ask('part?uid=' + d.uid + '&kind=' + kind)).body)).trim(); }
+        catch (e) { if (e instanceof Offline) throw e; }   // it has none of that kind
+      }
+      const got = await ask('unlock', { uid: d.uid, rev: d.rev, parts: parts, dream: { date: d.date, words: d.words, title: d.title, emoji: d.emoji } });
+      Object.assign(d, await opened1(got)); S.state.locked--;
+      go('dream', { uid: d.uid });
+      toast('It is no longer locked.');
+    });
+  }
+
+  //: The dream just deleted: it goes for good when nobody has pressed Undo, or the page is left.
+  let going = null;
+  function deleteIt(d) {
+    letGo();
+    S.dreams.delete(d.uid);
+    const count = (by) => { S.total += by; S.state.count += by; if (d.locked) S.state.locked += by; };
+    count(-1);
+    const proof = S.open && S.open.proof;
+    going = { d: d, timer: setTimeout(letGo, 9000), send: () => {
+      keep(KEEP.out, waiting().filter((w) => w.uid !== d.uid));
+      if (!d.waiting) return ask('delete', { uid: d.uid }, { proof: proof, leaving: true });
+      return Promise.resolve();
+    } };
+    go('stories');
+    toast('Deleted.', () => {
+      if (!going || going.d !== d) return;
+      clearTimeout(going.timer); going = null;
+      if (d.locked && !S.open) { count(1); toast('It is back, with the locked ones.'); if (S.show) S.show(); return; }
+      put(d); count(1); if (S.view === 'stories') go('stories');
+    });
+  }
+  function letGo() {
+    if (!going) return;
+    const was = going;
+    clearTimeout(was.timer); going = null;
+    was.send().catch((e) => { if (S.gone) return; toast('It was not deleted. ' + wordsFor(e)); if (!was.d.locked || S.open) { put(was.d); S.state.count++; S.total++; if (was.d.locked) S.state.locked++; if (S.view === 'stories') S.show(); } });
+  }
+
+  VIEWS.edit = function (arg) {
+    const uid = arg.uid, was = S.dreams.get(uid), line = errorLine();
+    let d = { uid: uid, rev: was.rev, date: was.date, words: was.words, title: was.title || '', emoji: was.emoji, locked: was.locked };
+    const save = button('main', 'Save', () => work(save, 'Saving', line, async () => {
+      clearTimeout(draftSoon);
+      const it = { date: d.date, words: d.words, title: d.title.trim(), emoji: d.emoji || emojiFor(d.words) };
+      const sealed = d.locked ? await L.seal(S.open.pub, uid, it) : '';
+      const item = Object.assign({ uid: uid, rev: was.waiting ? 0 : d.rev }, d.locked ? { sealed: sealed, day: d.date, pub: S.open.pub } : { dream: it });
+      let rev = d.rev, later = false;
+      if (was.waiting) later = wait(item);   // not sent yet: it goes as it is now
+      else try { rev = (await ask(d.locked ? 'change' : 'write', d.locked ? { uid: uid, sealed: sealed, rev: d.rev, day: d.date } : { uid: uid, dream: it, rev: d.rev })).rev; } catch (e) {
+        if (e instanceof Offline && wait(item)) later = true;
+        else if (e.status === 409) throw new Error('This dream was changed on another device. Copy your words, go back and open it again.');
+        else throw e;
+      }
+      dropDraft();
+      Object.assign(was, it, { rev: rev, sealed: sealed, said: null });
+      go('dream', { uid: uid });
+      if (later) toast('No connection. The change is on this device, and goes by itself when Rouh is back.');
+    }));
+    const change = (more1) => { d = Object.assign({}, d, more1); save.disabled = !d.words.trim(); typing(d); };
+    const title = h('input', Object.assign({ type: 'text', class: 'field title-in', id: 'title', maxlength: 160, 'aria-label': 'Title', placeholder: 'Title', value: titleOf(was) }, QUIET));
+    title.addEventListener('input', () => change({ title: title.value }));
+    return [h('article', { class: 'one' }, title,
+      dayPicker(d.date, (day) => change({ date: day })), wordsBox(d.words, '', (v) => change({ words: v })), line,
+      h('div', { class: 'acts' }, save, button('second', 'Cancel', () => { dropDraft(); go('dream', { uid: uid }); })))];
+  };
+
+  /* ---- who reads a locked dream, before anybody does ---- */
+
+  VIEWS.consent = function (arg) {
+    const d = S.dreams.get(arg.uid), line = errorLine(), pic = arg.what === 'picture', by = S.state.draws;
+    if (!d) return VIEWS.stories();
+    const yes = button('main', pic ? 'Make the picture' : 'Explore it', () => work(yes, 'Starting', line, async () => {
+      if (!pic) { S.busy = false; go('explore', { uid: d.uid }); return; }
+      Object.assign(d, await opened1(await ask('draw', { uid: d.uid, words: d.words })));
+      S.busy = false; go('dream', { uid: d.uid });
+    }));
+    return [h('section', { class: 'middle' }, h('h1', { text: pic ? 'Claude will read this dream to choose the picture' : 'Claude will read this dream to ask you about it' }),
+      h('p', { class: 'lede', text: 'Its words' + (pic ? '' : ' and your answers') + ' go to Anthropic, the company behind Claude, which may keep them for a while. '
+        + (pic ? (by.server ? 'Your own server draws the picture. ' : 'A description of the scene goes to ' + (by.name || 'the company that draws') + '. ') + 'Rouh locks the picture with the dream.'
+          : (canHear() ? 'What you say aloud also goes to ElevenLabs. ' : '') + 'Rouh locks the conversation with the dream.') }), line,
+      h('div', { class: 'acts' }, yes, button('second', 'Leave it', () => go('dream', { uid: d.uid }))))];
+  };
+
+  /* ---- Exploring a dream: one question at a time ---- */
+
+  const fresh = () => ({ turns: [], conclusions: [], rev: 0 });
+  /** The chat about a dream, opened here when it is a locked one's. */
+  async function readTalk(d) {
+    const journal = S.open, j = await ask('talk?uid=' + d.uid);
+    const t = !d.locked ? j : j.sealed ? Object.assign(JSON.parse(await L.unsealText(journal, d.uid + ' talk', j.sealed)), { rev: j.rev }) : fresh();
+    if (d.locked && S.open !== journal) throw new Error('The journal is locked.');
+    S.talks.set(d.uid, t);
+    return t;
+  }
+  async function keepTalk(d, t) {
+    const sealed = await L.seal(S.open.pub, d.uid + ' talk', { turns: t.turns, conclusions: t.conclusions });
+    t.rev = (await ask('keep', { uid: d.uid, sealed: sealed, rev: t.rev })).rev;
+    d.talked = true;
+  }
+  function explore(d) {
+    const begun = S.talks.has(d.uid) ? S.talks.get(d.uid).turns.length : d.talked;
+    go(d.locked && !begun ? 'consent' : 'explore', { uid: d.uid, what: 'talk' });
+  }
+
+  VIEWS.explore = function (arg) {
+    const d = S.dreams.get(arg.uid);
+    if (!d) return VIEWS.stories();
+    const said = h('div', { class: 'said', 'aria-live': 'polite' }), line = errorLine(), again = button('second small-b', 'Try again', () => step(''));
+    const box = h('textarea', Object.assign({ class: 'answer', rows: 1, 'aria-label': 'Your answer', placeholder: 'Your answer', autocapitalize: 'sentences', value: S.answer && S.answer.uid === d.uid ? S.answer.words : '' }, QUIET));
+    // It grows with the answer, to two fifths of the screen, and keeps the question in view above it.
+    const fit = () => {
+      const was = box.offsetHeight;
+      if (!box.value) row.classList.remove('tall'); else if (box.scrollHeight > 90) row.classList.add('tall');
+      box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, Math.max(120, Math.round(innerHeight * .4))) + 'px';
+      if (was && box.offsetHeight > was && box.isConnected) toLast('center');
+    };
+    const dress2 = () => { fit(); S.answer = { uid: d.uid, words: box.value }; send.disabled = busy || !box.value.trim(); };
+    const wave = bars(), row = h('div', { class: 'ans' });
+    let hearing = 'off', busy = false;
+    const turn = (state) => {
+      hearing = state;
+      mic.classList.toggle('on', state === 'on'); mic.disabled = state === 'last';
+      mic.setAttribute('aria-label', state === 'on' ? 'I have said it' : 'Say your answer');
+      mic.replaceChildren(state === 'on' ? wave.box : icon('mic'));
+      if (state === 'off') box.focus({ preventScroll: true });
+    };
+    const mic = button('round-b', [icon('mic')], () => { if (hearing === 'off') listen(box, line, turn, wave.level); else hush(turn); }, { 'aria-label': 'Say your answer' });
+    const send = button('round-b go', [icon('up')], () => { const w = box.value.trim(); if (!w || busy) return; box.value = ''; dress2(); S.answer = null; step(w); }, { 'aria-label': 'Send', disabled: true });
+    box.addEventListener('input', dress2);
+    box.addEventListener('focus', () => { P.classList.add('typing'); setTimeout(() => toLast('nearest'), 350); });
+    box.addEventListener('blur', () => setTimeout(() => { if (!ROOT.activeElement || !ROOT.activeElement.matches('textarea')) P.classList.remove('typing'); }, 300));
+    // A computer's Enter sends, with Shift a new line; a phone's makes a new line.
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); send.click(); } });
+    row.append(...[box, canHear() && mic, send].filter(Boolean));
+    let t = S.talks.get(d.uid) || null;
+
+    function paint(waits) {
+      const turns = t ? t.turns : [], out = [], last = turns.length - 1;
+      const mark = turns.map((x) => !!x.conclusion).lastIndexOf(true);
+      turns.forEach((x, i) => {
+        if (x.by === 'me') { out.push(h('p', { class: 'a', text: x.said })); return; }
+        out.push(h('p', { class: 'q' + (i === last ? ' now' : ''), text: x.said }));
+        if (x.help) out.push(h('div', { class: 'help' }, x.help.map((l) => h('a', { href: l.href, target: l.href.startsWith('https:') ? '_blank' : null, rel: 'noreferrer' }, h('b', { class: l.name.includes('.') ? 'site' : null, text: l.name }), h('span', { text: l.what })))));
+        if (i === mark) out.push(conclusion(t));
+      });
+      box.placeholder = waits ? '' : 'Your answer';
+      if (waits) out.push(h('p', { class: 'thinking', role: 'status' }, h('span', { class: 'offscreen', text: 'Thinking about what you said' }), h('i'), h('i'), h('i')));
+      said.replaceChildren(...out);
+      if (turns.length > 1 || waits) requestAnimationFrame(() => toLast('center'));
+    }
+    /** The newest words in view, and from their first one when help or a conclusion stands under them. */
+    function toLast(where) {
+      const n = said.lastElementChild, under = n && n.matches('.help, .concl');
+      if (n) (under ? n.previousElementSibling : n).scrollIntoView({ block: under ? 'start' : where });
+    }
+    async function step(words) {
+      busy = true; again.remove(); fail(line, '');
+      const journal = S.open;
+      try {
+        if (!t) t = await readTalk(d);
+        if (words) t.turns.push({ by: 'me', said: words, at: Date.now() / 1000 });
+        paint(true);
+        if (!d.locked) { t = await ask('say', { uid: d.uid, said: words }); S.talks.set(d.uid, t); d.talked = true; }
+        else {
+          if (words) await keepTalk(d, t);   // kept before it is answered, so nothing said is lost
+          const newest = t.conclusions.length ? t.conclusions[t.conclusions.length - 1].said : '';
+          const got = await ask('ask', { uid: d.uid, dream: { date: d.date, words: d.words, title: d.title }, talk: { turns: t.turns.map((x) => ({ by: x.by, said: x.said })), conclusion: newest } });
+          if (S.open !== journal) return;
+          const x = { by: 'rouh', said: got.say, at: Date.now() / 1000 };
+          if (got.help.length) x.help = got.help;
+          if (got.conclusion && got.conclusion !== newest) { t.conclusions.push({ said: got.conclusion, at: x.at }); x.conclusion = got.conclusion; }
+          t.turns.push(x);
+          await keepTalk(d, t);
+        }
+        if (said.isConnected) paint(false);
+      } catch (e) {
+        if (!said.isConnected) return;
+        paint(false); fail(line, wordsFor(e)); line.after(again);
+      } finally { busy = false; if (said.isConnected) dress2(); S.touched = Date.now(); }
+    }
+    setTimeout(async () => {
+      fit();
+      if (!t && d.talked) { try { t = await readTalk(d); } catch (e) { fail(line, wordsFor(e)); return; } }
+      if (!t || !t.turns.length || t.turns[t.turns.length - 1].by === 'me') step(''); else paint(false);
+      dress2();
+    }, 0);
+    return [h('div', { class: 'talk' }, h('div', { class: 'about' }, picture(d), h('div', null, h('h1', { text: titleOf(d) }), h('p', { class: 'small', text: 'To get to know yourself; it is not therapy. All of it is kept, so stop whenever you like.' }))),
+      said, line, row)];
+  };
+
+  /* ---- Opening the locked ones ---- */
+
+  /** Open, by face or finger where this device can, else by asking; then on to `view`. */
+  async function openThen(btn, view, arg) {
+    const next = { view: view, arg: arg };
+    if (canPasskey && passkeysHere().length && !(mac && mac.dead)) {
       let why = '';
-      await work($('openMine'), 'Opening', null, () => withPasskey().catch((e) => { if (e.name !== 'NotAllowedError') why = wordsFor(e); }));
-      if (S.open) { go('mine'); return; }
-      go('unlock', { why: why });
+      await work(btn, null, null, () => withPasskey().catch((e) => { if (e.name !== 'NotAllowedError') why = wordsFor(e); }));
+      if (S.open) { go(view, arg); return; }
+      go('unlock', { why: why, next: next });
       return;
     }
-    go('unlock');
+    go('unlock', { next: next });
   }
   async function withPasskey() {
     const ways = passkeysHere();
@@ -556,6 +1018,24 @@
   async function came(raw) {
     await opened(raw);
     S.raw = raw;
+    await mendBack(raw);
+  }
+  /** The way back in, made where there is none that works here: in a journal with a recovery key, whose place it takes,
+      or on a machine Rouh was moved to. Rouh first sees that it opens this journal (`dream_recovery.hold`). */
+  async function mendBack(raw) {
+    const w = envelopeOf('account'), old = !!envelopeOf('recovery');
+    if (w && !w.elsewhere && !old) return;
+    try {
+      Object.assign(S.state, await ask('ways/add', { way: await accountWay(raw, S.open.pub) }));
+      // A moment later, because going on to the dreams puts away what the last screen said.
+      if (old && !envelopeOf('recovery')) setTimeout(() => { if (S.open) toast('Your recovery key is no longer needed. Throw it away.'); }, 400);
+    } catch (e) { /* the old way still works, and this is tried again the next time it is opened */ }
+  }
+  /** What gets the person back in, said wherever a PIN is chosen. */
+  function backSaid() {
+    const b = S.state.back, by = b.password ? 'your Rouh password' : b.passkey ? 'the passkey you sign in to Rouh with' : '';
+    if (!by) return 'If you forget the ' + passName() + ', you need a Rouh password to get back in. You have none yet: set one in Rouh, under You, Account.';
+    return 'If you forget the ' + passName() + ', ' + by + (b.mail ? ' and a code sent to ' + b.mail + ' let you back in.' : ' lets you back in after three days.');
   }
 
   //: What the person made up is called: PIN, or passphrase when it has letters in it.
@@ -570,19 +1050,20 @@
     return L.unwrapHeld(h1.key, (await ask('pin', { check: h1.check })).envelope, S.state.public_key);
   }
 
-  /** `next`: where to go once open. Without one, the dreams. */
+  /** `next`: where to go once open. `again`: it is open, and a way in is about to be changed. */
   VIEWS.unlock = function (arg) {
     const a = Object.assign({}, arg), line = errorLine(), pass = envelopeOf('passphrase'), here = !!pass && !pass.elsewhere;
+    const next = a.next || { view: 'stories' }, account = !!envelopeOf('account'), old = !!envelopeOf('recovery');
     if (!here && a.way !== 'recovery') {
+      if (account) return VIEWS.forgot(a);
       a.way = 'recovery';
-      a.why = 'This journal was brought here from another machine, and its PIN stayed there. The recovery key opens it, and then you set a PIN again.';
+      a.why = 'Rouh was moved to another machine, and your PIN stayed there. The recovery key opens your dreams, and then you set a PIN again.';
     }
     const key = a.way === 'recovery', name = passName();
-    const quicker = !!(a.next && a.next.arg && a.next.arg.read);
     const box = h('input', key ? { type: 'text', id: 'secret', class: 'field key-in', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false',
       placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX', 'data-first': true }
       : { type: 'password', id: 'secret', class: 'field', autocomplete: 'current-password', inputmode: name === 'PIN' ? 'numeric' : 'text', 'data-first': true });
-    const go2 = h('button', { class: 'main', type: 'submit' }, quicker ? 'Next' : 'Open');
+    const go2 = h('button', { class: 'main', type: 'submit' }, a.again ? 'Next' : 'Open');
     const form = h('form', { class: 'stack', on: { submit: (e) => {
       e.preventDefault();
       if ($('why')) $('why').remove();
@@ -595,166 +1076,121 @@
         } else try { raw = await byWords(box.value); } catch (e) { box.select(); throw e; }
         if (!raw) { box.select(); throw new Error(key ? 'That is not this journal’s recovery key. It may be an older one.' : 'That is not the passphrase.'); }
         await came(raw);
-      }).then(() => { if (S.raw) { if (key && !a.next) go('passphrase', { forgot: true }); else done(a.next); } });
+      }).then(() => { if (S.raw) { if (key && !a.again) go('passphrase', { forgot: true, next: next }); else go(next.view, next.arg); } });
     } } },
       h('label', { for: 'secret', text: key ? 'Recovery key' : name === 'PIN' ? 'PIN' : 'Passphrase' }),
       // Tells a password manager that this is not the password that signs the person in to Rouh.
       !key && h('input', { type: 'text', name: 'username', autocomplete: 'username', value: 'Dream journal', class: 'offscreen', tabindex: '-1', 'aria-hidden': 'true', readonly: true }),
       box, line, go2);
     const other = [];
-    if (canPasskey && passkeysHere().length && !(mac && mac.dead)) other.push(button('link', 'Use ' + checkName, (e) => work(e.currentTarget, 'Asking', line, withPasskey).then(() => { if (S.raw) done(a.next); })));
+    if (canPasskey && passkeysHere().length && !(mac && mac.dead)) other.push(button('link', 'Use ' + checkName, (e) => work(e.currentTarget, 'Asking', line, withPasskey).then(() => { if (S.raw) go(next.view, next.arg); })));
     // The first time on a device is typed, so the way to the quicker one is here until it is made.
-    if (canPasskey && !passkeysHere().length && !a.next) other.push(button('link', 'Use ' + checkName + ' from now on', () => go('unlock', { way: a.way, next: { view: 'face', arg: { read: true } } })));
-    if (!key || here) other.push(key ? button('link', 'Use the ' + name, () => go('unlock', { next: a.next })) : button('link', 'I forgot it: use the recovery key', () => go('unlock', { way: 'recovery', next: a.next })));
+    if (canPasskey && !passkeysHere().length && !a.again) other.push(button('link', 'Use ' + checkName + ' from now on', () => go('unlock', { way: a.way, again: true, quicker: true, next: { view: 'face', arg: { next: next } } })));
+    if (!key && account) other.push(button('link', 'Forgot your ' + name + '?', () => go('forgot', { next: next })));
+    if (old && (key || !account)) other.push(key ? here && button('link', 'Use the ' + name, () => go('unlock', Object.assign({}, a, { way: '' }))) : button('link', 'I forgot it: use the recovery key', () => go('unlock', Object.assign({}, a, { way: 'recovery' }))));
     if (key) other.push(button('link', 'I have lost every way in', () => go('lost')));
-    return [moon(), h('section', { class: 'narrow' },
-      h('h1', { text: quicker ? 'Turn on ' + checkName : a.next ? 'First, show it is you' : 'Open your dreams' }),
-      quicker && h('p', { class: 'lede', text: 'Open it the usual way once more. Then ' + checkName + ' does it.' }), a.why && h('p', { class: 'small', id: 'why', role: 'status', text: a.why }), form, h('div', { class: 'links' }, other),
-      button('link dimmer', 'Back', () => go(a.next ? 'ways' : 'tonight')))];
+    return [h('section', { class: 'middle' },
+      h('h1', { text: a.quicker ? 'Turn on ' + checkName : a.again ? 'Show it is you' : 'Open your locked dreams' }),
+      a.quicker && h('p', { class: 'lede', text: 'Open them the usual way once more. Then ' + checkName + ' does it.' }), a.why && h('p', { class: 'small', id: 'why', role: 'status', text: a.why }), form, h('div', { class: 'links' }, other))];
   };
-  function done(next) { if (next) go(next.view, next.arg); else go('mine'); }
 
-  /* ---- My dreams ---- */
-
-  VIEWS.mine = function () {
-    const cal = h('div', { class: 'cal' }), list = h('div', { class: 'list' });
-    const find = h('input', { type: 'search', id: 'find', class: 'field find', placeholder: 'Find a dream', 'aria-label': 'Find a dream', autocomplete: 'off', spellcheck: 'false', value: S.find });
-    let turn = 0, sought = '';
-    async function show() {
-      const mine = ++turn, find1 = S.find.trim().toLowerCase();
-      P.classList.toggle('finding', !!find1);
-      const paint = (busy) => { cal.replaceChildren(...calendar(busy, find1, show)); list.replaceChildren(...rows(busy, find1, show)); };
-      paint(true);
-      try { if (find1) await everything(); else await monthWhole(S.month); } catch (e) { toast(wordsFor(e)); }
-      if (mine !== turn || !S.open || !cal.isConnected) return;
-      // A search shows the month of the newest dream it finds.
-      const got = find1 && find1 !== sought ? dreamsOf((d) => matches(d, find1))[0] : null;
-      if (got) S.month = got.date.slice(0, 7);
-      sought = find1;
-      paint(false);
+  /** Forgot the PIN: who you are, shown now, and then the code from your email. Then a new PIN. */
+  VIEWS.forgot = function (arg) {
+    const a = Object.assign({}, arg), line = errorLine(), back = S.state.back, next = a.next || { view: 'stories' };
+    const w = envelopeOf('account'), key = back.passkey && canPasskey && !mac;
+    const whole = (title, lede, ...rest) => [h('section', { class: 'middle' }, h('h1', { text: title }), h('p', { class: 'lede', text: lede }), rest)];
+    if (w && w.elsewhere) {
+      const mine = canPasskey && passkeysHere().length > 0;
+      return whole('Rouh was moved to another machine', 'What opens your locked dreams stayed on the old one. ' + (mine ? checkSaid() + ' still opens them here.' : 'Open them on a phone or computer where Face ID, Touch ID or a fingerprint is set up for this journal. Then you set a new PIN.'),
+        line, mine && button('main', 'Use ' + checkName, (e) => work(e.currentTarget, 'Asking', line, withPasskey).then(() => { if (S.raw) go('passphrase', { forgot: true, next: next }); })),
+        button('link', 'None of my devices can open them', () => go('lost')));
     }
-    find.addEventListener('input', () => { S.find = find.value; S.night = ''; show(); });
-    S.show = show;
-    setTimeout(show, 0);
-    return [h('div', { class: 'opened' }, cal,
-      h('div', { class: 'side' }, h('div', { class: 'bar' }, h('span', { class: 'find-wrap' }, icon('find'), find), button('main', 'Write a dream', () => go('tonight'))), list))];
-  };
-
-  function calendar(busy, find, show) {
-    const m = S.month, here = dreamsOf((d) => d.date.slice(0, 7) === m && (!find || matches(d, find))), by = new Map();
-    here.forEach((d) => by.set(d.date, (by.get(d.date) || []).concat([d])));
-    const first = dateOf(m + '-01'), days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;
-    const older = !S.all || dreamsOf((d) => d.date < m).length > 0;
-    const step = (by1) => () => { S.month = monthStep(m, by1); S.night = ''; show(); };
-    const cells = [];
-    for (let i = 0; i < lead; i++) cells.push(h('span', { class: 'night none' }));
-    for (let n = 1; n <= days; n++) {
-      const day = m + '-' + pad(n), had = by.get(day), now = day === today() ? ' now' : '';
-      cells.push(had ? button('night lit' + now + (had.length > 1 ? ' two' : '') + (S.night === day ? ' on' : ''), [nightMoon(day), h('span', { class: 'num', text: String(n) })], () => {
-        if (had.length === 1) { go('dream', had[0].uid); return; }
-        S.night = S.night === day ? '' : day; show();
-      }, { 'aria-label': longDay(day) + ', ' + counted(had.length, 'dream', 'dreams') })
-        : h('span', { class: 'night' + now + (day > today() ? ' later' : ''), text: String(n) }));
+    if (a.opensAt) {
+      return whole('Come back on ' + said(dayOf(new Date(a.opensAt * 1000)), { weekday: 'long', day: 'numeric', month: 'long' }),
+        (a.fresh ? 'Your Rouh password or passkey is newer than the lock on your dreams, so Rouh waits three days before it is enough. '
+          : 'Rouh cannot send you a code by email, so it waits three days instead. ') + 'From ' + new Date(a.opensAt * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+          + ' that day you can choose a new PIN here. Your dreams stay as they are, and if you remember the PIN before then, it still works.',
+        button('main', 'Back to my dreams', () => go('stories')));
     }
-    const all = find ? dreamsOf((d) => matches(d, find)).length : 0;
-    const head = find ? h('h1', null, all ? counted(all, 'dream', 'dreams') : busy ? 'Looking' : 'Nothing found') : null;
-    const words = here.length ? counted(here.length, 'dream', 'dreams') : busy ? 'Reading' : 'No dreams';
-    return [h('div', { class: find ? 'cal-top found' : 'cal-top', 'aria-live': 'polite' }, head || h('h1', null, words, ' ', h('span', { class: 'in', text: 'in ' + monthName(m) })),
-      (!find || all > 0) && h('div', { class: 'turn' }, find && h('span', { text: monthName(m) }), button('round', icon('back'), step(-1), { 'aria-label': 'The month before', disabled: !older }),
-        m < today().slice(0, 7) ? button('round', icon('on'), step(1), { 'aria-label': 'The month after' }) : h('span', { class: 'round gone' }))),
-      (!find || all > 0) && h('div', { class: 'nights' }, ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x) => h('span', { class: 'week', 'aria-hidden': 'true', text: x })), cells)].filter(Boolean);
-  }
-
-  const matches = (d, find) => d.words.toLowerCase().includes(find) || longDay(d.date).toLowerCase().includes(find);
-  function rows(busy, find, show) {
-    const test = find ? (d) => matches(d, find)
-      : S.night ? (d) => d.date === S.night : (d) => d.date.slice(0, 7) === S.month;
-    const got = dreamsOf(test), out = [];
-    if (S.night && !find) out.push(button('link', 'All of ' + monthName(S.month), () => { S.night = ''; show(); }));
-    // The day once for each night, however many dreams it had; the month only where dreams of several are listed.
-    got.slice(0, 60).forEach((d, i) => out.push(h('button', { type: 'button', class: 'row', 'aria-label': longDay(d.date) + ': ' + d.words.slice(0, 200), on: { click: () => go('dream', d.uid) } },
-      h('span', { class: 'row-day' }, (!i || got[i - 1].date !== d.date) && [h('b', { text: String(Number(d.date.slice(8))) }), find && h('span', { text: said(d.date, { month: 'short', year: 'numeric' }) })].filter(Boolean)),
-      h('span', { class: 'row-words', text: d.broken ? 'This one does not open. It may have been damaged where it is kept.' : d.words }),
-      d.waiting && h('span', { class: 'row-wait', text: 'On this device until Rouh is back' }))));
-    if (got.length > 60) out.push(h('p', { class: 'small', text: 'The newest 60 are shown. Another word finds fewer.' }));
-    if (!got.length && !find && !busy) {
-      out.push(h('p', { class: 'lede', text: S.total ? 'Nothing was written down this month.' : 'The first one lights its night.' }));
+    if (!back.password && !back.passkey) {
+      return whole('You need a Rouh password first', 'It shows Rouh that it is you. Set one in Rouh, under You, Account, then come back here. Your dreams stay as they are.', button('main', 'Back to my dreams', () => go('stories')));
     }
-    return out;
-  }
-
-  /* ---- One dream ---- */
-
-  VIEWS.dream = function (uid) {
-    const d = S.dreams.get(uid);
-    if (!d) return VIEWS.mine();
-    const line = errorLine();
-    return [moon(d.date), h('article', { class: 'one' },
-      button('link back', [icon('back'), 'My dreams'], () => go('mine')),
-      h('h1', { text: longDay(d.date) }),
-      h('p', { class: 'dream', text: d.broken ? 'This one does not open. It may have been damaged where it is kept.' : d.words }), line,
-      h('div', { class: 'acts' }, !d.broken && button('second', 'Edit', () => go('edit', uid)),
-        button('second', 'Delete', (e) => work(e.currentTarget, 'Deleting', line, async () => {
-          if (!d.waiting) await ask('delete', { uid: uid });
-          keep(KEEP.out, waiting().filter((w) => w.uid !== uid));
-          S.dreams.delete(uid); S.total--; if (!d.waiting) S.state.count--;
-          go('mine');
-          toast('Deleted.', async () => {
-            if (!S.open) { toast('The journal locked before Undo was pressed.'); return; }
-            try {
-              await ask('add', { uid: uid, sealed: d.sealed });
-              S.dreams.set(uid, Object.assign({}, d, { rev: 1, waiting: false })); S.total++; S.state.count++;
-              if (S.view === 'mine') go('mine');
-            } catch (err) { toast(wordsFor(err)); }
-          });
-        }))))];
+    /** What the first step said: the wait, the code, or, on a Rouh with no email, what opens the journal. */
+    const proven = async (got) => {
+      if (got.opens_at) { go('forgot', { next: next, opensAt: got.opens_at, fresh: got.new }); return; }
+      if (!got.code) { await finish(''); return; }
+      await ask('code', {});
+      go('forgot', { next: next, sent: true });
+    };
+    const finish = async (code) => {
+      const got = await ask('back', { code: code });
+      const raw = await L.unwrap('account', L.unb64(got.secret), got.envelope, S.state.public_key);
+      if (!raw) throw new Error('That did not open your dreams. Try again.');
+      await came(raw);
+      go('passphrase', { forgot: true, next: next });
+    };
+    const box = h('input', a.sent ? { type: 'text', id: 'secret', class: 'field key-in', inputmode: 'numeric', autocomplete: 'one-time-code', 'data-first': true }
+      : { type: 'password', id: 'secret', class: 'field', autocomplete: 'current-password', 'data-first': true });
+    const go2 = h('button', { class: 'main', type: 'submit' }, a.sent ? 'Open' : 'Next');
+    const form = h('form', { class: 'stack', on: { submit: (e) => {
+      e.preventDefault();
+      if (!box.value.trim()) { fail(line, a.sent ? 'Type the code first.' : 'Type your Rouh password first.'); return; }
+      work(go2, a.sent ? 'Opening' : 'Checking', line, async () => {
+        try { if (a.sent) await finish(box.value); else await proven(await ask('back/prove', { password: box.value })); }
+        catch (e1) { box.select(); throw e1; }
+      });
+    } } }, h('label', { for: 'secret', text: a.sent ? 'The code' : 'Your Rouh password' }), box, line, go2);
+    if (a.sent) {
+      const send = button('link', 'Send it again', () => work(send, 'Sending', line, async () => { await ask('code', {}); toast('Sent again. Use the newest one.'); }));
+      return whole('Type the code from your email', 'It went to ' + back.mail + ' and works for 15 minutes.', form, h('div', { class: 'links' }, send));
+    }
+    const useKey = (cls) => button(cls, 'Use the passkey you sign in with', (e) => work(e.currentTarget, 'Asking', line, async () => proven(await ask('back/prove', { passkey: await L.signIn(await ask('back/challenge', {})) }))));
+    return whole('Show that it is you', back.mail ? 'Then a code goes to ' + back.mail + ', and you choose a new PIN. Your dreams stay as they are.' : (w && w.opens_at && w.opens_at * 1000 < Date.now() ? 'Then you choose a new PIN.' : 'Rouh cannot send you a code by email here, so it waits three days before you choose a new PIN.') + ' Your dreams stay as they are.',
+      back.password ? form : line, !back.password && (key ? useKey('main') : h('p', { class: 'lede', text: 'Open this page in the browser where you sign in to Rouh with a passkey.' })),
+      back.password && key && h('div', { class: 'links' }, useKey('link')));
   };
 
-  VIEWS.edit = function (uid) {
-    const was = S.dreams.get(uid), line = errorLine();
-    let d = { uid: uid, rev: was.rev, date: was.date, words: was.words };
-    const save = button('main', 'Save', () => work(save, 'Saving', line, async () => {
-      clearTimeout(draftSoon);
-      const sealed = await L.seal(S.open.pub, uid, d);
-      let rev = d.rev, later = false;
-      if (was.waiting) later = wait({ uid: uid, sealed: sealed, pub: S.open.pub });   // not sent yet: it goes as it is now
-      else try { rev = (await ask('change', { uid: uid, sealed: sealed, rev: d.rev })).rev; } catch (e) {
-        if (e instanceof Offline && wait({ uid: uid, sealed: sealed, rev: d.rev, pub: S.open.pub })) later = true;
-        else if (e.status === 409) throw new Error('This dream was changed on another device. Copy your words, go back and open it again.');
-        else throw e;
-      }
-      dropDraft();
-      S.dreams.set(uid, Object.assign({}, was, { date: d.date, words: d.words, rev: rev, sealed: sealed, waiting: !!was.waiting }));
-      go('dream', uid);
-      if (later) toast('No connection. The change is sealed on this device, and goes by itself when Rouh is back.');
-    }));
-    const box = wordsBox(d.words, '', (v) => { d = Object.assign({}, d, { words: v }); save.disabled = !v.trim(); typing(d); });
-    return [moon(d.date), h('article', { class: 'one write' },
-      h('h1', { text: 'Change this dream' }),
-      dayPicker(d.date, (day) => { d = Object.assign({}, d, { date: day }); typing(d); }), box, line,
-      h('div', { class: 'foot' }, save, button('second', 'Cancel', () => { dropDraft(); go('dream', uid); })))];
+  /* ---- Settings ---- */
+
+  VIEWS.settings = function () {
+    const st = S.state, line = errorLine(), had = dreamsOf((d) => d.picture === 'ready').slice(0, 4), draws = st.draws.draws;
+    const box = h('textarea', { class: 'words style', id: 'style', 'aria-label': 'The picture style', value: st.style, maxlength: 1200, spellcheck: 'false' });
+    const save = button('main', 'Save the style', () => work(save, 'Saving', line, () => put1({ style: box.value }, 'Saved. The next picture is drawn like this.')));
+    const first = button('second', 'Back to the original', () => { box.value = st.original_style; box.dispatchEvent(new Event('input')); });
+    async function put1(what, words) { Object.assign(S.state, await ask('settings', what)); S.busy = false; go('settings'); toast(words); }
+    const change = () => { save.hidden = box.value.trim() === st.style || !box.value.trim(); first.hidden = box.value.trim() === st.original_style; };
+    const tall = () => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 'px'; };
+    box.addEventListener('input', () => { change(); tall(); }); change(); requestAnimationFrame(tall);
+    const auto = h('input', { type: 'checkbox', id: 'auto', on: { change: () => { ask('settings', { auto: auto.checked }).then((j) => Object.assign(S.state, j), (e) => { auto.checked = !auto.checked; toast(wordsFor(e)); }); } } });
+    auto.checked = st.auto;
+    return [h('section', { class: 'middle set' }, h('h1', { text: 'Settings' }),
+      h('section', { class: 'part' }, h('h2', { text: 'Picture style' }), draws ? [had.length > 1 && h('div', { class: 'strip', 'aria-hidden': 'true' }, had.map((d) => picture(d))),
+        h('label', { for: 'style', class: 'lede', text: 'Every new dream is drawn like this. The pictures you have stay as they are.' }), box, line, h('div', { class: 'acts' }, save, first),
+        h('label', { class: 'tick', for: 'auto' }, auto, 'Give each dream a picture by itself, except locked ones')]
+        : h('p', { class: 'lede', text: 'There is no picture server here, so dreams keep their emoji. One is added in Rouh’s Settings, under Models.' })),
+      h('section', { class: 'part' }, h('h2', { text: 'Locked dreams' }), lockPart()),
+      h('section', { class: 'part' }, h('h2', { text: 'Who reads a dream' }), h('p', { class: 'lede', text: 'Claude reads it to choose its picture and to ask you questions.' + (st.hears ? ' ElevenLabs hears it when you say it; the sound is not kept here.' : '')
+        + (draws ? st.draws.server ? ' Your own server draws.' : ' ' + st.draws.name + ' draws.' : '') + ' A locked dream is read only when you ask. The rest of Rouh, its memory, search and chats, never gets a word.' })))];
   };
 
-  /* ---- Ways in ---- */
-
-  VIEWS.ways = function () {
-    const ways = S.state.ways, line = errorLine();
-    const when = (at) => 'Since ' + said(dayOf(new Date(at * 1000)), { day: 'numeric', month: 'long', year: 'numeric' });
-    const again = (view, arg) => () => go('unlock', { next: { view: view, arg: arg } });
+  /** What opens the locked dreams, and changing it. */
+  function lockPart() {
+    const st = S.state, ways = st.ways;
+    if (!L.able) return h('p', { class: 'wrong', text: 'Locking needs a secure address (https). Open Rouh at its own name.' });
+    if (!st.exists) return h('p', { class: 'lede', text: 'No dream is locked. When you lock the first one, you choose a PIN.' });
+    if (!S.open) return h('div', { class: 'acts' }, button('second', 'Change how they open', (e) => openThen(e.currentTarget, 'settings')));
+    const since = (at) => 'Since ' + said(dayOf(new Date(at * 1000)), { day: 'numeric', month: 'long', year: 'numeric' });
+    const again = (view, arg) => () => go('unlock', { again: true, next: { view: view, arg: arg } });
     const row = (ico, name, words, act) => h('li', { class: 'way' }, icon(ico), h('div', null, h('b', { text: name }), words && h('p', { text: words })), act);
-    const keys = ways.filter((w) => w.kind === 'passkey'), pass = envelopeOf('passphrase'), rec = envelopeOf('recovery');
-    const list = keys.map((w) => row('face', w.name, when(w.made_at) + (w.host !== location.hostname ? ', at ' + w.host + ' only' : ''), button('second small-b', 'Remove', () => go('remove', w.id), { 'aria-label': 'Remove ' + w.name })));
+    const keys = ways.filter((w) => w.kind === 'passkey'), pass = envelopeOf('passphrase');
+    const list = keys.map((w) => row('face', w.name, since(w.made_at) + (w.host !== location.hostname ? ', at ' + w.host + ' only' : ''), button('second small-b', 'Remove', () => go('remove', w.id), { 'aria-label': 'Remove ' + w.name })));
     if (pass) list.push(row('words', pass.pin || pass.elsewhere ? 'PIN' : 'Passphrase', pass.elsewhere ? 'Works only on the machine it was set on' : '',
       button('second small-b', pass.elsewhere ? 'Set again' : pass.pin ? 'Change' : 'Change to a PIN', again('passphrase'), { 'aria-label': pass.pin ? 'Change the PIN' : 'Set a new PIN' })));
-    if (rec) list.push(row('paper', 'Recovery key', '', button('second small-b', 'Replace', again('recovery', { replace: true }), { 'aria-label': 'Replace the recovery key' })));
-    return [moon(), h('section', { class: 'middle' },
-      button('link back', [icon('back'), 'My dreams'], () => go('mine')),
-      h('h1', { text: counted(ways.length, 'way', 'ways') + ' to open it' }),
-      ways.length > 1 && h('p', { class: 'lede', text: 'Any one of them is enough.' + (keys.length ? ' Lost a phone? Remove it here, and your dreams stay.' : '') }),
-      h('ul', { class: 'ways' }, list), line,
+    list.push(row('mail', 'If you forget the ' + passName(), backSaid().replace(/^If you forget the \w+, /, '').replace(/^./, (c) => c.toUpperCase()), null));
+    return [h('ul', { class: 'ways' }, list),
       canPasskey && mac && passkeysHere().length ? mac.dead && button('second', 'Set up Touch ID again', again('face'))
-        : canPasskey ? button(passkeysHere().length ? 'second' : 'main', 'Add ' + checkName + ' on this ' + device, again('face')) : inApp && h('p', { class: 'small', text: appWords() }))];
-  };
+        : canPasskey ? !passkeysHere().length && button('second', 'Use ' + checkName + ' on this ' + device, again('face')) : inApp && h('p', { class: 'small', text: appWords() })];
+  }
   /** In Rouh for Mac's window, whose app says so to the window's own page. */
   function macApp() { try { return !!(/** @type {any} */ (window.top).rouhForMac); } catch (e) { return false; } }
   function appWords() {
@@ -762,43 +1198,36 @@
     if (device === 'Mac' && macApp()) return 'Touch ID works here in the newest Rouh for Mac. Update it from its menu, the R at the top of the screen.';
     return 'This app cannot use ' + checkName + ' here yet. Open your Rouh in ' + (device === 'Mac' ? 'Safari or Chrome' : 'Safari') + ' to add it.';
   }
-
   VIEWS.remove = function (id) {
     const w = S.state.ways.find((x) => x.id === id), line = errorLine();
     const go2 = button('second danger', 'Remove it', () => work(go2, 'Removing', line, async () => {
       S.state = Object.assign(S.state, await ask('ways/remove', { id: id }));
       if (!byMac(w)) L.forgetPasskey(w.credential); else if (mac) L.forgetMac(w.credential);
-      go('ways');
+      go('settings');
     }));
-    return [moon(), h('section', { class: 'narrow' }, h('h1', { text: 'Remove ' + w.name + '?' }),
-      h('p', { class: 'lede', text: (w.synced ? 'This passkey is shared by every device on the same keychain, so none of them will open the journal with it. ' : '')
+    return [moon(), h('section', { class: 'middle' }, h('h1', { text: 'Remove ' + w.name + '?' }),
+      h('p', { class: 'lede', text: (w.synced ? 'This passkey is shared by every device on the same keychain, so none of them will open them with it. ' : '')
         + 'Your dreams stay, and the other ways in still work.' }), line,
-      h('div', { class: 'acts' }, go2, button('second', 'Keep it', () => go('ways'))))];
+      h('div', { class: 'acts' }, go2, button('second', 'Keep it', () => go('settings'))))];
   };
 
-  /* ---- making a way in: at setup, and later ---- */
+  /* ---- making a way in: with the first locked dream, and later ---- */
 
-  const NEW = { pass: '', raw: null, pub: '', key: null, setup: false };
+  const NEW = { then: null };
 
-  VIEWS.welcome = function () {
-    return [moon(), h('section', { class: 'write' },
-      h('h1', { text: 'A dream journal with a lock of its own' }),
-      h('p', { class: 'lede', text: 'Write a dream half awake, with nothing to unlock. Reading them takes your face, your fingerprint or a PIN. Rouh’s memory, jobs and AI never see a word.' }),
-      L.able ? h('div', { class: 'foot' }, button('main', 'Set it up', () => { NEW.setup = true; go('passphrase', {}); }), h('p', { class: 'small', text: (STEPS === 3 ? 'Three' : 'Two') + ' short steps, about two minutes.' }))
-        : h('p', { class: 'wrong', text: 'This page needs a secure address (https) to lock anything. Open Rouh at its own name.' }))];
-  };
-
-  const STEPS = canPasskey || inApp ? 3 : 2;
-  const stepLine = (n) => NEW.setup && h('p', { class: 'step', text: 'Step ' + n + ' of ' + STEPS });
+  async function accountWay(raw, pub) {
+    const secret = L.random(32);
+    return { kind: 'account', envelope: await L.wrap('account', secret, raw, pub), secret: L.b64(secret) };
+  }
 
   function pinProblem(p) {
     const n = p.normalize('NFKC').trim().length;
     return n < PIN_LEAST ? 'At least ' + PIN_LEAST + ' digits. This has ' + n + '.' : '';
   }
 
-  /** `forgot`: opened with the recovery key a moment ago. */
+  /** `first`: the first locked dream needs a lock. `forgot`: opened another way a moment ago. */
   VIEWS.passphrase = function (arg) {
-    const a = arg || {}, line = errorLine();
+    const a = arg || {}, line = errorLine(), next = a.next || { view: a.forgot ? 'stories' : 'settings' };
     const one = h('input', { type: 'password', id: 'pass1', class: 'field', autocomplete: 'new-password', inputmode: 'numeric', 'data-first': true });
     const two = h('input', { type: 'password', id: 'pass2', class: 'field', autocomplete: 'new-password', inputmode: 'numeric' });
     // A phone shows its number keys, and its letters for whoever wants words. A computer's keyboard has both already.
@@ -808,114 +1237,48 @@
       letters.textContent = now === 'text' ? 'Use numbers' : 'Use letters';
       one.focus();
     }, { hidden: !matchMedia('(pointer: coarse)').matches });
-    const show = h('input', { type: 'checkbox', id: 'showPass', on: { change: () => { one.type = two.type = show.checked ? 'text' : 'password'; } } });
-    const next = h('button', { class: 'main', type: 'submit' }, NEW.setup ? 'Next' : 'Save the PIN');
+    const go2 = h('button', { class: 'main', type: 'submit' }, a.first ? 'Lock this dream' : 'Save the PIN');
     const form = h('form', { class: 'stack', on: { submit: (e) => {
       e.preventDefault();
       const bad = pinProblem(one.value) || (one.value !== two.value ? 'The two are not the same.' : '');
       if (bad) { fail(line, bad); return; }
-      if (NEW.setup) { NEW.pass = one.value; go('recovery', {}); return; }
-      work(next, 'Saving', line, async () => {
+      work(go2, 'Locking', line, async () => {
+        if (a.first) { await create(one.value); return; }
         S.state = Object.assign(S.state, await ask('ways/add', { way: await L.wrapHeld(one.value, S.raw, S.open.pub) }));
-        go(a.forgot ? 'mine' : 'ways');
+        go(next.view, next.arg);
         toast('The new ' + passName() + ' is saved.');
       });
     } } },
       h('input', { type: 'text', name: 'username', autocomplete: 'username', value: 'Dream journal', class: 'offscreen', tabindex: '-1', 'aria-hidden': 'true', readonly: true }),
-      h('label', { for: 'pass1', text: 'PIN' }), one, letters, h('label', { for: 'pass2', text: 'The same again' }), two,
-      h('label', { class: 'tick', for: 'showPass' }, show, 'Show what I type'), line, next);
-    return [moon(), h('section', { class: 'narrow' }, stepLine(1),
-      h('h1', { text: NEW.setup ? 'Choose a PIN' : 'A new PIN' }),
-      h('p', { class: 'lede', text: '4 digits or more.' }),
-      form, h('p', { class: 'small', text: 'A short PIN keeps out anybody who picks up your phone. Somebody who took over the computer Rouh itself runs on could work it out. A longer one, or a few words, is much harder.' }), button('link dimmer', a.forgot ? 'Not now' : NEW.setup ? 'Back' : 'Cancel', () => { if (NEW.setup) { NEW.setup = false; go('tonight'); } else go(a.forgot ? 'mine' : 'ways'); }))];
+      h('label', { for: 'pass1', text: 'PIN' }), one, letters, h('label', { for: 'pass2', text: 'The same again' }), two, line, go2);
+    return [h('section', { class: 'middle' }, h('h1', { text: a.first ? 'Choose a PIN for your locked dreams' : 'Choose a new PIN' }),
+      h('p', { class: 'lede', text: '4 digits or more. ' + (a.first ? backSaid() : 'Longer is safer.') }), form, a.first && h('p', { class: 'small', text: 'To let you back in, Rouh keeps a spare key on its own machine, apart from your dreams and its backups. Whoever took over that whole machine could use it, or work out a short PIN.' }),
+      button('link dimmer', a.first ? 'Back' : a.forgot ? 'Not now' : 'Cancel', () => { NEW.then = null; if (a.first) {
+        if (S.draft && !a.back) { S.draft = Object.assign({}, S.draft, { locked: false }); holdDraft(); }
+        const b = a.back || { view: 'tonight' };
+        go(b.view, b.arg);
+        toast(a.back ? 'This dream is not locked.' : 'Not locked, and not saved yet. Your words are here.');
+      } else go(next.view, next.arg); }))];
   };
 
-  /** Copy, the new way and then the old one, for a browser that refuses the first. */
-  async function copied(text) {
-    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* the old way, then */ }
-    const box = h('textarea', { class: 'off', readonly: true, 'aria-hidden': 'true' });
-    box.value = text; P.append(box); box.select();
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch (e) { /* neither */ }
-    box.remove();
-    return ok;
+  /** The lock is made, and what waited for it is done at once. Face or finger is offered after that. */
+  async function create(pin) {
+    if (!S.state.exists) {
+      const b = await L.born(), proof = await L.proofOf(b.raw);
+      Object.assign(S.state, await ask('start', { public_key: b.pub, proof_hash: await L.proofHash(proof), ways: [await L.wrapHeld(pin, b.raw, b.pub), await accountWay(b.raw, b.pub)] }));
+      await came(b.raw);
+    }
+    const raw = S.raw && S.raw.slice(), then = NEW.then;
+    NEW.then = null;
+    try { if (then) await then(); } catch (e) { NEW.then = then; throw e; }
+    if (canPasskey && raw) { S.raw = raw; go('face', { next: { view: S.view, arg: S.arg } }); }
   }
 
-  VIEWS.recovery = function (arg) {
-    const a = arg || {}, line = errorLine(), slot = h('div', { class: 'stack' });
-    let about, title, back;
-    const plainly = h('p', { class: 'plainly', text: 'Lose the PIN, every device and this key, and your dreams stay locked for good. Rouh has no spare key.' });
-    (async () => {
-      await null;   // the rest of the view is made first
-      if (!NEW.key) NEW.key = await L.recoveryKey();
-      if (a.check) check(); else paper();
-    })();
-    function paper() {
-      const said1 = NEW.key.said;
-      about.hidden = plainly.hidden = back.hidden = false;
-      title.textContent = 'Save your recovery key'; line.textContent = '';
-      const copy = button('second', 'Copy', async () => {
-        if (await copied(said1)) { copy.textContent = 'Copied. Now paste it somewhere safe'; line.textContent = ''; }
-        else fail(line, 'The browser would not copy it. Write it down or print it.');
-      });
-      slot.replaceChildren(h('p', { class: 'key', 'aria-label': 'Recovery key', translate: 'no' }, said1.split('-').map((g) => h('span', { text: g }))),
-        h('div', { class: 'acts' }, copy, button('second', 'Print', () => {
-          $('paper').replaceChildren(h('h1', { text: 'Dream journal: recovery key' }), h('p', { class: 'key' }, said1),
-            h('p', { text: 'Made on ' + longDay(today()) + ' at ' + location.hostname + '. It opens the journal when the PIN and every device are lost. Anybody who has it, and can sign in to this Rouh, can read the dreams.' }));
-          window.print();
-        })), line, plainly,
-        button('main', 'I have saved it', check));
-    }
-    function check() {
-      about.hidden = plainly.hidden = back.hidden = true;
-      title.textContent = 'Check your copy'; line.textContent = '';
-      const box = h('input', { type: 'text', id: 'last4', class: 'field key-in short', maxlength: 9, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
-      const next = h('button', { class: 'main', type: 'submit' }, !NEW.setup ? 'Use this key' : STEPS === 2 ? 'Open my journal' : 'Next');
-      slot.replaceChildren(h('form', { class: 'stack', on: { submit: (e) => {
-        e.preventDefault();
-        const typed = box.value.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
-        if (typed !== NEW.key.said.slice(-4)) { fail(line, 'Those are not its last four.'); box.select(); return; }
-        work(next, 'Locking', line, a.replace ? replace : create);
-      } } }, h('label', { for: 'last4', text: 'Type the last four characters of the recovery key, from the copy you saved' }), box, line, next),
-        button('link', 'Show it again', paper));
-      box.focus();
-    }
-    async function replace() {
-      S.state = Object.assign(S.state, await ask('ways/add', { way: { kind: 'recovery', envelope: await L.wrap('recovery', NEW.key.raw, S.raw, S.open.pub) } }));
-      NEW.key = null;
-      go('ways');
-      toast('The new recovery key works. The old one no longer does.');
-    }
-    return [moon(), h('section', { class: 'narrow' }, stepLine(2),
-      title = h('h1', { text: 'Save your recovery key' }),
-      about = h('p', { class: 'lede' }, 'It opens the journal if you forget the PIN. Print it, or put it in your password manager.'),
-      slot, back = button('link dimmer', NEW.setup ? 'Back' : 'Cancel', () => { if (NEW.setup) go('passphrase', {}); else { NEW.key = null; go('ways'); } }))];
-  };
-
-  /** The journal is made: only now, with the recovery key proved. */
-  async function create() {
-    const b = await L.born(), proof = await L.proofOf(b.raw);
-    const ways = [await L.wrapHeld(NEW.pass, b.raw, b.pub),
-      { kind: 'recovery', envelope: await L.wrap('recovery', NEW.key.raw, b.raw, b.pub) }];
-    S.state = await ask('start', { public_key: b.pub, proof_hash: await L.proofHash(proof), ways: ways });
-    NEW.pass = ''; NEW.key = null;
-    await came(b.raw);
-    if (canPasskey || inApp) go('face'); else { NEW.setup = false; go('tonight'); toast('Your journal is ready.'); }
-  }
-
-  /** `read`: come to on the way to the dreams, and going on to them. */
+  /** `next`: where to go on to. */
   VIEWS.face = function (arg) {
-    const line = errorLine(), read = !!(arg && arg.read);
+    const line = errorLine(), next = (arg && arg.next) || { view: 'settings' };
     let made = null;
-    const leave = () => {
-      const first = NEW.setup;
-      NEW.setup = false;
-      go(first ? 'tonight' : read ? 'mine' : 'ways');
-      if (first && canPasskey) toast('Your journal is ready.');
-    };
-    if (!canPasskey) {
-      return [moon(), h('section', { class: 'narrow' }, stepLine(3), h('h1', { text: 'Your journal is ready' }), h('p', { class: 'lede', text: appWords() }), button('main', 'Write a dream', leave))];
-    }
+    const leave = () => go(next.view, next.arg);
     const act = button('main', 'Use ' + checkName, () => work(act, 'Asking', line, async () => {
       const old = mac ? passkeysHere() : [];
       if (!made) made = await (mac ? L.makeMac() : L.makePasskey('Dream journal', passkeysHere()));
@@ -937,27 +1300,27 @@
         for (const w of old) { S.state = Object.assign(S.state, await ask('ways/remove', { id: w.id })); L.forgetMac(w.credential); }
       }
       leave();
-      if (S.view !== 'tonight') toast(checkSaid() + ' opens the journal on this ' + device + ' now.');
+      toast(checkSaid() + ' opens them on this ' + device + ' now.');
     }));
-    return [moon(), h('section', { class: 'narrow' }, stepLine(3),
-      h('h1', { text: 'Open it with ' + checkName }),
-      h('p', { class: 'lede', text: read ? 'It opens your dreams now, and every time after.' : (checkName === 'Face ID' ? 'One look at this ' : checkName === 'Touch ID' ? 'One touch on this ' : 'Your face, finger or PIN on this ') + device + ' opens it. The ' + passName() + ' still does too.' }), line, act,
-      button('link dimmer', 'Not now', leave))];
+    return [h('section', { class: 'middle' },
+      h('h1', { text: 'Open them with ' + checkName }),
+      h('p', { class: 'lede', text: (checkName === 'Face ID' ? 'One look at this ' : checkName === 'Touch ID' ? 'One touch on this ' : 'Your face, finger or PIN on this ') + device + ' opens your locked dreams. The ' + passName() + ' still does too.' }), line,
+      h('div', { class: 'acts' }, act, button('second', 'Not now', leave)))];
   };
 
   /* ---- every way in lost ---- */
 
   VIEWS.lost = function () {
     const line = errorLine();
-    const go2 = button('second', 'Erase it in seven days', () => work(go2, 'Asking', line, async () => {
+    const go2 = button('second', 'Erase them in seven days', () => work(go2, 'Asking', line, async () => {
       S.state = Object.assign(S.state, await ask('erase', { sure: true }));
       S.note = eraseNote();
       go('tonight');
     }));
-    return [moon(), h('section', { class: 'narrow' }, h('h1', { text: 'Rouh cannot open it for you' }),
-      h('p', { class: 'lede', text: 'The dreams are locked with keys that were yours, and Rouh has no spare one. Look for the recovery key once more: a printed page, or your password manager.' }),
-      h('p', { class: 'lede', text: 'If it is truly gone, you can erase the journal and begin a new one. It waits seven days first, and opening it in that time stops it.' }), line,
-      h('div', { class: 'acts' }, button('main', 'Try a key again', () => go('unlock', { way: 'recovery' })), go2))];
+    return [moon(), h('section', { class: 'middle' }, h('h1', { text: 'Rouh cannot open them for you' }),
+      h('p', { class: 'lede', text: envelopeOf('recovery') ? 'Look for the recovery key once more: a printed page, or your password manager.' : 'What opens them stayed on the machine Rouh was moved from. If you still have that machine, open them there.' }),
+      h('p', { class: 'lede', text: 'If there is truly nothing left, you can erase the locked dreams and start with a new lock. It waits seven days first, and opening them in that time stops it. The dreams that are not locked stay.' }), line,
+      h('div', { class: 'acts' }, button('main', 'Back', () => go('unlock')), go2))];
   };
 
   /* ---- beginning ---- */
@@ -976,7 +1339,7 @@
     if (P.classList.contains('typing') && /** @type {Element} */ (e.target).closest('button')) e.preventDefault();
   });
 
-  const eraseNote = () => 'This journal will be erased on ' + longDay(dayOf(new Date(S.state.erase_at * 1000))) + '. Opening it before then stops that.';
+  const eraseNote = () => 'The locked dreams will be erased on ' + longDay(dayOf(new Date(S.state.erase_at * 1000))) + '. Opening them before then stops that.';
   async function begin() {
     mac = await L.macState();
     if (mac && mac.can) canPasskey = true;
@@ -986,12 +1349,11 @@
       tell('ready');
       return;
     }
-    if (S.state.exists) {
-      if (takeDraft()) S.note = 'The dream you had begun is kept with the others.';
-      if (S.state.erase_at) S.note = eraseNote();
-      sendWaiting();
-    }
-    go('tonight');
+    if (takeDraft()) S.note = 'The dream you had begun is kept with the others.';
+    if (S.state.erase_at) S.note = eraseNote();
+    sendWaiting();
+    // The list, but with nothing in it yet, or a dream left half written, the page to write on.
+    go(S.state.count && !S.draft && !S.note ? 'stories' : 'tonight');
     tell('ready');
   }
 
@@ -1000,7 +1362,7 @@
   window.addEventListener('keydown', (e) => {
     const key = e.key.toLowerCase(), at = typingIn();
     if (e.isComposing) return;
-    if (key === 'escape') { if (at) at.blur(); else tell('close'); }
+    if (key === 'escape') { if ($('menu')) $('menu').remove(); else if (at) at.blur(); else tell('close'); }
     else if (key === 'k' && (e.metaKey || e.ctrlKey)) tell('find');
     else if (e.altKey && !e.metaKey && !e.ctrlKey && (key === 'arrowleft' || key === 'arrowright') && !(at && /** @type {any} */ (at).value)) tell(key === 'arrowleft' ? 'before' : 'after');
     else return;

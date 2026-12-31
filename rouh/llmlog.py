@@ -149,7 +149,10 @@ _PRICED: contextvars.ContextVar[float | None] = contextvars.ContextVar("rouh_llm
 FIELDS = ("purpose", "subject", "session_id", "turn_id", "user_id", "org_id", "attempt", "asked",
           # Which source fed a memory call, and the item's own key (`rouh/synapse/feeds.py`, since
           # 23 November 2026).
-          "source", "source_key")
+          "source", "source_key",
+          # True for a request whose words are nobody's but the person's (the dream journal's pictures): its
+          # cost, time and size are written down, and never a word of what was asked, answered or gone wrong.
+          "private")
 
 #: How much of what was asked and of what came back each row keeps for the cost page's "What was asked
 #: and what came back" (`asked_of`, `answered_of`), kept whatever the words' own setting says, as the
@@ -927,7 +930,7 @@ class Entry:
         # An incognito chat's requests keep their tokens, cost and time, and never their words.
         from . import incognito
 
-        self.quiet = incognito.quiet(str(self.about.get("session_id") or ""))
+        self.quiet = bool(self.about.get("private")) or incognito.quiet(str(self.about.get("session_id") or ""))
         if self.quiet:
             self.words = False
         # What was asked, short, for the cost page (`asked_of`): kept with the cost, not with the
@@ -966,7 +969,7 @@ class Entry:
             system_piece=system,
             tools_piece=tools,
             message_pieces=message_pieces,
-            request_hash=hashlib.sha256(self.body).hexdigest(),
+            request_hash="" if self.about.get("private") else hashlib.sha256(self.body).hexdigest(),
             request_bytes=len(self.body),
             attempt=_number(self.about.get("attempt"), 1) + self.sdk_retry,
             asked=asked,
@@ -1032,6 +1035,8 @@ class Entry:
         said = str(error.get("message") or "") or self.problem
         if not said and status == "error" and self.status:
             said = f"HTTP {self.status}"
+        if said and self.about.get("private"):
+            said = f"It failed ({self.status or "no answer"}). Its words are not kept."
 
         done = dict(
             finished_at=self.finished,

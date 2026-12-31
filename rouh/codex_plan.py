@@ -150,6 +150,8 @@ def allowed(use_id: str, org_id: str | None, user_id: str = "") -> bool:
         use = modeldefaults.BY_ID.get(use_id)
         if use is None or use.claude_code or not (use.claude_code_on_plan or use.claude_code_on_own):
             return False
+        if use.private:   # the person was told who reads it, and Codex was not named
+            return False
         if use.claude_code_on_own and not use.claude_code_on_plan and not _creator(org_id):
             return False
         if not here(org_id):

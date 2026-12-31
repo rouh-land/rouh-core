@@ -1,5 +1,5 @@
-"""Rouh's own checks of the dream journal's lock (`rouh/dream_journal.py`): that the page can hand a dream to
-nobody, and that nothing which is not sealed is ever kept.
+"""Rouh's own checks of the dream journal (`rouh/dream_journal.py`, `rouh/dream_stories.py`): that its page can hand a
+dream to nobody, that nothing of a locked dream is ever kept unless it is sealed, and that no log gets a word.
 
 `own.py` lists these checks and is what runs them; nothing here registers itself.
 """
@@ -16,24 +16,27 @@ STATIC = Path(__file__).resolve().parents[1] / "static"
 def dream_page_talks_only_to_itself() -> None:
     from rouh.web import dream_journal as web
 
-    said = web.policy("N", "https://rouh.example/api/dream-journal/")
-    expect(said == "default-src 'none'; script-src 'nonce-N'; style-src 'nonce-N'; "
+    said = web.policy("N", "https://rouh.example/api/dream-journal/", "https://rouh.example/static/mic-worklet.js")
+    expect(said == "default-src 'none'; script-src 'nonce-N' https://rouh.example/static/mic-worklet.js; style-src 'nonce-N'; "
                    "connect-src https://rouh.example/api/dream-journal/; img-src 'self' data:; form-action 'none'; "
                    "base-uri 'none'; frame-ancestors 'self'",
            f"the dream journal's page may do more than its lock allows: {said}")
     template = (STATIC.parent / "templates/rouh/dream_journal.html").read_text()
     scripts = re.findall(r"<script[^>]*>", template)
-    expect(len(scripts) == 2 and all('nonce="{{ nonce }}"' in s for s in scripts)
-           and re.findall(r'<script[^>]*src="{% asset "([^"]+)" %}"', template) == ["dreamcrypt.js", "dreamjournal.js"],
-           f"the dream journal's page runs something besides its own two scripts: {scripts}")
+    expect(len(scripts) == 3 and all('nonce="{{ nonce }}"' in s for s in scripts)
+           and re.findall(r'<script[^>]*src="{% asset "([^"]+)" %}"', template) == ["dreamcrypt.js", "dreamvoice.js", "dreamjournal.js"],
+           f"the dream journal's page runs something besides its own three scripts: {scripts}")
     expect("{% include" not in template and "{% extends" not in template and "|safe" not in template,
            "the dream journal's page takes in another template or unescaped markup")
-    page, lock = (STATIC / "dreamjournal.js").read_text(), (STATIC / "dreamcrypt.js").read_text()
+    page, lock, voice = ((STATIC / f"{n}.js").read_text() for n in ("dreamjournal", "dreamcrypt", "dreamvoice"))
+    expect("fetch(" not in voice and "localStorage" not in voice and "postMessage(" not in voice.replace("node.port.postMessage('stop')", "")
+           and voice.count("getUserMedia({") == 1 and "getUserMedia" not in page,
+           "the dream journal's microphone sends or keeps what it hears, or is opened in more than one place")
     expect(page.count("fetch(") == 1 and "fetch(API + path" in page and "const API = '/api/dream-journal/';" in page,
            "the dream journal's page sends from more than its one place")
     for way in ("sendBeacon", "XMLHttpRequest", "WebSocket", "EventSource", "BroadcastChannel",
                 "sessionStorage", "indexedDB", "document.title", "history.", "console.", "import("):
-        expect(way not in page and way not in lock, f"the dream journal's page uses {way}, by which words could leave it")
+        expect(way not in page and way not in lock and way not in voice, f"the dream journal's page uses {way}, by which words could leave it")
     says = re.search(r"const SAYS = Object\.freeze\(\{\n(.*?)\n  \}\);", page, re.S)
     expect("postMessage" not in lock and page.count("postMessage") == 1
            and "const tell = (which) => window.parent.postMessage(SAYS[which], location.origin);" in page
@@ -55,69 +58,211 @@ def dream_page_talks_only_to_itself() -> None:
     expect(len(re.findall(r"localStorage\.setItem", page)) == 1, "the page keeps things in the browser from more than one place")
 
 
-def dreams_are_only_ever_kept_sealed() -> None:
+def _refused(run, kind=ValueError) -> bool:
+    try:
+        run()
+    except kind:
+        return True
+    return False
+
+
+def _spare(key, public: str, secret: str) -> dict:
+    """The way back in as a device makes it (`accountWay` in `dreamjournal.js`): `key`'s private half, wrapped."""
+    import json
+    import os
+
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+    from rouh import dream_journal as dj
+    from rouh import dream_recovery as dr
+
+    salt, iv = os.urandom(16), os.urandom(12)
+    k = HKDF(algorithm=hashes.SHA256(), length=32, salt=salt, info=b"rouh dream journal: account").derive(dr._unb64(secret))
+    raw = key.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+    ct = AESGCM(k).encrypt(iv, raw, f"account {public}".encode())
+    return {"kind": "account", "secret": secret, "envelope": json.dumps({"v": 1, "salt": dj._b64(salt), "iv": dj._b64(iv), "ct": dj._b64(ct)})}
+
+
+def the_way_back_needs_both_proofs() -> None:
+    """A forgotten PIN: never by a mailed code alone, a password alone, a new password at once, or by guessing."""
+    import time
     from types import SimpleNamespace
+    from unittest import mock
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
 
     from rouh import bundle
     from rouh import dream_journal as dj
-    from rouh.models import Dream, DreamWay
+    from rouh import dream_recovery as dr
+    from rouh.models import DreamJournal, DreamWay, Notice, User
+
+    expect(dr.SPARE_KEY in bundle.SKIP, "the key to the spare of the locked dreams is copied into the backups")
+    user = User.objects.create_user(username="check-dream-owner", password="a tangerine train 1")
+    me = SimpleNamespace(org_id="check-org", user_id=str(user.pk))
+    key, other = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
+    public = dj._b64(key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
+    secret, proof, right = "S" * 42 + "A", "the proof an opened journal gives", "a tangerine train 1"
+    env = '{"v":2,"salt":"c2FsdA","iv":"aXY","ct":"Y3Q","rounds":1000000}'
+    pin = {"kind": "passphrase", "envelope": env, "check": "R" * 43, "pin": True}
+    spare = _spare(key, public, secret)
+    codes = {"c": "482913"}
+    told = lambda: Notice.objects.filter(user_id=me.user_id, kind="dream-lock").count()   # noqa: E731
+    with mock.patch.object(dr, "_mail_to", lambda u, o: "check@rouh.example"), mock.patch("rouh.signin.new_code", lambda: codes["c"]):
+        try:
+            start = lambda w: dj.start(me, {"public_key": public, "proof_hash": dj._hashed(proof), "ways": [pin, w]})   # noqa: E731
+            expect(_refused(lambda: start(_spare(other, public, secret))), "a spare that does not open the journal was kept")
+            start(spare)
+            # An older journal's recovery key goes only for a spare seen to open it.
+            j = DreamJournal.objects.get(user_id=me.user_id)
+            DreamWay.objects.create(journal=j, kind="recovery", envelope=env, made_at=1)
+            expect(_refused(lambda: dj.add_way(me, proof, _spare(other, public, secret))) and j.ways.filter(kind="recovery").exists(),
+                   "a recovery key was taken away for a spare that opens nothing")
+            dj.add_way(me, proof, spare)
+            expect(not j.ways.filter(kind="recovery").exists(), "the recovery key stayed after the spare took its place")
+
+            way = j.ways.filter(kind="account")
+            for nothing in (None, {}, {"way": way.get().pk, "free": 0, "at": 0}, {"way": 0, "free": 0, "at": time.time()}):
+                expect(_refused(lambda: dr.new_code(me, nothing), dj.Locked) and _refused(lambda: dr.release(me, nothing, "482913"), dj.Locked),
+                       "a code was mailed or taken with nobody proven")
+            expect(_refused(lambda: dr.prove(me, password="wrong"), dj.Wrong) and way.get().tries == 1, "a wrong Rouh password is not counted")
+            said, kept = dr.prove(me, password=right)
+            expect(said == {"opens_at": 0, "code": True}, "the right password is not believed")
+            expect(_refused(lambda: dr.release(me, kept, ""), dj.Wrong) and _refused(lambda: dr.release(me, kept, "482913"), dj.Wrong),
+                   "the password alone opened the journal")
+            dr.new_code(me, kept)
+            before = told()
+            expect(dr.release(me, kept, "482 913")["secret"] == secret, "the password and the code do not open the journal")
+            expect(told() == before + 1, "the lock was opened without its owner being told")
+            expect(_refused(lambda: dr.release(me, kept, "482913"), dj.Wrong), "a code worked twice")
+
+            # A password set since, as anybody in the mailbox could, is not believed for three days, and its owner hears of it.
+            user.set_password("another train 2")
+            user.save()
+            before = told()
+            said, kept = dr.prove(me, password="another train 2")
+            expect(kept is None and said["opens_at"] > time.time() + dr.HOLD - 60 and told() == before + 1,
+                   "a password set a moment ago is enough, or its owner is not told")
+            expect(dr.prove(me, password="another train 2")[1] is None and told() == before + 1, "asking again starts or tells it anew")
+            way.update(free_at=time.time() - 1)
+            _, kept = dr.prove(me, password="another train 2")
+            expect(kept is not None, "the wait never ends")
+            dj._opened(me, proof)
+            expect(way.get().free_at == 0 and _refused(lambda: dr.new_code(me, kept), dj.Locked), "opening the journal does not stop whoever waits")
+            way.update(free_at=time.time() - dr.HELD_FOR - 1)
+            expect(dr.prove(me, password="another train 2")[1] is None, "a wait asked for long ago is still good")
+
+            way.update(tries=0, wait_until=0)
+            for _ in range(dr.TRIES):
+                expect(_refused(lambda: dr.prove(me, password="wrong"), dj.Wrong), "a wrong password was taken")
+            expect(_refused(lambda: dr.prove(me, password="another train 2"), dj.Wait), "the way back in can be guessed at with no end")
+        finally:
+            DreamJournal.objects.filter(org_id="check-org").delete()
+            Notice.objects.filter(user_id=me.user_id, kind="dream-lock").delete()
+            user.delete()
+
+
+def dreams_are_only_ever_kept_sealed() -> None:
+    import base64
+    import json
+    import logging
+    from types import SimpleNamespace
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from rouh import bundle, codex_plan, modeldefaults
+    from rouh import dream_journal as dj
+    from rouh import dream_stories as ds
+    from rouh.models import Dream, DreamJournal, DreamPart, DreamWay
 
     me, other = SimpleNamespace(org_id="check-org", user_id="901"), SimpleNamespace(org_id="check-org", user_id="902")
-    b = "A" * 87
+    key = ec.generate_private_key(ec.SECP256R1())
+    b = dj._b64(key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
     proof = "the proof an opened journal gives"
-    import hashlib
-    import json
-    hashed = dj._b64(hashlib.sha256(proof.encode()).digest())
+    hashed = dj._hashed(proof)
     env = json.dumps({"v": 1, "salt": "c2FsdA", "iv": "aXY", "ct": "Y3Q", "rounds": 1_000_000})
-    right, wrong_one = "R" * 43, "W" * 43
+    right, wrong_one, secret = "R" * 43, "W" * 43, "S" * 42 + "A"
     pin = {"kind": "passphrase", "envelope": env.replace('"v": 1', '"v": 2').replace("Y3Q", "cGlu"), "check": right, "pin": True}
-    whole = {"public_key": b, "proof_hash": hashed,
-             "ways": [pin, {"kind": "recovery", "envelope": env}]}
-
-    def refused(run, kind=ValueError) -> bool:
-        try:
-            run()
-        except kind:
-            return True
-        return False
+    way_back = _spare(key, b, secret)
+    whole = {"public_key": b, "proof_hash": hashed, "ways": [pin, way_back]}
+    told = []
+    ear = logging.Handler()
+    ear.emit = lambda r: told.append(r.getMessage())
+    logging.getLogger().addHandler(ear)
 
     expect(dj.PIN_KEY in bundle.SKIP, "the key that holds a PIN's envelope is copied into the backups, beside it")
+    private = [u for u in modeldefaults.USES if u.id in ("dream_read", "dream_talk")]
+    expect(len(private) == 2 and all(u.private and u.plan_only and not codex_plan.allowed(u.id, "check-org") for u in private),
+           "a dream may be read by a model that writes it down, or that is paid for by use")
     try:
-        expect(refused(lambda: dj.start(me, {**whole, "ways": whole["ways"][:1]})), "a journal starts with no recovery key")
+        # An open dream needs no lock, is this person's alone, and stands in the database as nothing anybody can read.
+        words, uid = "I dreamt of a tangerine train under the sea.", "D" * 22
+        ds.write(me, uid, {"date": "2026-12-30", "words": words, "title": "", "emoji": "x"})
+        ds._put(Dream.objects.get(uid=uid), "talk", json.dumps({"turns": [{"by": "me", "said": "tangerine"}], "conclusions": []}))
+        kept = Dream.objects.get(uid=uid)
+        expect("tangerine" not in kept.open + kept.parts.get().body, "an open dream stands in the database as plain words")
+        expect(ds.page(me)["dreams"][0]["words"] == words and ds.page(other)["dreams"] == []
+               and _refused(lambda: ds.one(other, "", uid), dj.Gone), "an open dream is not its owner's alone")
+        expect(_refused(lambda: ds.lock(me, uid), dj.Clash) and not dj.state(me)["exists"], "a dream was locked with no lock")
+
+        expect(_refused(lambda: dj.start(me, {**whole, "ways": whole["ways"][:1]})), "a lock starts with no way back in")
         dj.start(me, whole)
         kept = DreamWay.objects.get(journal__user_id="901", kind="passphrase").envelope
         expect("cGlu" not in kept, "the passphrase's envelope is kept as it came, for a copy of the database to be guessed at")
         said = json.dumps(dj.state(me))
         expect("cGlu" not in said and '"held": true' in said, "what a PIN opens is handed out before the PIN is right")
-        expect(refused(lambda: dj.start(other, {**whole, "ways": [{**pin, "check": "4827"}, whole["ways"][1]]})),
+        expect(json.loads(way_back["envelope"])["ct"] not in said and secret not in said
+               and secret not in DreamWay.objects.get(journal__user_id="901", kind="account").envelope,
+               "the way back in is handed out, or kept as it came")
+        expect(_refused(lambda: dj.start(other, {**whole, "ways": [{**pin, "check": "4827"}, way_back]})),
                "a PIN itself was taken where only the check worked out from it may come")
         way = DreamWay.objects.filter(journal__user_id="901", kind="passphrase")
         for n in range(1, dj.FREE + 1):
-            expect(refused(lambda: dj.try_pin(me, wrong_one), dj.Wrong), "a wrong PIN opened the journal")
+            expect(_refused(lambda: dj.try_pin(me, wrong_one), dj.Wrong), "a wrong PIN opened the journal")
             expect(way.get().tries == n, "a wrong PIN is not counted")
-        expect(way.get().wait_until > 0 and refused(lambda: dj.try_pin(me, right), dj.Wait),
+        expect(way.get().wait_until > 0 and _refused(lambda: dj.try_pin(me, right), dj.Wait),
                "a PIN can be guessed at with no end")
-        expect(dj.dreams(me, proof)["dreams"] == [], "wrong tries at the PIN shut the other ways in")
         way.update(wait_until=1)
         expect("cGlu" in dj.try_pin(me, right)["envelope"] and way.get().tries == 0, "the right PIN does not open the journal")
+
+        # Locking an open dream seals all it has, and leaves nothing this Rouh can read.
+        ds.lock(me, uid)
+        d = Dream.objects.get(uid=uid)
+        expect(d.open == "" and dj.SEALED.fullmatch(d.sealed) and all(dj.SEALED.fullmatch(p.body) for p in d.parts.all()),
+               "a dream that was locked left something readable behind")
+        ds._put(d, "big", base64.b64encode(b"a tangerine picture").decode())
+        expect(all(dj.SEALED.fullmatch(p.body) for p in DreamPart.objects.filter(dream=d)), "a locked dream's picture was kept readable")
+        row = ds.page(me)["dreams"][0]
+        expect(set(row) == {"uid", "locked", "shut", "day", "saved_at"} and row["day"] == "2026-12-30" and ds.page(me, proof)["dreams"][0]["sealed"] == d.sealed,
+               "a locked dream shows more than its day while the journal is locked, or not itself while it is open")
+
         sealed = "1." + b + "." + "B" * 16 + "." + "C" * 60
-        uid = "D" * 22
-        for words in ("I dreamt of a train under the sea.", "", "1.a.b.c", sealed + " and a train"):
-            expect(refused(lambda: dj.add(me, uid, words)), f"something that is not a sealed dream was kept: {words[:40]!r}")
-        dj.add(me, uid, sealed)
-        dj.add(me, uid, sealed)
-        expect(Dream.objects.filter(journal__user_id="901").count() == 1, "the same dream sent twice was kept twice")
+        new = "E" * 22
+        for plain in ("I dreamt of a train under the sea.", "", "1.a.b.c", sealed + " and a train"):
+            expect(_refused(lambda: dj.add(me, new, plain)), f"something that is not a sealed dream was kept: {plain[:40]!r}")
+        dj.add(me, new, sealed)
+        dj.add(me, new, sealed)
+        expect(Dream.objects.filter(journal__user_id="901", uid=new).count() == 1, "the same dream sent twice was kept twice")
+        expect(_refused(lambda: ds.write(me, new, {"date": "2026-12-30", "words": "plain"}, 1), dj.Clash)
+               and _refused(lambda: ds.write(me, new, {"date": "2026-12-30", "words": "plain"}), dj.Clash),
+               "plain words took a locked dream's place")
         for wrong in ("", "another proof", hashed):
-            expect(refused(lambda: dj.dreams(me, wrong), dj.Locked) and refused(lambda: dj.delete(me, wrong, uid), dj.Locked)
-                   and refused(lambda: dj.change(me, wrong, uid, sealed, 1), dj.Locked)
-                   and refused(lambda: dj.add_way(me, wrong, {"kind": "recovery", "envelope": env}), dj.Locked)
-                   and refused(lambda: dj.remove_way(me, wrong, 1), dj.Locked), "a journal that is not opened was read or changed")
-        expect(refused(lambda: dj.dreams(other, proof), dj.Gone), "one person's journal answers another")
-        expect([d["uid"] for d in dj.dreams(me, proof)["dreams"]] == [uid], "an opened journal does not give its dreams")
+            expect(all(_refused(run, dj.Locked) for run in (
+                lambda: ds.page(me, wrong or "x"), lambda: ds.one(me, wrong, new), lambda: ds.delete(me, wrong, new),
+                lambda: ds.part(me, wrong, uid, "big"), lambda: ds.talk_of(me, wrong, uid),
+                lambda: ds.keep_talk(me, wrong, uid, sealed, 2), lambda: ds.unlock(me, wrong, uid, {"date": "2026-12-30", "words": "w"}, {}, d.rev),
+                lambda: dj.change(me, wrong, new, sealed, 1), lambda: dj.add_way(me, wrong, way_back),
+                lambda: dj.remove_way(me, wrong, 1))), "a journal that is not opened was read or changed")
+        expect(_refused(lambda: ds.keep_talk(me, proof, uid, "what the tangerine means", 2)), "a locked dream's chat was kept unsealed")
+        expect(_refused(lambda: ds.page(other, proof), dj.Locked) and ds.page(other)["dreams"] == [], "one person's journal answers another")
         dj.erase(me)
         expect(dj.state(me)["erase_at"] > 0, "an erase that was asked for is not said")
-        dj.dreams(me, proof)
+        ds.page(me, proof)
         expect(dj.state(me)["erase_at"] == 0, "opening the journal does not stop its erase")
+        expect(not any("tangerine" in line or secret in line for line in told), "words of a dream reached the log")
     finally:
-        from rouh.models import DreamJournal
+        logging.getLogger().removeHandler(ear)
         DreamJournal.objects.filter(org_id="check-org").delete()

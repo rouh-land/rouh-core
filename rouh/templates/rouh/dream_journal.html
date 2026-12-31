@@ -1,6 +1,7 @@
 {% load rouh_assets %}<!doctype html>
 {% comment %}The dream journal (`rouh/dream_journal.py`): a document of its own, in a frame on Rouh's page, so that
-   nothing which reads, counts or sends what is on the screen runs beside the dreams. Its two scripts and its style sheet are
+   nothing which reads, counts or sends what is on the screen runs beside the dreams. Its three scripts, the file that hands on
+   the microphone's sound (`data-worklet`) and its style sheet are
    all it may load, by nonce (`rouh/web/dream_journal.py`, `policy`): never add another here.{% endcomment %}
 <html lang="en">
 <head>
@@ -13,9 +14,10 @@
 <link rel="stylesheet" nonce="{{ nonce }}" href="{% asset "dreamjournal.css" %}">
 </head>
 <body>
-<div id="journal"></div>
+<div id="journal" data-worklet="{{ worklet }}"></div>
 <noscript><p>The dream journal is opened and locked by this page's own script, on your device. Turn JavaScript on to use it.</p></noscript>
 <script nonce="{{ nonce }}" src="{% asset "dreamcrypt.js" %}"></script>
+<script nonce="{{ nonce }}" src="{% asset "dreamvoice.js" %}"></script>
 <script nonce="{{ nonce }}" src="{% asset "dreamjournal.js" %}"></script>
 </body>
 </html>

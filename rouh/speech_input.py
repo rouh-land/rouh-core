@@ -24,7 +24,8 @@ class Ears:
     def ready(self) -> bool:
         return bool(self.cfg.elevenlabs_api_key)
 
-    async def transcribe(self, pcm: bytes, sample_rate: int | None = None) -> str:
+    async def transcribe(self, pcm: bytes, sample_rate: int | None = None, *, private: bool = False) -> str:
+        """`private`: the words are nobody's but the speaker's (a dream), so none of them reach the log."""
         if not self.ready:
             raise SpeechError("No ElevenLabs key configured.")
         if len(pcm) < 3200:  # under 100ms at 16kHz: a click, not a sentence
@@ -36,7 +37,7 @@ class Ears:
             "stt(batch) %.1fs audio in %dms -> %r",
             len(pcm) / 2 / (sample_rate or self.cfg.mic_sample_rate),
             int((time.monotonic() - started) * 1000),
-            text[:80],
+            "(private)" if private else text[:80],
         )
         return text
 

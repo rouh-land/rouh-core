@@ -1,28 +1,33 @@
-"""The dream journal: the dreams a person writes down, sealed on their own device (/dream-journal).
+"""The dream journal's lock (/dream-journal): the dreams a person chose to lock, sealed on their own device.
 
-‹owner›, 31 December 2026: "I need dreams storage. But it needs to be locked away behind faceid. Or
-additional password. Or fingerprint." These are the dreams of a night's sleep. They have nothing to do
-with Dreams, the nightly pass over Rouh's memory (`rouh/synapse/`), and nothing of them goes there.
+‹owner›, 31 December 2026: "I need dreams storage. But it needs to be locked away behind faceid. Or additional
+password. Or fingerprint." And the same day: "I think some dreams need to be locked away, and some can stay out in
+the open. Don't force me to come up with a password before I have even started using this." So a journal begins with
+no lock, and a dream is open until it is locked. This file is the lock; open dreams, pictures, titles and chats are
+`rouh/dream_stories.py`. These are the dreams of a night's sleep. They have nothing to do with Dreams, the nightly
+pass over Rouh's memory (`rouh/synapse/`), and nothing of them goes there.
 
-**Rouh keeps them and cannot read them.** That is the difference from Boxes (`rouh/boxes.py`), which are
+**A locked dream is sealed before it comes here.** That is the difference from Boxes (`rouh/boxes.py`), which are
 sealed with this Rouh's own key and which Rouh opens when asked. Here:
 
-- The device makes a pair of keys. The public half is kept here and only seals. So a dream is written half
-  awake, with nothing to unlock.
-- The private half is kept here only sealed, once for each way in, each time with a secret that never
-  comes here: what the device's passkey gives after Face ID, Touch ID or Windows Hello (the PRF extension of
-  passkeys), the PIN or passphrase, and the recovery key shown once at setup.
-- So the server, its database, its backups, its log, memory, search, jobs and models see sealed text. What
-  can be seen of a journal is how many dreams it has, about how long each is, and when each was kept.
+- The device makes a pair of keys. The public half is kept here and only seals. So a dream is locked half awake,
+  with nothing to unlock.
+- The private half is kept here only sealed, once for each way in: with what the device's passkey gives after Face
+  ID, Touch ID or Windows Hello (the PRF extension of passkeys), with the PIN or passphrase, and for the way back in.
+- So the database, its backups, the log, memory, search and jobs hold sealed text. A model reads a locked dream only
+  when its owner, with the journal open, asks for a picture or a question and is told who reads it.
 
-Any one way opens it. A lost phone is taken off the list and the rest still open it. With every way lost
-nobody can open it, and nobody here can help: the only thing left is to erase it (`erase`), which waits
-`WAIT` seconds, and which opening the journal stops.
+Any one way opens it. A lost phone is taken off the list and the rest still open it.
 
-**The limits, said plainly.** The page's own code comes from this Rouh. Somebody who changed that code could
-have it read the dreams the next time the journal is opened. So the page runs only its own two scripts and may
-talk only to its own addresses (`rouh/web/dream_journal.py`), and `rouh/selfcheck/own_dreams.py` stops a change
-that loosens either before it goes live. And a short PIN is safe only while this machine is: see below.
+**The way back in is the account**, never a code to save: a fresh sign-in and then a mailed code, and Rouh keeps a
+spare for it (`rouh/dream_recovery.py`, with what that costs). A journal from before has a recovery key, which goes on
+working until the next time it is opened, when the page puts this way in its place. `erase` is for a journal nothing
+opens any more: it takes the lock and the locked dreams away after `WAIT` seconds, and opening the journal stops it.
+
+**The limits.** The page's own code comes from this Rouh. Somebody who changed that code could have it read the
+dreams the next time the journal is opened. So the page runs only its own scripts and may talk only to its own
+addresses (`rouh/web/dream_journal.py`), and `rouh/selfcheck/own_dreams.py` stops a change that loosens either
+before it goes live. And a short PIN is safe only while this machine is: see below.
 
 **Where it is drawn.** ‹owner›, the same day: "We should keep the interface, and it should be part of the entire
 program." So `/dream-journal` is a screen of Rouh's own page, and the journal runs in a frame on it, with a
@@ -46,11 +51,11 @@ to guess at:
 - The device stretches the PIN and sends a check worked out from that (`held` in `dreamcrypt.js`), never the PIN.
   Only the right check is given the envelope, and wrong ones are counted in the database (`try_pin`): after
   `FREE` of them each next try waits, a minute at first and a day at the end. Waiting concerns the PIN alone; a
-  passkey and the recovery key open the journal all the while, and nothing is ever erased for a wrong PIN.
+  passkey and the way back in open the journal all the while, and nothing is ever erased for a wrong PIN.
 - Somebody who controls this whole machine has the key and the envelope, and could work a short PIN out. The page
   says so where a PIN is chosen. More digits, or words, are what help against that.
 - A Rouh brought back from a copy on another machine has no `PIN_KEY`, so the PIN does not open it there: the
-  recovery key does, and a new PIN is set.
+  way back in does, and a new PIN is set.
 
 A passphrase from before PINs (at least 12 characters, its envelope sealed once with this Rouh's key and handed to
 the signed-in page) opens as it always did until it is changed. The passkeys' and the recovery key's envelopes
@@ -58,6 +63,7 @@ need no such help, their secrets being random, so they open the journal even if 
 """
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import hmac
 import json
@@ -65,8 +71,8 @@ import os
 import re
 import time
 
-#: The ways in.
-KINDS = ("passkey", "passphrase", "recovery")
+#: The ways in: "account" is the way back in, "recovery" the key of a journal from before it.
+KINDS = ("passkey", "passphrase", "account", "recovery")
 #: Seconds an erase waits after it is asked for.
 WAIT = 7 * 24 * 3600
 #: How many dreams a page of them has.
@@ -122,8 +128,11 @@ def _journal(who, *, lock: bool = False):
     rows = DreamJournal.objects.filter(org_id=str(who.org_id), user_id=str(who.user_id))
     j = (rows.select_for_update() if lock else rows).first()
     if j is not None and j.erase_at and j.erase_at <= time.time():
-        j.delete()
-        j = None
+        # The lock nobody can open, and what is behind it. The open dreams were never behind it.
+        j.dreams.filter(open="").delete()
+        j.ways.all().delete()
+        j.public_key, j.proof_hash, j.erase_at = "", "", None
+        j.save(update_fields=["public_key", "proof_hash", "erase_at"])
     return j
 
 
@@ -136,12 +145,15 @@ def _have(who, *, lock: bool = False):
 
 def _opened(who, proof: str, *, lock: bool = False):
     """The journal, for somebody who has just shown they can open it."""
+    from rouh import dream_recovery
+
     j = _have(who, lock=lock)
     if not hmac.compare_digest(_hashed(proof), j.proof_hash):
         raise Locked("Open the journal first.")
     if j.erase_at:
         j.erase_at = None
         j.save(update_fields=["erase_at"])
+    dream_recovery.stop_wait(j)
     return j
 
 
@@ -155,19 +167,24 @@ def _b64(raw: bytes) -> str:
 
 def state(who) -> dict:
     """What the page needs before anything is opened: nothing in it says a word of any dream."""
+    from rouh import dream_recovery, dream_stories
+
     j = _journal(who)
+    more = {**dream_stories.about(who, j), "back": dream_recovery.ways(who)}
     if j is None:
-        return {"exists": False, "count": 0, "public_key": "", "ways": [], "erase_at": 0}
+        return {"exists": False, "count": 0, "locked": 0, "public_key": "", "ways": [], "erase_at": 0, **more}
     ways = [v for v in (_way(w) for w in j.ways.order_by("id")[:MOST_WAYS + 2]) if v]
-    return {"exists": True, "count": j.dreams.count(), "public_key": j.public_key,
-            "ways": ways, "erase_at": j.erase_at or 0}
+    return {"exists": bool(j.public_key), "count": j.dreams.count(), "locked": j.dreams.filter(open="").count(),
+            "public_key": j.public_key, "ways": ways, "erase_at": j.erase_at or 0, **more}
 
 
 def _way(w) -> dict | None:
-    from rouh import encryption
+    from rouh import dream_recovery, encryption
 
     said = {"id": w.id, "kind": w.kind, "name": w.name, "envelope": w.envelope, "credential": w.credential,
             "transports": w.transports, "synced": w.synced, "host": w.host, "made_at": w.made_at}
+    if w.kind == "account":
+        return {**said, **dream_recovery.said(w)}
     if w.kind != "passphrase":
         return said
     if w.envelope.startswith(HELD):
@@ -184,12 +201,13 @@ def _way(w) -> dict | None:
 
 # ---- the PIN ----
 
-def _pin_box(make: bool = False):
-    """The box what a PIN opens is sealed in, or None when this machine has no key for it. `make`: make one then."""
+def own_box(name: str, make: bool = False):
+    """The box of a key that is a file of its own in the data directory, in no backup, or None when this machine has
+    no such file. `make`: make one then."""
     from rouh import encryption
     from rouh.config import config
 
-    path = os.path.join(config.data_dir, PIN_KEY)
+    path = os.path.join(config.data_dir, name)
     for again in (make, False):
         try:
             with open(path, encoding="ascii") as fh:
@@ -211,6 +229,10 @@ def _pin_box(make: bool = False):
         finally:
             os.unlink(new)
     return None
+
+
+def _pin_box(make: bool = False):
+    return own_box(PIN_KEY, make)
 
 
 def _hold(envelope: str, check: str, pin: bool) -> str:
@@ -257,7 +279,7 @@ def try_pin(who, check: str) -> dict:
             raise Clash("This journal's lock was changed on another device. Reload the page.")
         held = _held(w)
         if held is None:
-            raise Gone("The PIN was set on another machine. Open the journal with the recovery key, then set a PIN again.")
+            raise Gone("The PIN was set on another machine. Open the journal another way, then set a PIN again.")
         name = "PIN" if held["pin"] else "passphrase"
         if w.wait_until > now:
             wrong = Wait(f"Too many wrong tries. The {name} can be tried again in {_long(w.wait_until - now)}.",
@@ -320,37 +342,44 @@ def _add_way(j, given) -> None:
             if not HASH.fullmatch(str(way.get("check") or "")):
                 raise ValueError("That PIN did not arrive whole. Try again.")
             envelope = _hold(envelope, way["check"], way.get("pin") is True)
+        if kind == "account":
+            from rouh import dream_recovery
+
+            if not HASH.fullmatch(str(way.get("secret") or "")):
+                raise ValueError("The way back in did not arrive whole. Try again.")
+            envelope = dream_recovery.hold(j, envelope, way["secret"])
+            if dream_recovery.can_prove(dream_recovery._person(j.user_id)):
+                j.ways.filter(kind="recovery").delete()   # seen to open the journal just now, so it takes the key's place
         j.ways.filter(kind=kind).delete()   # a new PIN or recovery key takes the old one's place, and its count
     DreamWay.objects.create(journal=j, kind=kind, envelope=envelope, made_at=time.time(), **more)
 
 
 def start(who, body: dict) -> dict:
-    """Make the journal. Never without a recovery key and a PIN or passphrase, which work on any device."""
-    from django.db import IntegrityError, transaction
+    """Give the journal its lock. Never without a PIN or passphrase, and the way back in through the account."""
+    from django.db import transaction
 
-    from rouh.models import DreamJournal
+    from rouh import dream_stories
 
     public, proof_hash = str(body.get("public_key") or ""), str(body.get("proof_hash") or "")
     if not PUBLIC.fullmatch(public) or not HASH.fullmatch(proof_hash):
         raise ValueError("The journal's lock did not arrive whole. Reload the page and try again.")
     ways = body.get("ways") if isinstance(body.get("ways"), list) else []
     kinds = [w.get("kind") for w in ways if isinstance(w, dict)]
-    if sorted(map(str, kinds)) != ["passphrase", "recovery"]:
-        raise ValueError("A journal starts with a PIN and a recovery key.")
-    try:
-        with transaction.atomic():
-            if _journal(who, lock=True) is not None:
-                raise Clash("You have a dream journal already. Reload the page.")
-            j = DreamJournal.objects.create(org_id=str(who.org_id), user_id=str(who.user_id), public_key=public,
-                                            proof_hash=proof_hash, made_at=time.time())
-            for w in ways:
-                _add_way(j, w)
-    except IntegrityError as exc:
-        raise Clash("You have a dream journal already. Reload the page.") from exc
+    if sorted(map(str, kinds)) != ["account", "passphrase"]:
+        raise ValueError("A lock starts with a PIN and a way back in.")
+    dream_stories.begin(who)
+    with transaction.atomic():
+        j = _have(who, lock=True)
+        if j.public_key:
+            raise Clash("Your dream journal has a lock already. Reload the page.")
+        j.public_key, j.proof_hash = public, proof_hash
+        j.save(update_fields=["public_key", "proof_hash"])
+        for w in ways:
+            _add_way(j, w)
     return state(who)
 
 
-# ---- dreams ----
+# ---- locked dreams ----
 
 def _sealed(uid, sealed) -> tuple[str, str]:
     uid, sealed = str(uid or ""), str(sealed or "")
@@ -361,41 +390,37 @@ def _sealed(uid, sealed) -> tuple[str, str]:
     return uid, sealed
 
 
-def add(who, uid, sealed) -> dict:
+def _day(given) -> str:
+    """The day of a locked dream, which stands beside its seal: a day and nothing else."""
+    try:
+        return dt.date.fromisoformat(str(given or "")).isoformat()
+    except ValueError:
+        return ""
+
+
+def add(who, uid, sealed, day="") -> dict:
     """Keep one sealed dream. Needs nothing opened; sending the same one twice keeps it once."""
     from rouh.models import Dream
 
     uid, sealed = _sealed(uid, sealed)
     j, now = _have(who), time.time()
-    d, made = Dream.objects.get_or_create(journal=j, uid=uid, defaults={"sealed": sealed, "saved_at": now, "changed_at": now})
+    if not j.public_key:
+        raise Clash("This journal has no lock yet. Reload the page.")
+    d, made = Dream.objects.get_or_create(journal=j, uid=uid, defaults={"sealed": sealed, "day": _day(day), "saved_at": now, "changed_at": now})
     if not made and d.sealed != sealed:
         raise Clash("Another dream has that number.")
     return {"ok": True}
 
 
-def dreams(who, proof: str, before: int = 0) -> dict:
-    """A page of sealed dreams, the newest kept first, for an opened journal."""
-    rows = _opened(who, proof).dreams.order_by("-id")
-    got = list((rows.filter(id__lt=before) if before else rows)[:PAGE + 1])
-    page = got[:PAGE]
-    return {"dreams": [{"uid": d.uid, "sealed": d.sealed, "rev": d.rev, "saved_at": d.saved_at} for d in page],
-            "next": page[-1].id if len(got) > PAGE else 0, "total": rows.count()}
-
-
-def change(who, proof: str, uid, sealed, rev) -> dict:
+def change(who, proof: str, uid, sealed, rev, day="") -> dict:
     uid, sealed = _sealed(uid, sealed)
     rev = rev if isinstance(rev, int) else 0
     j = _opened(who, proof)
-    if j.dreams.filter(uid=uid, rev=rev).update(sealed=sealed, rev=rev + 1, changed_at=time.time()):
+    if j.dreams.filter(uid=uid, rev=rev, open="").update(sealed=sealed, day=_day(day), rev=rev + 1, changed_at=time.time()):
         return {"ok": True, "rev": rev + 1}
     if j.dreams.filter(uid=uid).exists():
         raise Clash("This dream was changed on another device.")
     raise Gone("That dream is not here any more.")
-
-
-def delete(who, proof: str, uid) -> dict:
-    _opened(who, proof).dreams.filter(uid=str(uid or "")).delete()
-    return {"ok": True}
 
 
 # ---- the ways in ----
@@ -409,7 +434,7 @@ def add_way(who, proof: str, way) -> dict:
 
 
 def remove_way(who, proof: str, ident) -> dict:
-    """Take a passkey off. The PIN and the recovery key are only ever replaced, so two ways always stay."""
+    """Take a passkey off. The PIN and the way back in are only ever replaced, so two ways always stay."""
     j = _opened(who, proof)
     if not isinstance(ident, int) or not j.ways.filter(id=ident, kind="passkey").delete()[0]:
         raise Gone("That way in is not here any more.")
@@ -417,8 +442,11 @@ def remove_way(who, proof: str, ident) -> dict:
 
 
 def erase(who) -> dict:
-    """Every way in is lost: erase the journal, in seven days. Asking again does not start the days again."""
+    """Every way in is lost: erase the lock and the locked dreams, in seven days. Asking again does not start the
+    days again."""
     j = _have(who)
+    if not j.public_key:
+        raise Gone("This journal has no lock to erase.")
     if not j.erase_at:
         j.erase_at = time.time() + WAIT
         j.save(update_fields=["erase_at"])

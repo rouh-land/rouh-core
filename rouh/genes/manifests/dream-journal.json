@@ -1,7 +1,7 @@
 {
   "id": "dream-journal",
   "name": "Dream journal",
-  "title": "Dream journal: the dreams you had at night, locked with your face, fingerprint or a PIN, and never shown to Rouh's memory, jobs or AI models",
+  "title": "Dream journal: the dreams you had at night, spoken or typed, each kept as a story with a title and a picture, explored in a conversation if you like, and locked away one by one when you want",
   "aliases": [
     "dream journal",
     "dream diary",
@@ -27,18 +27,24 @@
   },
   "touches": {
     "permissions": [
-      "keeps the dreams you write sealed on your own device; Rouh, its memory, its jobs and its models never see their words or their dates",
-      "asks your device for Face ID, Touch ID, a fingerprint or Windows Hello to open them, or for your PIN, passphrase or recovery key",
-      "counts wrong tries at the PIN and makes the next one wait, and keeps a key for the PIN in a file of its own (dream-pin.key in the data directory) that is in no backup",
+      "keeps your dreams out of Rouh's memory, chats, jobs and search; a dream you lock is sealed on your own device with its title, picture and conversation, and only its day stays readable",
+      "asks your device for Face ID, Touch ID, a fingerprint or Windows Hello to open them, or for your PIN or passphrase",
+      "reads an open dream with your Claude or ChatGPT plan to give it a title, an emoji and the scene of its picture, unless you turn that off; a locked one only when you press for it, after saying who reads it",
+   "draws the pictures with Rouh's own picture model on your own machine, and never with a paid one",
+   "hears you when you press Say it: ElevenLabs writes it down, and the sound is not kept",
+   "talks a dream over with you on your Claude or ChatGPT plan when you ask for it, and keeps that conversation with the dream",
+   "counts wrong tries at the PIN and makes the next one wait, and keeps a key for the PIN in a file of its own (dream-pin.key in the data directory) that is in no backup",
+      "keeps a spare key to the locked dreams for when the PIN is forgotten, under a key in a file of its own (dream-spare.key in the data directory) that is in no backup, and gives it only after your Rouh password or sign-in passkey and then a code sent to your email; tells you on your phone each time, and waits three days when the password or passkey is new",
       "erases a journal nobody can open any more, seven days after you ask, unless it is opened before then"
     ],
     "accounts": [],
     "tables": [
       "dream_journal",
       "dream_way",
-      "dream"
+      "dream",
+   "dream_part"
     ],
     "jobs": [],
-    "remove": "Delete rouh/dream_journal.py, rouh/web/dream_journal.py, rouh/models/dream_journal.py, rouh/templates/rouh/dream_journal.html, dreamcrypt.js, dreamjournal.js and dreamjournal.css, rouh/selfcheck/own_dreams.py and its lines in own.py, the routes in urls.py, addressing.DREAM_JOURNAL, the dreamView layer in index.html, app.css, app/runs.js, app/cards.js and app/address.js, dream-pin.key in bundle.SKIP and this manifest; drop the tables dream, dream_way and dream_journal with a migration. The dreams go with them: nobody but their owner can open them, so offer the owner to copy them out first."
+    "remove": "Delete rouh/dream_journal.py, rouh/dream_recovery.py, rouh/dream_stories.py, rouh/dream_pictures.py, rouh/dream_talk.py, rouh/web/dream_journal.py, rouh/models/dream_journal.py, rouh/templates/rouh/dream_journal.html, dreamcrypt.js, dreamvoice.js, dreamjournal.js and dreamjournal.css, rouh/selfcheck/own_dreams.py and its lines in own.py, the routes in urls.py, addressing.DREAM_JOURNAL, the dreamView layer in index.html, app.css, app/runs.js, app/cards.js and app/address.js, dream-pin.key and dream-spare.key in bundle.SKIP and this manifest; take its uses out of modeldefaults_uses.py and model_standard.json; drop the tables dream_part, dream, dream_way and dream_journal with a migration. The dreams go with them: only their owner can read the locked ones, so offer the owner to copy them out first."
   }
 }

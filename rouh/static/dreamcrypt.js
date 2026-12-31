@@ -6,9 +6,10 @@
    ----------------
    - The journal is a key pair (ECDH on P-256, which every browser's WebCrypto has). Rouh keeps the
      public half in the open, so a dream can be sealed with nothing unlocked: that is what lets one
-     be written half awake. Only the private half opens them, and Rouh never sees it.
+     be written half awake. Only the private half opens them, and it leaves this device
+     only wrapped, as below.
    - A dream is sealed to the public key: a fresh key pair for each one, ECDH, HKDF-SHA-256, then
-     AES-256-GCM bound to the dream's own id. What is sealed is its date and its words together,
+     AES-256-GCM bound to the dream's own id. What is sealed is its date, title and words together,
      padded to whole blocks of 512 bytes, so neither the date nor the exact length can be read.
    - The private half is wrapped once for each way in, each time under a key made on the device:
        passkey      32 bytes only that passkey can work out, after Face ID, Touch ID, a fingerprint
@@ -20,7 +21,10 @@
                     back until it is given the check worked out here from the PIN (`held`), and counts the
                     wrong ones. The PIN itself never leaves the device. (One made before PINs opens as it
                     did, `unwrap`, until it is changed.);
-       recovery     a key of 128 random bits shown once at setup, through HKDF.
+       account      the spare: 32 random bytes that Rouh keeps, with what they open, under a key of its own that is
+                    in no backup, and gives back to whoever proves who they are and then types a code sent
+                    by email (`rouh/dream_recovery.py`). So Rouh's machine, taken over whole, could open it;
+       recovery     in a journal from before that, a key of 128 random bits shown once at setup, through HKDF.
      Any one of them opens the same journal, and taking one away leaves the others as they were.
    - The proof is 32 bytes worked out from the private half. Rouh keeps only its hash, and asks for it
      before it hands over a sealed dream or changes anything, so somebody at an unlocked Rouh who
@@ -97,11 +101,13 @@
     return aes(await stretch(shared, join(eph, pub), 'dream'), use);
   }
 
-  async function seal(pub, uid, dream) {
+  /** `what` (words, or something JSON says) sealed for whoever opens the journal, and bound to `uid`: the dream's id,
+      with the name of the part after it for anything a dream has. `seal` in `rouh/dream_stories.py` does the same. */
+  async function seal(pub, uid, what) {
     const to = unb64(pub);
     const pair = await subtle.generateKey(CURVE, true, ['deriveBits']);
     const eph = new Uint8Array(await subtle.exportKey('raw', pair.publicKey));
-    const body = text.encode(JSON.stringify({ v: 1, date: dream.date, words: dream.words, written: dream.written || Date.now() }));
+    const body = text.encode(typeof what === 'string' ? what : JSON.stringify(Object.assign({ v: 1 }, what)));
     const padded = new Uint8Array(Math.ceil((body.length + 1) / BLOCK) * BLOCK).fill(32);   // spaces: JSON does not mind them
     padded.set(body, 0);
     const iv = random(12);
@@ -110,15 +116,16 @@
     return '1.' + b64(eph) + '.' + b64(iv) + '.' + b64(ct);
   }
 
-  async function unseal(journal, uid, sealed) {
+  async function unsealText(journal, uid, sealed) {
     const part = String(sealed).split('.');
     if (part.length !== 4 || part[0] !== '1') throw new Wrong('A dream sealed in a way this page does not know.');
     const eph = unb64(part[1]);
     const key = await dreamKey(journal.key, eph, eph, unb64(journal.pub), 'decrypt');
     const got = await subtle.decrypt({ name: 'AES-GCM', iv: unb64(part[2]), additionalData: text.encode('dream ' + uid) },
       key, unb64(part[3]));
-    return JSON.parse(read.decode(got));
+    return read.decode(got);
   }
+  const unseal = async (journal, uid, sealed) => JSON.parse(await unsealText(journal, uid, sealed));
 
   /* ---- the ways in ---- */
 
@@ -134,7 +141,7 @@
     return stretch(secret, unb64(how.salt), kind);
   }
 
-  /** `raw` wrapped for one way in: the envelope Rouh keeps, and cannot open. */
+  /** `raw` wrapped for one way in: the envelope Rouh keeps. It can open only the spare's (`account`). */
   async function wrap(kind, secret, raw, pub) {
     const how = { v: 1, salt: b64(random(16)) };
     const iv = random(12);
@@ -177,20 +184,19 @@
   }
   const allDigits = (words) => /^[0-9]+$/.test(String(words).normalize('NFKC').trim());
 
-  /* ---- the recovery key: 128 random bits and 12 to check it by, as 7 groups of 4 letters ---- */
+  /** The passkey a person signs in to Rouh with, used now to show who they are (`back_prove`): it opens nothing here. */
+  async function signIn(q) {
+    const cred = await navigator.credentials.get({ publicKey: { challenge: unb64(q.challenge), rpId: q.rp, timeout: 120000, userVerification: 'required',
+      allowCredentials: q.ids.map((id) => ({ type: 'public-key', id: unb64(id) })) } });
+    const r = cred.response;
+    return { id: b64(cred.rawId), clientDataJSON: b64(r.clientDataJSON), authenticatorData: b64(r.authenticatorData), signature: b64(r.signature) };
+  }
+
+  /* ---- the recovery key of a journal from before the way back in: 128 random bits and 12 to check it by, as 7 groups of 4 letters ---- */
 
   async function checkOf(raw) {
     const d = new Uint8Array(await subtle.digest('SHA-256', raw));
     return (d[0] << 4) | (d[1] >> 4);
-  }
-  async function recoveryKey() {
-    const raw = random(16), check = await checkOf(raw);
-    let n = 0n;
-    raw.forEach((b) => { n = (n << 8n) | BigInt(b); });
-    n = (n << 12n) | BigInt(check);
-    let s = '';
-    for (let i = 0; i < 28; i++) { s = LETTERS[Number(n & 31n)] + s; n >>= 5n; }
-    return { raw: raw, said: s.match(/.{4}/g).join('-') };
   }
   /** What was typed, as the key's bytes. Said plainly when a letter is wrong, before anything is tried with it. */
   async function readRecoveryKey(said) {
@@ -275,7 +281,7 @@
     'no-finger': 'This Mac has no fingerprint yet. Add one in System Settings, Touch ID & Password.',
     'too-many': 'Too many tries. Unlock this Mac with its password first, then Touch ID works again.',
     'not-here': 'Touch ID cannot be used right now. Is the Mac’s lid closed?',
-    gone: 'Touch ID no longer opens it, because the fingerprints on this Mac changed. Set it up again in Lock settings.'
+    gone: 'Touch ID no longer opens it, because the fingerprints on this Mac changed. Set it up again in the journal’s Settings.'
   };
   async function mac(ask) {
     const got = await /** @type {any} */ (window).rouhTouchKey(ask);
@@ -301,7 +307,7 @@
   }
   const forgetMac = (credential) => { mac({ ask: 'forget', ids: [credential] }).catch(() => {}); };
 
-  window.RouhDreamLock = { able: !!subtle, Wrong, NoSecret, b64, random, born, proofOf, proofHash, open, seal, unseal,
-    wrap, unwrap, held, wrapHeld, unwrapHeld, allDigits, recoveryKey, readRecoveryKey, askPasskey, makePasskey, forgetPasskey,
+  window.RouhDreamLock = { able: !!subtle, signIn, Wrong, NoSecret, b64, unb64, random, born, proofOf, proofHash, open, seal, unseal, unsealText,
+    wrap, unwrap, held, wrapHeld, unwrapHeld, allDigits, readRecoveryKey, askPasskey, makePasskey, forgetPasskey,
     MAC, macState, askMac, makeMac, forgetMac };
 })();

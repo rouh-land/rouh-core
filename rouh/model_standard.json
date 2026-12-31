@@ -704,6 +704,30 @@
         ]
       }
     },
+    "dream_read": {
+      "tier": "smart",
+      "why": "It reads a whole dream and chooses the one moment its picture shows, once for each dream: a flat choice makes a flat picture.",
+      "order": {
+        "cheaper": [
+          "anthropic"
+        ],
+        "smart": [
+          "anthropic"
+        ]
+      }
+    },
+    "dream_talk": {
+      "tier": "smart",
+      "why": "It listens to somebody speak about their own life and must follow them, hold back and notice danger: the best model there is.",
+      "order": {
+        "cheaper": [
+          "anthropic"
+        ],
+        "smart": [
+          "anthropic"
+        ]
+      }
+    },
     "build_estimate": {
       "tier": "cheaper",
       "why": "Reads one request and answers with a size and a number of minutes; nobody waits more than a few seconds on it.",

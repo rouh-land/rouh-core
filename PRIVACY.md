@@ -29,12 +29,12 @@ Only to a service the owner set up, on the owner's own account or key (`rouh/ser
 
 | Service | What it is sent | Code |
 |---|---|---|
-| The model provider: Anthropic, OpenAI, Google (Gemini), xAI | each request: the conversation, the system prompt, tool results, and the memory, mail and files picked for it; web search runs as the provider's own server-side tool | `rouh/llm.py`, `rouh/brain.py` |
+| The model provider: Anthropic, OpenAI, Google (Gemini), xAI | each request: the conversation, the system prompt, tool results, and the memory, mail and files picked for it; web search runs as the provider's own server-side tool; an open dream of the dream journal, for its title and picture, unless that is turned off, and a dream the owner chooses to explore (a locked one only after saying who reads it) | `rouh/llm.py`, `rouh/brain.py`, `rouh/dream_pictures.py`, `rouh/dream_talk.py` |
 | Claude Code and Codex runs | the run's prompt, the files it reads, its tool calls, to Anthropic or OpenAI | `one/` |
 | Google (Gmail, Calendar, Drive, Docs, Sheets, Slides, Contacts) | reads and writes through the organisation's own OAuth client; there is no shared Rouh client | `GOOGLE.md`, `rouh/google_api/` |
 | Telegram | messages to and from the owner's bot | `rouh/telegram*` |
 | Slack | what Rouh posts and reads | `rouh/slack.py` |
-| ElevenLabs | speech to be written down, answers to be spoken | `rouh/speech.py` |
+| ElevenLabs | speech to be written down, answers to be spoken; a dream said aloud in the dream journal | `rouh/speech.py`, `rouh/web/dream_journal.py` |
 | Voyage AI | memory text to be embedded for search by meaning | `rouh/service_keys.py` (`voyage`) |
 | Philips Hue cloud, Dreame and Xiaomi clouds | light and vacuum commands | `rouh/hue.py`, `rouh/dreame.py`, `rouh/dreame_mi.py` |
 | iCloud | contacts, synced both ways | `rouh/apple_contacts.py` |

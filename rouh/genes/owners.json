@@ -1338,16 +1338,24 @@
   "dream-journal": {
    "files": [
     "rouh/dream_journal.py",
+    "rouh/dream_recovery.py",
+    "rouh/dream_stories.py",
+    "rouh/dream_pictures.py",
+    "rouh/dream_talk.py",
     "rouh/web/dream_journal.py",
     "rouh/models/dream_journal.py",
     "rouh/migrations/0345_dream_journal.py",
     "rouh/migrations/0347_dream_pin.py",
+    "rouh/migrations/0349_dream_stories.py",
+    "rouh/migrations/0350_dream_way_back.py",
     "rouh/templates/rouh/dream_journal.html",
     "rouh/static/dreamcrypt.js",
     "rouh/static/dreamjournal.*",
+    "rouh/static/dreamvoice.js",
     "rouh/selfcheck/own_dreams.py",
     "rouh/genes/manifests/dream-journal.json",
-    "designs/dream-journal/**"
+    "designs/dream-journal/**",
+    "designs/dream-stories/**"
    ]
   },
   "watch-list": {

@@ -45,7 +45,7 @@
   },
   "nav:dream-journal": {
    "name": "Dream journal",
-   "say": "Opens your dream journal, to write down the dreams you had at night. Writing one needs nothing unlocked. Reading them takes your face, your fingerprint or a PIN, and Rouh's memory, jobs and AI never see them.",
+   "say": "Opens your dream journal. Say or type a dream you had at night, and it is kept as a story with a title and a picture. You can lock any of them with a PIN, your face or your fingerprint. None of them reach Rouh's memory or chats.",
    "guide": [
     "dream-journal"
    ],
@@ -5251,14 +5251,14 @@
     "#dreamClose"
    ],
    "name": "Close Dream journal",
-   "say": "Locks the journal and takes you back to the canvas, the wide panel where pages appear. A dream you had begun is kept with the others.",
+   "say": "Closes your locked dreams and takes you back to the canvas, the wide panel where pages appear. A dream you had begun waits for you here.",
    "guide": [
     "dream-journal"
    ],
-   "line": "Lock the journal and go back",
+   "line": "Close the journal and go back",
    "first": {
-    "say": "Locks the journal and takes you back to the canvas (the wide panel where pages appear). A dream you had begun is kept with the others.",
-    "line": "Lock the journal and go back"
+    "say": "Closes your locked dreams and takes you back to the canvas (the wide panel where pages appear). A dream you had begun waits for you here.",
+    "line": "Close the journal and go back"
    },
    "area": "canvas"
   },

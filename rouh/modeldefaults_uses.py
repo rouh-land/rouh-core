@@ -93,6 +93,11 @@ class Use:
     #: (`synapse/ai.py`, `PLAN_CALLS_PER_DAY`), then Codex on their ChatGPT plan, on Luna, and it waits while both
     #: are nearly full (`plan_state.room`). Luna first until 29 December 2026.
     plan_reads: bool = False
+    #: Whether what is asked and answered is nobody's but the person's (the dream journal): only Claude Code on
+    #: this Rouh's own Claude plan is asked, never Codex and never the per-use API (with `plan_only`), and neither
+    #: the words of the answer, nor of a refusal, nor of an error are written down anywhere (`llm.ask_claude_code`).
+    #: Its count, tokens and time are kept like any call's.
+    private: bool = False
 
     @property
     def providers(self) -> tuple:
@@ -195,6 +200,20 @@ USES: tuple[Use, ...] = (
         "Writes the description a picture is drawn from, out of what was asked and the chat "
         "before it, so \u201cnow make it blue\u201d keeps the subject and style already settled.",
         purposes=("picture_prompt",), claude_code_on_plan=True),
+    # ‹owner›, 31 December 2026: the dream journal's picture and its exploring chat (`rouh/dream_pictures.py`,
+    # `rouh/dream_talk.py`). Private: only Claude on this Rouh's own plan, and no word of it is written down.
+    Use("dream_read", "Pages", "Dream journal: the picture's scene",
+        "Reads one dream and picks its emoji, a title if you wrote none, and the one moment its picture shows. "
+        "Nothing it reads or answers is written down.",
+        needs="You are told who reads a dream, so only Claude may, on your own Claude plan.",
+        only=ANTHROPIC, needs_key=False, subscription=True, claude_code_on_plan=True, plan_only=True, private=True,
+        purposes=("dream_read",)),
+    Use("dream_talk", "Pages", "Dream journal: exploring a dream",
+        "Asks one short question at a time about a dream you chose to explore, and writes the conclusion from what "
+        "you said. Nothing it reads or answers is written down.",
+        needs="You are told who reads a dream, so only Claude may, on your own Claude plan.",
+        only=ANTHROPIC, needs_key=False, subscription=True, claude_code_on_plan=True, plan_only=True, private=True,
+        purposes=("dream_talk",)),
     # Petar, 17 November 2026: a picture dropped into the chat put on a contact, cut square round the face
     # (`rouh/contact_picture.py`).
     Use("contact_picture", "Chats", "Contact pictures",

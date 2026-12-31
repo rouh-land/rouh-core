@@ -30,7 +30,7 @@ from .own_chats import (
     all_off_tells_nothing_personal, chat_window_and_short_calls, fork_drops_carried_stops, new_rouh_routes_work,
     recall_and_save_apart, simple_chat_is_plain,
 )
-from .own_dreams import dream_page_talks_only_to_itself, dreams_are_only_ever_kept_sealed
+from .own_dreams import dream_page_talks_only_to_itself, dreams_are_only_ever_kept_sealed, the_way_back_needs_both_proofs
 from .own_jobs import codex_only_on_their_words, hand_over_at_once, tools_have_short_lines
 from .own_mail import (  # noqa: F401 - kept under their old names here
     _LOCAL_SAMPLES, contacts_read_only_shared_comments, no_local_addresses_in_mail)
@@ -288,3 +288,7 @@ _own(dream_page_talks_only_to_itself, "the dream journal's page can hand a dream
 _own(dreams_are_only_ever_kept_sealed, "dreams are only ever kept sealed",
      "words that are not sealed are refused, a journal that is not opened gives and changes nothing, and one person's "
      "journal never answers another", needs_db=True)
+
+_own(the_way_back_needs_both_proofs, "a forgotten PIN is only reset by its owner",
+     "locked dreams open again only for a Rouh password or passkey given now and then a mailed code, a new password waits "
+     "three days, and the owner is told every time", needs_db=True)

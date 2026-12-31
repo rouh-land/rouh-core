@@ -17597,7 +17597,7 @@ function dreamLook() {
   var f = document.createElement('iframe');
   f.id = 'dreamFrame';
   f.setAttribute('aria-label', 'Dream journal');
-  f.setAttribute('allow', 'publickey-credentials-get; publickey-credentials-create; clipboard-write');
+  f.setAttribute('allow', 'publickey-credentials-get; publickey-credentials-create; microphone');
   f.src = '/api/dream-journal/page';
   $('dreamBody').append(f);   // beside one that is still sealing its last words, if there is one
   $('dreamBody').setAttribute('aria-busy', 'true');

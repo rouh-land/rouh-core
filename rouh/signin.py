@@ -330,11 +330,11 @@ def letter(name: str, link: str, code: str) -> tuple[str, str]:
             f"{name}\n")
 
 
-async def _send_one(route: str, org: str, to: str, link: str, code: str) -> bool:
+async def _send_one(route: str, org: str, to: str, link: str, code: str, words: tuple[str, str] | None = None) -> bool:
     from asgiref.sync import sync_to_async
 
     name = await sync_to_async(rouh_name)(org)
-    subject, text = letter(name, link, code)
+    subject, text = words or letter(name, link, code)
     if route == "rouh.land":
         from . import birth
 
@@ -350,7 +350,7 @@ async def _send_one(route: str, org: str, to: str, link: str, code: str) -> bool
         held = await sync_to_async(runtime.google_store.connection)(who.user_id, who.org_id)
         sent = await Gmail(GoogleClients(runtime.google_auth, config), who).send(to, subject, text, signed=False)
         runtime.google_audit.wrote(
-            "send_mail", to, f"a link to sign in to Rouh, asked for on the sign-in page - message id "
+            "send_mail", to, f"{'a code its owner asked for' if words else 'a link to sign in to Rouh, asked for on the sign-in page'} - message id "
                              f"{(sent or {}).get('id') or 'unknown'}",
             user_id=who.user_id, org_id=who.org_id, account=held.google_email if held else "")
         return True
@@ -363,8 +363,10 @@ async def _send_one(route: str, org: str, to: str, link: str, code: str) -> bool
     return False
 
 
-async def send(org: str, to: str, link: str, code: str, *, only: list[str] | None = None) -> str:
-    """Send one sign-in letter by the first route that works; the route it went by, or ""."""
+async def send(org: str, to: str, link: str, code: str, *, only: list[str] | None = None,
+               words: tuple[str, str] | None = None) -> str:
+    """Send one sign-in letter by the first route that works; the route it went by, or "". `words`: another subject
+    and text around the code; rouh.land's own letter cannot carry them, and says its code signs in."""
     from asgiref.sync import sync_to_async
 
     from .models.accounts import DEFAULT_ORG_ID
@@ -372,7 +374,7 @@ async def send(org: str, to: str, link: str, code: str, *, only: list[str] | Non
     org = org or DEFAULT_ORG_ID
     for route in (only if only is not None else await sync_to_async(routes)(org)):
         try:
-            if await _send_one(route, org, to, link, code):
+            if await _send_one(route, org, to, link, code, words):
                 return route
         except Exception as exc:  # noqa: BLE001 - the next route is tried
             log.warning("a sign-in letter did not go by %s: %s", route, type(exc).__name__)

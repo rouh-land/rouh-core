@@ -164,6 +164,9 @@ class Role:
     defaults: tuple = field(default_factory=tuple)
     #: Whether it starts from pictures handed in, so only a model that edits fits.
     edits: bool = False
+    #: Whether only a server of the person's own draws it unless they pick another model by hand: nothing is
+    #: ever paid for it by itself.
+    free: bool = False
 
 
 ROLES = (
@@ -175,6 +178,10 @@ ROLES = (
          "pictures that keep something from yours, such as a face or a logo.",
          ("gpt-image-2.5-flare", "google/nano-banana-2.1", "openai/gpt-image-2.6/flare"),
          edits=True),
+    # The dream journal (`rouh/dream_pictures.py`): a picture for every dream, so never a paid one by itself.
+    Role("dream_picture", IMAGE, "Dream pictures",
+         "The heading picture of each dream in the dream journal. Drawn on your own picture server, at no cost; "
+         "another model draws them only if you pick it here.", free=True),
     Role("video_quick", VIDEO, "Quick video clips",
          "A short clip from words or a picture, when it does not need to talk.",
          ("fal/kling-4-flash", "fal/kling-4")),
@@ -270,6 +277,8 @@ def _pick(role: Role, picked: str, org_id, cfg) -> tuple[MediaModel | None, bool
     for m in _local_pictures(org_id):
         if fits(role, m) and can(m):
             return m, False
+    if role.free:
+        return None, False
     for one in role.defaults:
         m = model(one)
         if m is not None and fits(role, m) and can(m):
@@ -289,6 +298,9 @@ def pick(role_id: str, org_id: str | None = None, cfg=None) -> MediaModel | None
 def why_none(role_id: str, org_id: str | None = None, cfg=None) -> str:
     """Why a role has nothing to ask, in words, with what to do about it."""
     role = BY_ID[role_id]
+    if role.free:
+        return (f"{role.name} are drawn on a picture server of your own, and there is none. Add its address under "
+                "Providers on the Models page, or pick another model here.")
     if role.kind == VIDEO and not fal_there() and ready(FAL, org_id, cfg):
         return "This Rouh cannot make video yet: that comes with Rouh's video update."
     providers = []

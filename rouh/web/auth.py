@@ -324,10 +324,17 @@ async def passkey_options(request: HttpRequest) -> HttpResponse:
 
 
 def _passkey_in(request, got: dict):
+    row = passkey_row(request, got)
+    return row.user if row is not None else None
+
+
+def passkey_row(request, got: dict, kept: str = CHALLENGE, *, checked: bool = False):
+    """The sign-in passkey that answered the challenge this browser was given under `kept`, or None. `checked`: only
+    when the device checked the person too (a face, a finger or its code), not just that somebody was there."""
     from rouh import passkeys
     from rouh.models import Passkey
 
-    challenge = request.session.pop(CHALLENGE, "")
+    challenge = request.session.pop(kept, "")
     if not challenge:
         return None
     try:
@@ -336,9 +343,11 @@ def _passkey_in(request, got: dict):
         if row is None or not row.user.is_active:
             return None
         rp_id, origin = _rp(request)
+        auth_data = passkeys.unb64url(got.get("authenticatorData", ""))
+        if checked and not (len(auth_data) > 32 and auth_data[32] & 0x04):
+            return None
         count = passkeys.assertion(
-            client_data=passkeys.unb64url(got.get("clientDataJSON", "")),
-            auth_data=passkeys.unb64url(got.get("authenticatorData", "")),
+            client_data=passkeys.unb64url(got.get("clientDataJSON", "")), auth_data=auth_data,
             signature=passkeys.unb64url(got.get("signature", "")), cose=bytes(row.public_key),
             challenge=passkeys.unb64url(challenge), origin=origin, rp_id=rp_id, sign_count=row.sign_count)
     except passkeys.Wrong as exc:
@@ -347,7 +356,7 @@ def _passkey_in(request, got: dict):
     import time
 
     Passkey.objects.filter(pk=row.pk).update(sign_count=count, last_used_at=time.time())
-    return row.user
+    return row
 
 
 #: The account a passkey's failures are counted against: none, so only its address is.

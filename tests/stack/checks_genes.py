@@ -250,17 +250,25 @@ def box_page(s: Stack) -> None:
 
 @check("page.dream-journal")
 def dream_journal_page(s: Stack) -> None:
-    """The dream journal opens on Rouh's page, and the document in its frame allows nothing but itself; words that do not arrive sealed
-    are refused, and nobody is given a dream without opening the journal, the signed-in owner included."""
+    """The dream journal opens on Rouh's page, and the document in its frame allows nothing but itself; an open dream is kept and read
+    back; words said to be locked that do not arrive sealed are refused, and so is locking a dream before there is a PIN."""
     page(s, "/dream-journal")
     code, body, _ = s.get("/api/dream-journal/page")
     expect(code == 200 and "dreamcrypt" in body, f"the journal's own document answered {code}: {body[:200]}")
     state = api(s, "/api/dream-journal/state")
     expect(state.get("exists") is False, f"a new Rouh already has a journal: {json.dumps(state)[:200]}")
     code, said = _send(s, "/api/dream-journal/add", {"uid": "a" * 22, "sealed": "a plain dream, not sealed"})
-    expect(code == 400, f"words that were not sealed answered {code}: {json.dumps(said)[:200]}")
-    code, body, _ = s.get("/api/dream-journal/dreams")
-    expect(code in (403, 404), f"dreams were asked for without opening it and answered {code}: {body[:200]}")
+    expect(code in (400, 404, 409), f"words that were not sealed answered {code}: {json.dumps(said)[:200]}")
+    uid = "b" * 22
+    kept = post(s, "/api/dream-journal/write", {"uid": uid, "dream": {"date": "2026-12-30", "words": "A basalt tortoise carried the clock.",
+                                                                    "title": "The Tortoise With the Clock", "emoji": ""}})
+    expect(kept.get("new") is True, f"an open dream was not kept: {json.dumps(kept)[:300]}")
+    got = api(s, "/api/dream-journal/dreams", "dreams", "total")
+    expect(got["total"] == 1 and "basalt tortoise" in json.dumps(got), f"the dream did not come back: {json.dumps(got)[:300]}")
+    code, said = _send(s, "/api/dream-journal/lock", {"uid": uid})
+    expect(code == 409, f"a dream was locked before there was a PIN, or answered {code}: {json.dumps(said)[:200]}")
+    post(s, "/api/dream-journal/delete", {"uid": uid})
+    expect(api(s, "/api/dream-journal/dreams", "total")["total"] == 0, "a deleted dream is still there")
 
 
 @check("page.rules")
