@@ -911,7 +911,6 @@ function drawColumn() {
     var li = el('li', 'crr-slot');
     li.setAttribute('data-id', String(slot.id));
     li.setAttribute('data-state', now.state);
-    li.setAttribute('data-turns', String(now.count));
     li.draggable = true;
     var several = now.items.length > 1, open1 = several && unfolded(slot.id);
     // The whole row is its one action: a slot with one thing in it opens it, a slot with several
@@ -920,6 +919,9 @@ function drawColumn() {
     var open = el('button', 'crr-open');
     open.type = 'button';
     open.setAttribute('data-act', several ? 'fold' : 'open');
+    // What needs him is counted on the row that says it: here, or on the things listed under it.
+    var named = now.items.length === 1 ? now.items[0].now.lines : [];
+    open.setAttribute('data-turns', String(open1 || named.some(function (n) { return n.needs; }) ? 0 : now.count));
     if (several) open.setAttribute('aria-expanded', open1 ? 'true' : 'false');
     if (here && here.id === slot.id) { open.setAttribute('aria-current', 'true'); li.classList.add('here'); }
     var key = n < 9 ? ' (Option ' + (n + 1) + ')' : '';
@@ -959,7 +961,7 @@ function drawColumn() {
   var empty = $('crRoomEmpty');
   if (empty) empty.hidden = ROOM.slots.length > 0;
   boxCount(turns, working);
-  moreBelow();
+  menuMore();
 }
 
 /** The lines of one thing, stacked. @param {ReturnType<typeof itemNow>} n */
@@ -976,6 +978,7 @@ function runRows(now, chat) {
   ul.setAttribute('aria-label', 'Runs of ' + bareTitle(now.title));
   now.lines.forEach(function (n) {
     var li = el('li'), a = /** @type {HTMLAnchorElement} */ (el('a', 'crr-run'));
+    li.setAttribute('data-turns', n.needs ? '1' : '0');
     a.href = '/run/' + encodeURIComponent(n.run) + '?chat=' + encodeURIComponent(chat);
     a.setAttribute('data-act', 'openrun');
     a.draggable = false;
@@ -1003,13 +1006,15 @@ function thingRows(now, beside, at) {
   now.items.forEach(function (x) {
     var runs = x.now.lines, sub = el('li', 'crr-sub');
     sub.setAttribute('data-item', String(x.it.id));
+    var told = runs.some(function (n) { return n.needs; });
+    sub.setAttribute('data-turns', String(told ? 0 : x.now.needs));
     var go = el('button', 'crr-sub-open');
     go.type = 'button';
     go.setAttribute('data-act', 'opensub');
     go.setAttribute('data-own-tip', '');
     var face = el('span', 'crr-sub-face', itemFace(x.it, x.now));
     // Beside the bar the red marks add up to the icon's red number: a run that needs him carries its own.
-    var red = beside && runs.some(function (n) { return n.needs; }) ? 0 : x.now.needs;
+    var red = beside && told ? 0 : x.now.needs;
     if (red) face.appendChild(turnDot(x.now.stopped && !runs.length ? 'stopped' : 'your turn'));
     go.appendChild(face);
     var name = el('span', 'crr-sub-name', bareTitle(x.now.title));
@@ -1072,23 +1077,6 @@ function turnDot(said) {
   // (the owner, 13 December 2026), so the dot says what it is about here.
   d.title = said.charAt(0).toUpperCase() + said.slice(1) + ': this is what the red count on Active is about';
   return d;
-}
-
-/* "4 more below · 1 your turn", when the list has more than its box shows. */
-function moreBelow() {
-  var list = $('crRoomSlots'), more = $('crRoomMore');
-  if (!list || !more) return;
-  var box = list.getBoundingClientRect();
-  var hidden = 0, turn = 0;
-  Array.prototype.forEach.call(list.children, function (li) {
-    var r = li.getBoundingClientRect();
-    if (r.top + r.height / 2 > box.bottom) {
-      hidden++;
-      turn += Number(li.getAttribute('data-turns')) || 0;
-    }
-  });
-  more.hidden = !hidden;
-  more.textContent = hidden ? hidden + ' more below' + (turn ? ' · ' + turn + ' your turn' : '') : '';
 }
 
 /* The Active bar: on a desk with the menu shut, the slots stand down the left edge. Petar, 20
@@ -1175,32 +1163,17 @@ function stripParts(strip) {
   list = el('ol', 'crr-slist');
   list.setAttribute('aria-label', 'Active slots');
   list.addEventListener('scroll', function () { cardHide(); stripMore(); listPlace(); }, { passive: true });
-  /** @param {'up'|'down'} way */
-  var arrow = function (way) {
-    var more = /** @type {HTMLButtonElement} */ (el('button', 'crr-smore none'));
-    more.type = 'button';
-    more.setAttribute('data-to', way);
-    more.addEventListener('click', function () {
-      var ol = /** @type {HTMLElement} */ (list);
-      var end = ol.scrollHeight - ol.clientHeight, to = ol.scrollTop + ol.clientHeight * (way === 'up' ? -0.8 : 0.8);
-      // With less than a slot left after it, all the way: never a last slot left half in the fade.
-      ol.scrollTo({ top: to < 60 ? 0 : to > end - 60 ? end : to, behavior: 'smooth' });
-    });
-    return more;
-  };
   // Each arrow at the end it points to: up under the sign, down at the foot.
   var head = el('div', 'crr-shead');
   var sign = el('span', 'crr-ssign', '⚡️Active');
   // The bar itself is already named Active to a screen reader.
   sign.setAttribute('aria-hidden', 'true');
   head.appendChild(sign);
-  head.appendChild(arrow('up'));
+  head.appendChild(arrowMake(list, 'up'));
   strip.appendChild(head);
   strip.appendChild(list);
   var foot = el('div', 'crr-sfoot');
-  var down = arrow('down');
-  down.hidden = true;
-  foot.appendChild(down);
+  foot.appendChild(arrowMake(list, 'down'));
   // History, the one link Active had in the menu, which a desk leaves Active out of (`menuCopy`).
   var hist = /** @type {HTMLAnchorElement} */ (el('a', 'crr-shist'));
   hist.id = 'crStripHistory';
@@ -1238,7 +1211,6 @@ function drawStrip() {
     li.draggable = true;
     li.setAttribute('data-id', String(slot.id));
     li.setAttribute('data-state', now.state);
-    li.setAttribute('data-turns', String(now.count));
     var mine = !!here && here.id === slot.id;
     if (mine) li.classList.add('here');
     var row = el('div', 'crr-srow');
@@ -1246,6 +1218,7 @@ function drawStrip() {
     var b = el('button', 'crr-stile');
     b.type = 'button';
     b.setAttribute('data-act', several ? 'list' : 'open');
+    b.setAttribute('data-turns', String(now.count));
     if (several) b.setAttribute('aria-expanded', ROOM.listed === slot.id ? 'true' : 'false');
     if (mine) b.setAttribute('aria-current', 'page');
     var label = (now.name || 'Slot') + ', ' + (now.ended ? 'ended' : now.lines.map(function (n) { return lineOf(n).said; }).join(', '))
@@ -1366,32 +1339,66 @@ function listPlace() {
   box.style.setProperty('--at', Math.round(Math.min(r.top, window.innerHeight - box.offsetHeight - 20)) + 'px');
 }
 
-/* "↑ +2 ●1" at the top of the bar and "↓ +4 ●2" at its foot: how many slots are out of view that way, and how many
-   of the things out of view that way need him, so one that does is never hidden without a sign. Each is
-   there only while something is hidden its way, follows the scroll as it goes, and pressed takes the list
-   that way. Petar, 24 December 2026: "if it is bottom put arrow down +4, if it is top put arrow top +2 and
-   then obviously add red dot". Until then it was one count, with no arrow, that said "Top" at the end. */
+/* "↑ +2 ●1" over Active's list and "↓ +4 ●2" under it, on the bar and in the open menu alike: how many slots are
+   out of view that way, and how many of the things out of view that way need him, so one that does is never
+   hidden without a sign. Each is there only while something is hidden its way, follows the scroll as it goes, and
+   pressed takes the list that way. Petar, 24 December 2026: "if it is bottom put arrow down +4, if it is top put
+   arrow top +2 and then obviously add red dot"; and 31 December 2026, of the menu, which had a button of its own
+   at the foot: "add the one we have defined for all screen sizes". */
+
+/** @param {HTMLElement} list the list it counts and moves @param {'up'|'down'} way */
+function arrowMake(list, way) {
+  var more = /** @type {HTMLButtonElement} */ (el('button', 'crr-smore none'));
+  more.type = 'button';
+  more.setAttribute('data-to', way);
+  more.addEventListener('click', function () {
+    var end = list.scrollHeight - list.clientHeight, to = list.scrollTop + list.clientHeight * (way === 'up' ? -0.8 : 0.8);
+    // With less than a slot left after it, all the way: never a last slot left half in the fade.
+    list.scrollTo({ top: to < 60 ? 0 : to > end - 60 ? end : to, behavior: 'smooth' });
+  });
+  return more;
+}
+
 function stripMore() {
   var strip = $('crRoomStrip');
   if (!strip || strip.hidden) return;
   var list = /** @type {HTMLElement|null} */ (strip.querySelector('.crr-slist'));
   if (!list) return;
   stripRoom(strip);
+  arrowsSay(list, Array.prototype.slice.call(strip.querySelectorAll('.crr-smore')));
+}
+
+/** The same two in the open menu. */
+function menuMore() {
+  var list = $('crRoomSlots');
+  if (!list || !list.clientHeight) return;
+  var both = Array.prototype.slice.call(/** @type {HTMLElement} */ (list.parentNode).querySelectorAll('.crr-smore'));
+  arrowsRoom(list, both);
+  arrowsSay(list, both);
+}
+
+/** @param {HTMLElement} list @param {HTMLElement[]} both */
+function arrowsSay(list, both) {
   var box = list.getBoundingClientRect();
   var count = { up: 0, down: 0 }, turn = { up: 0, down: 0 };
   /** @param {Element} node @returns {'up'|'down'|''} */
   var way = function (node) {
     var r = node.getBoundingClientRect(), mid = r.top + r.height / 2;
-    return mid > box.bottom ? 'down' : mid < box.top ? 'up' : '';
+    /** @type {'up'|'down'|''} */
+    var at = mid > box.bottom ? 'down' : mid < box.top ? 'up' : '';
+    if (at) turn[at] += Number(node.getAttribute('data-turns')) || 0;
+    return at;
   };
-  Array.prototype.forEach.call(list.querySelectorAll('.crr-sslot'), function (/** @type {HTMLElement} */ li) {
-    var tile = li.querySelector('.crr-stile'), at = tile ? way(tile) : '';
+  Array.prototype.forEach.call(list.children, function (/** @type {HTMLElement} */ li) {
+    var face = li.querySelector('.crr-stile, .crr-open'), at = face ? way(face) : '';
     if (at) count[at]++;
-    if (at) turn[at] += Number(li.getAttribute('data-turns')) || 0;
+    // The things listed under a slot in the menu, one by one where they run past an edge their slot does not.
+    Array.prototype.forEach.call(li.querySelectorAll('.crr-sub, .crr-runs > li'), function (row) {
+      var to = way(row);
+      if (to && to !== at) count[to]++;
+    });
   });
   var held = document.activeElement;
-  /** @type {HTMLElement[]} */
-  var both = Array.prototype.slice.call(strip.querySelectorAll('.crr-smore'));
   both.forEach(function (more) {
     var to = more.getAttribute('data-to') === 'up' ? 'up' : 'down', n = count[to], red = turn[to];
     // Asked on every step of a scroll, so it is written again only when it says something else.
@@ -1411,16 +1418,23 @@ function stripMore() {
   }
 }
 
-/** The down arrow's room at the foot: there while the slots do not all fit without it, and never taken away
-    and put back in between. Safari moves a list standing at its end up by that much, and leaves it
-    there with the last slot covered. The up arrow's room is the head's own, always there. @param {HTMLElement} strip */
+/** The bar's down arrow only: the up arrow's room is the head's own, always there. @param {HTMLElement} strip */
 function stripRoom(strip) {
-  var list = /** @type {HTMLElement} */ (strip.querySelector('.crr-slist'));
-  var more = /** @type {HTMLElement} */ (strip.querySelector('.crr-sfoot .crr-smore'));
-  // What it takes from the list: itself, and the foot's gap under it.
-  var room = more.hidden ? 0 : more.offsetHeight + (parseFloat(getComputedStyle(/** @type {HTMLElement} */ (more.parentNode)).rowGap) || 0);
+  arrowsRoom(/** @type {HTMLElement} */ (strip.querySelector('.crr-slist')), [/** @type {HTMLElement} */ (strip.querySelector('.crr-sfoot .crr-smore'))]);
+}
+
+/** The arrows' room beside the list: there while the slots do not all fit without it, and never taken away
+    and put back in between. Safari moves a list standing at its end up by that much, and leaves it
+    there with the last slot covered. @param {HTMLElement} list @param {HTMLElement[]} arrows those that take from the list */
+function arrowsRoom(list, arrows) {
+  // What they take from it: themselves, and the gap beside each.
+  var room = arrows.reduce(function (sum, more) {
+    if (more.hidden) return sum;
+    var css = getComputedStyle(more), gap = getComputedStyle(/** @type {HTMLElement} */ (more.parentNode)).rowGap;
+    return sum + more.offsetHeight + [css.marginTop, css.marginBottom, gap].reduce(function (n, v) { return n + (parseFloat(v) || 0); }, 0);
+  }, 0);
   var over = list.scrollHeight > list.clientHeight + room + 1;
-  if (more.hidden === over) more.hidden = !over;
+  arrows.forEach(function (more) { if (more.hidden === over) more.hidden = !over; });
 }
 
 /* The card beside the bar with a tile's name, the thing in it opened last and each thing's
@@ -2524,8 +2538,11 @@ function slotOf(node) {
       ROOM.drag = 0;
       Array.prototype.forEach.call(list.children, function (li) { li.classList.remove('drop-over', 'dragging'); });
     });
-    list.addEventListener('scroll', moreBelow, { passive: true });
-    if (typeof ResizeObserver === 'function') new ResizeObserver(function () { moreBelow(); }).observe(list);
+    // The bar's own two arrows, each at the end it points to.
+    list.before(arrowMake(list, 'up'));
+    list.after(arrowMake(list, 'down'));
+    list.addEventListener('scroll', menuMore, { passive: true });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(function () { menuMore(); }).observe(list);
   }
   aheadWire(list);
   aheadWire(strip);
@@ -2619,12 +2636,6 @@ function slotOf(node) {
       stripSlots().forEach(function (li) { li.classList.remove('drop-over', 'dragging'); });
     });
   }
-  var more = $('crRoomMore');
-  // Most of a box further down, or to the very end when what is left fits in one: never one row short of it.
-  if (more && list) more.addEventListener('click', function () {
-    var left = list.scrollHeight - list.clientHeight - list.scrollTop;
-    list.scrollBy({ top: left <= list.clientHeight ? left : list.clientHeight * 0.8, behavior: 'smooth' });
-  });
   // History is the gene's own link, at the top right over the slots (`controlRow`), opened by address.js.
   // The chat's own three dots: open the column at Active. (Adding the chat is the bolt on its head.)
   var chatSee = $('chatRoomSeeBtn');
@@ -2715,7 +2726,7 @@ function slotOf(node) {
       }
     }).observe(app, { attributes: true, attributeFilter: ['data-sb'] });
   }
-  window.addEventListener('resize', function () { draw(); moreBelow(); stripMore(); listPlace(); });
+  window.addEventListener('resize', function () { draw(); menuMore(); stripMore(); listPlace(); });
   // What is open is marked with the address, not at the next look: a thing that arrived, and Back or
   // Forward, which the person has asked for since any press on the bar.
   addrWhenShown(function () { draw(); });

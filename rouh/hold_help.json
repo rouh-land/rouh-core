@@ -15506,21 +15506,6 @@
     "say": "One chat, task or run inside this Active slot. Press it to open it."
    }
   },
-  "b2-crr-more": {
-   "at": [
-    "#crRoomMore"
-   ],
-   "name": "More in Active below",
-   "say": "Active holds more than its box shows here. Press it to scroll on to the rest; it says how many are left, and how many of them are your turn.",
-   "guide": [
-    "active#Slots"
-   ],
-   "area": "runs",
-   "where": "at the foot of Active",
-   "first": {
-    "say": "Active holds more than its box shows here. Press it to scroll on to the rest; it says how many are left, and how many of them are your turn."
-   }
-  },
   "b2-crr-run": {
    "at": [
     ".crr-runs .crr-run"
@@ -15570,7 +15555,7 @@
   },
   "b2-crr-smore": {
    "at": [
-    "#crRoomStrip .crr-smore"
+    ".crr-smore"
    ],
    "name": "More slots out of view",
    "say": "How many Active slots are out of view that way: the arrow up counts the ones above, the arrow down the ones below. The red number counts what waits on you there. Press an arrow to scroll that way.",
@@ -15578,7 +15563,7 @@
     "active#Slots"
    ],
    "area": "runs",
-   "where": "on the Active bar",
+   "where": "above and below the Active slots",
    "first": {
     "say": "Some Active slots are out of view this way; the red number counts what waits on you there. Press the arrow to scroll to them."
    }

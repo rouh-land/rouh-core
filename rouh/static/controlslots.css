@@ -46,7 +46,7 @@
   min-width: 0; box-sizing: border-box;
   /* As tall as the links have room for (`--menu-room`, app/controls.js) less the 12 px of air round it, so
      the end of the list and History under it are never behind the orb's row. */
-  max-height: max(200px, calc(var(--menu-room, 60vh) - 12px));
+  max-height: max(272px, calc(var(--menu-room, 60vh) - 12px));
   padding: 0 0 4px;
   margin-bottom: 4px;
 }
@@ -84,7 +84,7 @@
 
 /* The list: its own scroller, in what the section has left after History, and no height of its own on
    any screen: until 30 December 2026 it stopped at 52vh below 900 px, so an iPad standing up hid rows
-   under "N more below" with that much and more empty over them. At its end a finger goes on
+   with that much and more empty over them. At its end a finger goes on
    to scroll the menu round it (no `overscroll-behavior` here; `.sb-body` keeps it off the page). */
 .crr-slots {
   list-style: none; margin: 0; padding: 0;
@@ -112,7 +112,7 @@
 }
 .crr-open:hover { background: var(--panel); }
 .crr-slot.here .crr-open:hover { background: transparent; }
-.crr-open:focus-visible, .crr-dots:focus-visible, .crr-add:focus-visible, .crr-more:focus-visible,
+.crr-open:focus-visible, .crr-dots:focus-visible, .crr-add:focus-visible,
 .crr-stile:focus-visible, .crr-into:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px;
 }
@@ -216,16 +216,6 @@
 .crr-dots[aria-expanded="true"] { opacity: 1; }
 .crr-dots:hover { background: var(--panel-2); color: var(--text); }
 @media (hover: none), (max-width: 899px) { .crr-dots { opacity: 1; } }
-
-.crr-more {
-  margin-left: auto; min-width: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  padding: 4px 12px;
-  border: 1px solid var(--line); border-radius: 999px;
-  background: var(--panel); color: var(--text);
-  font: inherit; font-size: 12px; cursor: pointer;
-}
-@media (pointer: coarse) { .crr-more { min-height: 44px; } }
 
 /* ---------------------------------------------------------------- the Active bar, on a desk */
 /* The menu shut on a desk leaves Active's slots down the left edge (app/controlslots.js,
@@ -395,6 +385,15 @@
 .crr-smore[hidden] { display: none; }
 .crr-smore.none { visibility: hidden; }
 .crr-smore b { color: var(--bad); }
+/* The open menu's list has the same two, in the middle over it and under it, with History below. */
+.crr > .crr-smore { align-self: center; }
+.crr > .crr-smore[data-to="up"] { margin-bottom: 6px; }
+.crr > .crr-smore[data-to="down"] { margin-top: 6px; }
+/* A finger has 44 px to press, and the pill keeps its size. */
+@media (pointer: coarse) {
+  .crr-smore { position: relative; }
+  .crr-smore::before { content: ""; position: absolute; inset: -8px -4px; }
+}
 .crr-sway { font-size: 16px; line-height: 1; vertical-align: -1px; }
 .crr-shist {
   width: 44px; height: 36px;

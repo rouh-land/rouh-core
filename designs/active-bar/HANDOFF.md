@@ -90,3 +90,9 @@ Rouh's own (app.css); the bar adds none. Light values for when Rouh has a light 
 - It closes on a second press, a press elsewhere, Escape, opening something, or its icon being scrolled away.
 - **Replaced:** the > as a button of its own, which opened a group under its circle as emoji alone, named only to a pointer. The > stays as a sign on the icon that a list opens.
 - The bar's head starts at `max(gutter, env(safe-area-inset-top))`, under an iPad's clock. There the first circle is lower than the content's top by the difference; nothing changes where there is no inset.
+
+## The same two arrows in the open menu (31 December 2026)
+
+- Petar, of the menu's "N more below" button on his iPad: "Remove that crappy bug, nothing looking button and add the one we have defined for all screen sizes". The menu's list (`#crRoomSlots`, below 900 px) now has the bar's own pills, made and worded by the same code (`arrowMake`, `arrowsSay`, `arrowsRoom`): "↑ +N ●M" in the middle over the list, "↓ +N ●M" in the middle under it, History below. **Replaced:** `#crRoomMore`, "4 more below · 1 your turn", beside History.
+- What counts is the 24 December rule: a slot counts once on the side its own row is out of view, and the things listed under it one by one where they run past an edge their slot does not. A red number counts what needs him on the row that says so (`data-turns` on the row), never twice.
+- Both keep their room while the list does not fit, and take none when it does. A finger has 44 px round the 30 px pill, on the bar too.

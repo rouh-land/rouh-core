@@ -147,3 +147,14 @@ Petar, with his Help Chat's six jobs down to one row on his phone: "Each of thos
 The rule: working, waiting its turn and asking always stand; finished or failed for three days, seen or not, and a failure not seen for as long as it takes. One that ran by itself, was seen, and was followed by a newer job of the chat leaves at once; jobs that ran side by side are separate things and stay. `python -m rouh.active_runs` holds the page and Rouh's own reading to it.
 
 Must keep: rows open without a press on a phone; nothing to dismiss; at most three lines and "+N" under a tile; the red number.
+
+## Small change, 31 December 2026: the same arrows at every size
+
+Petar: "I have already defined the perfect pill for how many active are hidden ... Remove that crappy bug, nothing looking button and add the one we have defined for all screen sizes".
+
+| Journey it touches | Target | Met |
+|---|---|---|
+| What is hidden in the open menu, which way, and does any of it need me? | 0 presses, 1 s, phone and iPad: "↑ +4 ●2" over the list, "↓ +7 ●3" under it | yes, right on every step of a scroll |
+| Go there | 1 press moves that way, to the very end when less than a slot is left | yes |
+
+Must keep: the list never moves as an arrow comes or goes; a list that fits has no arrows and no empty room; History under the list; the bar as it is.

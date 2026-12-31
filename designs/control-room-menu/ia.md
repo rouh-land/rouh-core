@@ -6,7 +6,7 @@
 - Its panel, where any group's links show:
   1. A head line: "1 your turn · 2 working" and a + (Put what is open here in a slot).
   2. The slots, top first, as rows: tile, word, what it is doing, dot, count, ⋯.
-  3. "N more below · 1 your turn" when the list scrolls.
+  3. "N more below · 1 your turn" when the list scrolls.  **Replaced (31 December 2026):** the Active bar's two arrows, over and under the list (designs/active-bar/HANDOFF.md).
   4. History (the gene link, the only one in the menu; it left Work).
   5. Empty: one line saying how to put something in, with the + beside it.
 - Nothing above the rail any more.
