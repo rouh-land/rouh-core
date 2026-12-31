@@ -57,6 +57,8 @@ TUNNEL_MISSING = 90.0
 TUNNEL_PLANNED = 1.0
 #: The mark a Rouh leaves as it stops on purpose (rouh/restarts.py), and how long it is about this start.
 MARK, MARK_FOR = "stopped-on-purpose.json", 1200
+#: What Rouh wrote down of what it is changing as it went (rouh/evolving.py), and how long it is about this restart.
+CHANGED, CHANGED_FOR = "evolving.json", 1200
 #: Rouh Mobile's own page, which asks across origins (rouh/web/mobile.py, the same list and headers). Nothing said
 #: to it here is anybody's, and no call rides on a cookie.
 APP_ORIGINS = frozenset({"capacitor://localhost", "ionic://localhost", "https://localhost", "http://localhost"})
@@ -179,6 +181,7 @@ class Rescue:
         self.name = ""
         self.said: dict = {}        # one line for the next look of the page, after something was pressed
         self.port_lock = asyncio.Lock()
+        self.known: dict[str, tuple[float, dict | None]] = {}      # who a session is, for a minute
         self.went_at = 0.0          # when Rouh stopped on purpose, while it is not back; 0 for never
         self.recall()
         self.planned()
@@ -539,7 +542,7 @@ class Rescue:
         if path.startswith(page.ROOT + "/orb/"):
             return await self.orb(ask, path.rsplit("/", 1)[1])
         if path != page.ROOT and not path.startswith(page.ROOT + "/"):
-            return self.not_rouh(ask, n)
+            return await self.not_rouh(ask, n)
         if ask.method not in ("GET", "HEAD", "POST"):
             return Answer("", 405)
         key = ask.cookies.get(people.COOKIE, "")
@@ -592,17 +595,43 @@ class Rescue:
             return Answer(page.report(s, text, token=token, nonce=n), nonce=n)
         return self.simple(ask, "There is no such page here", "The recovery page has everything there is.", 404)
 
-    def not_rouh(self, ask: Ask, n: str) -> Answer:
+    async def changed(self, ask: Ask) -> dict | None:
+        """What is being changed, with the chats it was asked for in: for the owner's own signed-in browser, and
+        nobody else. A visitor, and a Rouh that did not go on purpose, are told nothing."""
+        key = ask.cookies.get(people.COOKIE, "")
+        if not key or not self.planned():
+            return None
+        try:
+            kept = json.loads((people.DATA / CHANGED).read_text())
+            if not 0 <= time.time() - float(kept["at"]) < CHANGED_FOR:
+                return None
+            # A page asks every few seconds; who it is, is looked up once a minute.
+            at, who = self.known.get(key, (0.0, None))
+            if time.time() - at > 60:
+                who = await asyncio.to_thread(people.signed_in, key)
+                self.known = {k: v for k, v in self.known.items() if time.time() - v[0] < 60}
+                self.known[key] = (time.time(), who)
+            if who is None:
+                return None
+            said = kept["own"] if who.get("org") in ("", kept["org"]) else kept["others"]
+            return said if isinstance(said, dict) and said.get("changes") else None
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    async def not_rouh(self, ask: Ask, n: str) -> Answer:
         """Any other address of this Rouh, while Rouh is not there to answer it."""
         again = [("Retry-After", "5")]
         if ask.path == "/healthz":
-            return Answer(json.dumps({"ok": False, "starting": self.starting(), "evolving": self.starting() and self.planned()}), 503, "application/json", again)
+            said = {"ok": False, "starting": self.starting(), "evolving": self.starting() and self.planned()}
+            what = await self.changed(ask)
+            return Answer(json.dumps({**said, "changed": what} if what else said), 503, "application/json", again)
         if ask.path.startswith("/api/mobile/"):
             return self.app_asks(ask, again)
         if "text/html" not in ask.headers.get("accept", "") or ask.method not in ("GET", "HEAD"):
             return self.away()
         nxt = ask.query.get("next", "/") if ask.path == "/m/enter" else ask.path + (f"?{ask.search}" if ask.search else "")
-        s = {"starting": self.starting(), "planned": self.planned(), "since": time.time() - (self.went_at or self.phase_at)}
+        s = {"starting": self.starting(), "planned": self.planned(), "since": time.time() - (self.went_at or self.phase_at),
+             "changed": await self.changed(ask)}
         return Answer(page.evolving(s, nonce=n, next=inside(nxt), app="RouhMobile/" in ask.headers.get("user-agent", "")), 503,
                       headers=again, nonce=n, scripts=" 'self'")
 

@@ -141,7 +141,7 @@ rouh_log.install(config.logs_path)
 #: The front end's stamp, which the page is told on `hello` so an open tab
 #: knows when it is older than the server (`rouh/web/assets.py`).
 from .web.assets import ASSETS  # noqa: E402
-from . import restarts  # noqa: E402
+from . import evolving, restarts  # noqa: E402
 memory = Memory()
 voice = Voice(config)
 ears = Ears(config)
@@ -2001,6 +2001,9 @@ class Session:
                     # asleep, or in the background - still says Evolving rather
                     # than Reconnecting when it comes back (`rouh/restarts.py`).
                     **restarts.said(),
+                    # What that restart changed, for a page that slept through it (`rouh/evolving.py`).
+                    **({"changed": changed} if (changed := None if self.device is not None
+                                                else evolving.last(self.me)) else {}),
                     # A deploy of the one program that is running this instant,
                     # so a tab opened or reloaded in the middle of one shows it
                     # working rather than an idle button (`one_deploy.py`).
@@ -3969,7 +3972,6 @@ async def startup() -> None:
     # Every open page is told the moment Rouh is about to be started again on a new version, so its
     # dropped connection says Evolving whatever the way in does to the close (`rouh/restarts.py`), and
     # what is being changed and which chat it came from under it (`rouh/evolving.py`).
-    from . import evolving
 
     answers_now.GOING = lambda: evolving.tell(Hub.sockets)
     _ANSWERS_WATCH.append(asyncio.create_task(answers_now.watch()))

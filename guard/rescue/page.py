@@ -319,17 +319,15 @@ main { position: relative; min-height: 100vh; min-height: 100dvh; display: grid;
 .say { max-width: 560px; width: 100%; }
 h1 { margin: 0 0 12px; font-size: clamp(40px, 11vw, 64px); line-height: 1.04; font-weight: 700; letter-spacing: -.03em; text-wrap: balance; }
 p { margin: 0; text-wrap: pretty; }
-.lead { color: var(--dim); }
+.lead { margin-top: 20px; color: var(--dim); }
 [data-when] { display: none; }
 .is-calm [data-when~="calm"], .is-start [data-when~="start"], .is-late [data-when~="late"], .is-stopped [data-when~="stopped"],
 .is-lost [data-when~="lost"], .is-ready [data-when~="ready"] { display: block; }
-.what { margin: 24px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.what { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 16px; }
 .what[hidden] { display: none; }
-.what li { position: relative; padding-left: 20px; }
-.what li:has(b)::before { content: ""; position: absolute; left: 0; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--new); }
-.what b { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
-.what span { color: var(--dim); font-size: 15px; overflow-wrap: anywhere; }
-.is-late .what, .is-lost .what, .is-stopped .what, .is-start .what { display: none; }
+.what b { font-size: 19px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
+.what span { display: block; margin-top: 2px; color: var(--dim); font-size: 15px; overflow-wrap: anywhere; }
+.is-lost .what, .is-start .what { display: none; }
 .ways { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 20px 0 0; }
 .ways a { display: inline-flex; align-items: center; min-height: 44px; color: #c3ccd8; font-size: 15px; text-decoration: underline; text-decoration-color: #56616f; text-underline-offset: 4px; }
 .ways a:hover { color: var(--text); }
@@ -346,8 +344,8 @@ p { margin: 0; text-wrap: pretty; }
 @media (min-width: 900px) and (orientation: landscape), (max-height: 560px) and (orientation: landscape) {
   main { grid-template: 1fr / minmax(0, 5fr) minmax(0, 7fr); gap: clamp(24px, 6vw, 96px); align-items: center; padding-top: 16px; padding-bottom: 16px; padding-left: max(24px, 6vw); }
   .stage { order: 2; height: 100%; } h1 { font-size: clamp(36px, 5.4vw, 88px); } }
-@media (max-height: 700px) { main { grid-template-rows: minmax(160px, 1fr) auto; } .what { gap: 8px; margin-top: 16px; } .ways { margin-top: 8px; } }
-@media (max-height: 560px) and (orientation: landscape) { h1 { font-size: 34px; margin-bottom: 4px; } main { grid-template-rows: 1fr; } .what { margin-top: 12px; } .what b { -webkit-line-clamp: 2; } .what b + span { display: none; } }
+@media (max-height: 700px) { main { grid-template-rows: minmax(160px, 1fr) auto; } .what { gap: 8px; margin-top: 16px; } .lead { margin-top: 12px; } .ways { margin-top: 8px; } }
+@media (max-height: 560px) and (orientation: landscape) { h1 { font-size: 34px; margin-bottom: 4px; } main { grid-template-rows: 1fr; } .what { margin-top: 8px; } .lead { margin-top: 8px; } .what b { font-size: 17px; -webkit-line-clamp: 1; } }
 @media (prefers-reduced-motion: reduce) { .new, .bud { animation: none; stroke-dashoffset: .3; } .bud { opacity: 0; } #orb, .stage svg { transition: none; } }
 """
 
@@ -359,21 +357,22 @@ EVOLVING_SCRIPT = """
   var first = b.getAttribute('data-state'), told = document.getElementById('told'), held = b.hasAttribute('data-held');
   function show(state) { if (!b.classList.contains('is-' + state)) b.className = 'is-' + state; }
 
-  // What is being changed: Rouh said it to this browser as it went, and nothing here is asked of anybody.
+  // What is being changed. It is in the page when its owner is signed in here; else Rouh said it to this browser as it went.
+  var list = document.getElementById('what');
+  function tell(what) {
+    if (!list.hidden || !what || !what.changes || !what.changes.length) return;
+    function line(tag, words) { var li = document.createElement('li'), it = document.createElement(tag); it.textContent = words; li.appendChild(it); list.appendChild(li); return li; }
+    what.changes.slice(0, 3).forEach(function (c, i, all) {
+      var li = line('b', c.what), after = all[i + 1], from;
+      if (after && after.from === c.from) return;
+      from = document.createElement('span'); from.textContent = (c.chat ? 'From ' : '') + (c.icon ? c.icon + ' ' : '') + c.from + (c.task ? ' \u00b7 ' + c.task : ''); li.appendChild(from);
+    });
+    if (what.more) line('span', 'And ' + what.more + ' more');
+    list.hidden = false;
+  }
   try {
-    var what = JSON.parse(localStorage.getItem('rouh.evolving.what') || 'null'), list = document.getElementById('what');
-    if (what && what.changes && Date.now() - what.at < 900000) {
-      list.textContent = '';
-      what.changes.slice(0, 3).forEach(function (c, i, all) {
-        var li = document.createElement('li'), it = document.createElement('b'), from = document.createElement('span');
-        it.textContent = c.what; li.appendChild(it);
-        var after = all[i + 1];
-        if (!after || after.from !== c.from) { from.textContent = (c.chat ? 'From the chat ' : '') + c.from; li.appendChild(from); }
-        list.appendChild(li);
-      });
-      if (what.more) { var more = document.createElement('li'), s = document.createElement('span'); s.textContent = 'And ' + what.more + ' more'; more.appendChild(s); list.appendChild(more); }
-      list.hidden = !what.changes.length;
-    }
+    var kept = JSON.parse(localStorage.getItem('rouh.evolving.what') || 'null');
+    if (kept && Date.now() - kept.at < 900000) tell(kept);
   } catch (e) { /* the screen is whole without it */ }
 
   // Rouh runs: this moment is seen, then the page that was asked for. A phone's app that is not signed in here signs in again itself.
@@ -397,7 +396,7 @@ EVOLVING_SCRIPT = """
     var stop = typeof AbortController === 'function' ? new AbortController() : null, late = setTimeout(function () { if (stop) stop.abort(); }, 8000);
     // Rouh's own health answer once it is there, and until then the rescue service's in its place.
     fetch('/healthz', { cache: 'no-store', credentials: 'same-origin', signal: stop ? stop.signal : undefined }).then(function (r) { return r.json(); }).then(function (s) {
-      heard = Date.now(); judge(s);
+      heard = Date.now(); judge(s); tell(s.changed);
       if (pressed) told.textContent = ready ? '' : s.starting === false ? 'Asked. It is still stopped.' : 'Asked. Not ready yet.';
     }).catch(function () {
       if (Date.now() - heard > LOST) show('lost');
@@ -426,15 +425,29 @@ EVOLVING_SCRIPT = """
 """
 
 
+def _changing(what: dict | None) -> str:
+    """The changes Rouh wrote down as it went (rouh/evolving.py), each with the chat it came from under it."""
+    rows, changes = [], list((what or {}).get("changes") or [])[:3]
+    for i, c in enumerate(changes):
+        last = i + 1 == len(changes) or changes[i + 1].get("from") != c.get("from")
+        source = ("From " if c.get("chat") else "") + (f"{c['icon']} " if c.get("icon") else "") + str(c.get("from") or "") + (f" \u00b7 {c['task']}" if c.get("task") else "")
+        rows.append(f"<li><b>{e(c.get('what'))}</b>{f'<span>{e(source)}</span>' if last else ''}</li>")
+    if rows and what and what.get("more"):
+        rows.append(f"<li><span>And {int(what['more'])} more</span></li>")
+    return "".join(rows)
+
+
 def evolving(s: dict, *, nonce: str = "", next: str = "/", app: bool = False) -> str:
     """What this Rouh's address shows while Rouh is on its way. `s`: "planned", whether it stopped on purpose to
-    change; "since", how many seconds ago; "starting", whether it is still on its way. Everything the screen can come to say is in it from the start, for a
+    change; "since", how many seconds ago; "starting", whether it is still on its way;
+    "changed", what is being changed, only ever for the owner's own signed-in browser. Everything the screen can come to say is in it from the start, for a
     device that hears nothing more."""
     n = f' nonce="{e(nonce)}"' if nonce else ""
     since = max(0, int(s.get("since") or 0))
     state = "stopped" if not s.get("starting", True) else "late" if since > LATE else "calm" if s.get("planned") else "start"
     script = EVOLVING_SCRIPT.replace("ORB_JS", f"'{ROOT}/orb/orb.js'").replace("THREE_JS", f"'{ROOT}/orb/three.js'").replace("RULES_AT", f"'{ROOT}/orb/rules.json'").replace("ORB_RULES", "null")
     settings = '<a href="rouh://settings">Settings</a>' if app else ""
+    rows = _changing(s.get("changed"))
     return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">'
             f'<meta name="theme-color" content="#000000"><noscript><meta http-equiv="refresh" content="5"></noscript><title>Rouh is evolving</title><style{n}>{EVOLVING_CSS}</style></head>'
@@ -443,11 +456,9 @@ def evolving(s: dict, *, nonce: str = "", next: str = "/", app: bool = False) ->
             '<div role="status">'
             '<h1><span data-when="calm">Rouh is evolving</span><span data-when="start">Rouh is starting</span><span data-when="late">This is taking too long</span>'
             '<span data-when="stopped">Rouh is not running</span><span data-when="lost">No answer from Rouh</span><span data-when="ready">Rouh is ready</span></h1>'
-            '<p class="lead" data-when="calm">Wait here a minute or two. Rouh opens by itself when it is ready.</p>'
-            '<p class="lead" data-when="start">Wait here a minute or two. Rouh opens by itself when it is ready.</p>'
-            '<p class="lead" data-when="late">Rouh has been away for more than five minutes. The recovery page can start it again or take it back to the version before. Nothing of yours is lost.</p>'
-            '<p class="lead" data-when="stopped">The recovery page can start it again, or take it back to the version before. Nothing of yours is lost.</p>'
-            '<p class="lead" data-when="lost">Check this device’s internet, and that the computer Rouh runs on is on. Rouh opens here by itself once it answers.</p></div>'
-            '<ul class="what" id="what" hidden></ul>'
+            f'</div><ul class="what" id="what"{"" if rows else " hidden"}>{rows}</ul>'
+            '<p class="lead" data-when="calm start">Opens by itself in a minute or two.</p>'
+            '<p class="lead" data-when="late stopped">Nothing of yours is lost.</p>'
+            '<p class="lead" data-when="lost">Check this device’s internet and Rouh’s computer.</p>'
             f'<div class="ways"><a class="try" href="{e(next)}">Try again</a><a class="rec" href="{ROOT}">Recovery page</a>{settings}</div><p id="told" role="status"></p>'
             f'</div></main><script{n}>{script}</script></body></html>')

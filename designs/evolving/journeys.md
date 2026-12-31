@@ -8,3 +8,5 @@
 6. **It takes too long.** After five minutes the screen says so and offers the recovery page. Target: 0 presses to know, 1 to act.
 7. **It is not evolving: there is no connection, or Rouh stopped.** The screen says that instead, in other words and without the calm. Target: 0 presses, within 40 s.
 8. **I do not want to wait for it to look.** Try again asks at once and says what it found. Target: 1 press, 2 s.
+9. **I press the tag and read what is coming, and from which plan** (31 December, evening). The change is the first and largest thing, the chat or task it is from right under it, and there is no paragraph. In every phase: going, starting, too long, stopped, and back. Target: 1 press, 2 s.
+10. **My phone slept while Rouh went.** I open it in the middle, or after, and it names the change all the same. Target: 1 press.

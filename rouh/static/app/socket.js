@@ -94,6 +94,8 @@ var S = {
   renewingOver: false,
   //: What Rouh said it is changing, on that message, for the lines under the tag (app/offline.js).
   evolvingWhat: /** @type {null | import('./protocol').EvolvingWhat} */ (null),
+  //: The same said by the Rouh that came back, to a page that was never told: a phone asleep through it.
+  evolvedWhat: /** @type {null | import('./protocol').EvolvingWhat} */ (null),
   //: The connection that came back is to a Rouh that evolved while this page
   //: was away, so the green pill says Evolved rather than Alive.
   evolved: false,
@@ -220,8 +222,8 @@ function evolvingForget() {
    (`probeOnPurpose`) is the same. Anything else - no answer at all, the same
    Rouh as before - is the connection, and is Reconnecting. */
 function probeDrop() {
-  // Known to be evolving, it is asked only whether it still is, once that takes longer than most do.
-  if (S.probing || (S.renewing && Date.now() - S.renewingAt < 60 * 1000)) return;
+  // Known to be evolving, and what for, it is asked only whether it still is, once that takes longer than most do.
+  if (S.probing || (S.renewing && evolvingWhat() && Date.now() - S.renewingAt < 60 * 1000)) return;
   S.probing = true;
   var ctl = typeof AbortController === 'function' ? new AbortController() : null;
   var late = setTimeout(function () { if (ctl) ctl.abort(); }, 3000);
@@ -235,6 +237,10 @@ function probeDrop() {
     .then(function (res) {
       return res.json().catch(function () { return null; }).then(function (said) {
         S.renewingOver = res.status >= 500 && !!said && said.starting === false;
+        // A page that heard nothing as Rouh went is told by whatever answers in its place, when it is the owner's.
+        if (res.status >= 500 && said && said.changed && !evolvingWhat()) {
+          S.evolvingWhat = { at: Date.now(), changes: said.changed.changes || [], more: said.changed.more || 0 };
+        }
         if (probeOnPurpose({ status: res.status, said: said, was: S.boot }) && !S.renewing) {
           S.renewing = true;
           // From when it began, for a page opened again meanwhile; an hour old, the mark was another restart's.
@@ -549,6 +555,7 @@ function takeFrame(data) {
       S.renewingAt = 0;
       S.renewingOver = false;
       S.dropUnsure = false;
+      S.evolvedWhat = S.evolved && msg.changed ? { at: Date.now(), changes: msg.changed.changes, more: msg.changed.more || 0 } : null;
       evolvingForget();
       S.boot = { started: msg.started || 0, assets: msg.assets || '' };
       window.dispatchEvent(new CustomEvent('rouh:socket-back', { detail: { evolved: !!S.evolved } }));

@@ -17,8 +17,8 @@ sys.path.insert(0, str(TOP))
 from guard.rescue import page as p  # noqa: E402
 
 CHANGES = {"changes": [
-    {"what": "The shopping list keeps what you ticked off, and sorts it by shop", "from": "Shopping and errands", "chat": "chat-1"},
-    {"what": "Reminders say the time in your own clock", "from": "Reminders", "chat": "chat-2"},
+    {"what": "The shopping list keeps what you ticked off, and sorts it by shop", "from": "Shopping and errands", "chat": "chat-1", "icon": "🛒", "task": "12 The new kitchen"},
+    {"what": "Reminders say the time in your own clock", "from": "Reminders", "chat": "chat-2", "icon": "⏰"},
     {"what": "The software Rouh runs on is brought up to date", "from": "Rouh’s nightly update"}], "more": 2}
 
 

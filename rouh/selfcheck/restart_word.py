@@ -235,15 +235,18 @@ def evolving_keeps_chats_private() -> None:
     from rouh import evolving
     from rouh.tenancy import DEFAULT_ORG_ID, Identity
 
-    changes = [evolving._entry("Asked in private words", "Private chat name", chat="chat-private", plain="A plain change"),
+    changes = [evolving._entry("Asked in private words", "Private chat name", chat="chat-private", plain="A plain change",
+                               icon="\N{BUG}", task="7 Private task"),
                *(evolving._entry(f"Change {n}", "A Rouh update") for n in range(evolving.MOST))]
     own = evolving.for_person(changes, Identity(user_id="1", org_id=DEFAULT_ORG_ID))
-    expect(own["changes"][0] == {"what": "Asked in private words", "from": "Private chat name", "chat": "chat-private"},
+    expect(own["changes"][0] == {"what": "Asked in private words", "from": "Private chat name", "chat": "chat-private",
+                                  "icon": "\N{BUG}", "task": "7 Private task"},
            "a person of this Rouh's own is not told which chat a change came from")
     expect(len(own["changes"]) == evolving.MOST and own["more"] == 1, "the changes not named are not counted")
     for who in (Identity(user_id="2", org_id="another"), None):
         said = json.dumps(evolving.for_person(changes, who))
-        expect("rivate" not in said and "A plain change" in said, "somebody who may not open the chat is told of it")
+        expect("rivate" not in said and "u1f41b" not in said.lower() and "A plain change" in said,
+               "somebody who may not open the chat is told of it")
 
 
 NOW = 1_800_000_000_000

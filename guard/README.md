@@ -139,7 +139,7 @@ It is plain HTML with its own style and script inside, works with scripts off, a
 Every address but `/recover` shows it while Rouh is away (`page.evolving`), and goes on to what was asked for once Rouh answers.
 
 - **Evolving, starting, or not running** are told apart by the mark Rouh leaves as it stops on purpose (`stopped-on-purpose.json`), kept here because Rouh's next start takes it away. After five minutes the screen stops being calm and leads to the recovery page; after thirty seconds with no answer from anything it says so.
-- **What is changing** is said only by the browser's own memory of it (`rouh/evolving.py` told the page as it went). This service knows nothing of it and says nothing of the person's.
+- **What is changing**, and the chat each change is from, comes first, with no paragraph round it. The browser's own memory says it (`rouh/evolving.py` told the page as it went), or this service does: Rouh leaves the same words in `evolving.json` in its data folder as it stops, and they are read for twenty minutes, after a stop on purpose, and only for the owner's own signed-in browser. A visitor is told nothing of it.
 - **The picture** is Rouh's 3D orb with one new yellow tentacle: `rescue/orb/orb.js`, drawn with the release's own `three.module.min.js` and `orb-branching.json`, of which the image keeps a copy. They are the only files this service serves, from `/recover/orb/`. Without scripts or 3D it is `still.svg`, which `designs/evolving/still.mjs` makes.
 - **In Rouh's phone app**, its first question (`POST /api/mobile/session`) is answered with this screen's own address, so the app opens it instead of saying that Rouh cannot be reached. It signs nobody in.
 - **Nobody waits for the gap.** A Rouh that lets go of its port while it finishes is answered for from that moment, and after a stop on purpose the address is kept open a second after Rouh's own tunnel ends.
@@ -233,3 +233,9 @@ The page sends the file again by itself once Rouh is back, whichever core answer
 
 Base 1.0.33 (core 1.4.0) was released with the evolving screen and the recovery fix for photos alone, which is what the owner had said yes to.
 The update step's and the catch-up's reading of urgent releases (written as 1.3.2) and the key proxy's higher limit on open files are in main, and reach a Rouh with the next level after it.
+
+## Core 1.4.2: the evolving screen says what is coming, and from which chat (31 December 2026)
+
+‹owner›, 31 December 2026: "I am not supposed to get a block of text with useless info. The main things are the things I had before- what feature is coming up and from which plan."
+The screen's paragraphs are gone: under the headline are the changes, each with its chat, by icon and name, and its task, and then one short line.
+A browser that slept while Rouh went is told them too (`evolving.json`, above), on the screen and in the answer to `/healthz`, once its own session says it is the owner's.

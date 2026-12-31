@@ -1675,7 +1675,7 @@
     "#offPill"
    ],
    "name": "Connection status",
-   "say": "Appears while the page has no connection to Rouh. Evolving means Rouh is starting again on a new version and comes back by itself; Reconnecting means the connection was lost. It turns green once back, and counts actions you did offline that wait to be sent. While Rouh evolves, a press shows what is being changed, which chat it came from and how long it takes, and you stay where you are. Otherwise a press opens the Offline page.",
+   "say": "Appears while the page has no connection to Rouh. Evolving means Rouh is starting again on a new version and comes back by itself; Reconnecting means the connection was lost. It turns green once back, and counts actions you did offline that wait to be sent. While Rouh evolves, a press shows what is being changed and which chat it came from, and you stay where you are. Otherwise a press opens the Offline page.",
    "guide": [
     "settings-behaviour#Offline"
    ],

@@ -1190,7 +1190,7 @@ function pillSay(kind, text) {
   // The Offline page says all of it already, at the top of itself. Not that Rouh is evolving: the page may lie
   // behind another screen, where the tag was missed (‹owner›, 31 December 2026: "nothing was telling me it is still
   // evolving"), so that is said on every screen until Rouh is back.
-  var told = evolvingWhat() || OFF.what;
+  var told = evolvingWhat() || (OFF.what && OFF.what.changes.length ? OFF.what : S.renewing ? null : S.evolvedWhat);
   var telling = navigator.onLine && (S.renewing || (S.evolved && !!told && !!told.changes.length));
   if (offlineViewing() && !telling) kind = '';
   if (!kind) {
@@ -1216,26 +1216,28 @@ function pillSay(kind, text) {
   pill.setAttribute('aria-label', text.replace('…', '') + (telling ? '. What is changing' : '. Open the Offline page'));
 }
 
-/* Evolving with no word of what for: a page opened on this device only now, or a Rouh that went without a word. */
+/* Evolving with no word of what for: a page nobody told, or a restart that brings nothing new. Never a guess. */
 var NOT_TOLD = { at: 0, changes: [], more: 0 };
 
-/* What Rouh is changing, a line for each change with the chat it came from under it, or nothing.
+/* What Rouh is changing: each change, and under it the chat it came from.
 
-   ‹owner›, 30 December 2026: "When you are evolving, I would love to be able to see what is evolving. In mobile it
-   can be behind a tap of the evolving yellow tag. In tablet and computer, it can be directly a few lines
-   underneath In yellow again. Chat from where this comes and what is being changed". Rouh said it as it went
-   (`rouh/evolving.py`), so it is here while there is nobody to ask. Where changes in a row come from one place,
-   the place is said once, under the last of them.
+   ‹owner›, 30 December 2026: "When you are evolving, I would love to be able to see what is evolving. [...] Chat from
+   where this comes and what is being changed". And on 31 December, of a paragraph here on how long it takes and what
+   to do: "I am not supposed to get a block of text with useless info. The main things are the things I had before-
+   what feature is coming up and from which plan. Everything else should be not in text block paragraph format". So
+   there is no sentence in it but the changes themselves: that it moves is a bar, and what can be done is a button.
 
-   A press of the tag opens the rest of it at every width: how long it takes, and the ways on (‹owner›, 31 December
-   2026: "I was expecting to get that extra info on what is evolving when I press it, instead it took me to the
-   run"). A press never leaves the screen the person is on. */
+   Rouh said it as it went (`rouh/evolving.py`), so it is here while there is nobody to ask. Where changes in a row
+   come from one place, the place is said once, under the last of them. A press of the tag opens it and folds it at
+   every width, and never leaves the screen the person is on; where there is room it opens by itself. */
 function whatPaint(what) {
   var box = $('offWhat'), list = $('offWhatList');
   if (!pill || !box || !list) return;
   // The same lines again are left as they are, so a press on one is never lost to a drawing of it.
   if (box.hidden === !what && (what === OFF.what || (what && OFF.what && what.at && what.at === OFF.what.at))) { whatSay(); return; }
-  var opened = !!what && pill.getAttribute('aria-expanded') === 'true';
+  var before = OFF.what;
+  // Told only now what for, it opens where there is room, as if it had been told at once.
+  var opened = !!what && (pill.getAttribute('aria-expanded') === 'true' || (!(before && before.changes.length) && whatRoom() && !!what.changes.length));
   OFF.what = what;
   box.hidden = !what;
   list.textContent = '';
@@ -1248,63 +1250,53 @@ function whatPaint(what) {
     if (!next || next.from !== c.from || next.chat !== c.chat) row.appendChild(whatFrom(c));
     list.appendChild(row);
   });
+  if (!what.changes.length) list.appendChild(el('li', 'off-what-it', 'Rouh is starting again'));
   if (what.more) list.appendChild(el('li', 'off-what-from', 'And ' + what.more + ' more'));
   whatSay();
 }
 
-/** How long ago it began, so that whoever waits sees it move. @param {number} at */
-function beganSaid(at) {
-  var s = Math.round((Date.now() - (at || Date.now())) / 10000) * 10;
-  if (s < 10) return 'just now';
-  if (s < 90) return s + ' seconds ago';
-  var m = Math.round(s / 60);
-  return m < 2 ? 'a minute ago' : m + ' minutes ago';
-}
+/** Room for it beside the page, so that it need not wait for a press. */
+function whatRoom() { return !!window.matchMedia && window.matchMedia('(min-width: 601px)').matches; }
 
-/* How long, and what to do about it: nothing, until it takes too long or Rouh stopped. Then the way on is all there
-   is, and once Rouh is back there is nothing to add to the lines. */
+/* When it is there, and the way on once it takes too long or Rouh stopped. */
 function whatSay() {
-  var say = $('offWhatSay'), recover = $('offWhatRecover'), page = $('offWhatPage');
-  var box = $('offWhat'), list = $('offWhatList');
+  var soon = $('offWhatSoon'), recover = $('offWhatRecover'), page = $('offWhatPage');
   var stands = evolvingStands(), bad = stands === 'late' || stands === 'stopped';
-  if (say) {
-    say.textContent = bad
-      ? (stands === 'late' ? 'Rouh has been away for more than five minutes. ' : '')
-        + 'The recovery page can start it again, or take it back to the version before.'
-      : 'Nothing for you to do. Rouh is putting a new version of itself in place. It began ' + beganSaid(S.renewingAt)
-        + (S.renewingAt && Date.now() - S.renewingAt > 150 * 1000 ? ', longer than most, and still' : ', takes a minute or two and')
-        + ' comes back here by itself. You can read meanwhile, and send once it is back.';
-  }
-  var lines = !!OFF.what && !!OFF.what.changes.length && !bad;
-  if (list) list.hidden = !lines;
-  if (box) box.classList.toggle('off-what-bare', !lines);
+  if (soon) soon.hidden = stands !== 'renewing';
   if (page) page.hidden = bad || !waiting().length;
-  // The way on is worth more than the calm once there is none, so it opens by itself, once.
+  // The way on opens by itself, once.
   if (recover && bad && recover.hidden) whatOpen(true);
   if (recover) recover.hidden = !bad;
 }
 
-/** @param {import('./protocol').EvolvingChange} c */
+/** Where a change came from: the chat, by its own icon and name, and the task it is part of.
+    @param {import('./protocol').EvolvingChange} c */
 function whatFrom(c) {
   var from = el('div', 'off-what-from');
   if (!c.chat) { from.textContent = c.from; return from; }
-  var a = /** @type {HTMLAnchorElement} */ (el('a', '', c.from));
+  var a = /** @type {HTMLAnchorElement} */ (el('a'));
   var addr = '/chat/' + encodeURIComponent(c.chat);
+  if (c.icon) {
+    var icon = el('span', 'off-what-icon', c.icon);
+    icon.setAttribute('aria-hidden', 'true');
+    a.appendChild(icon);
+  }
+  from.appendChild(el('span', 'off-what-by', 'From'));
+  a.appendChild(el('span', 'off-what-name', c.from));
   linkTo(a, addr);
   a.addEventListener('click', function (e) {
     if (browserTakes(e)) return;
     e.preventDefault();
-    // On a phone they lie over the chat just asked for.
+    // It lies over the chat just asked for.
     whatOpen(false);
     goToAddress(addr);
   });
-  from.appendChild(document.createTextNode('From the chat '));
   from.appendChild(a);
+  if (c.task) from.appendChild(el('span', 'off-what-task', c.task));
   return from;
 }
 
-/* On a phone the lines wait behind a press of the tag; everywhere else they are there, and the press opens the
-   rest under them. Whether it is open is the tag's to say. */
+/* Whether it is open is the tag's to say. */
 function whatOpen(open) {
   if (!pill) return;
   if (OFF.what) pill.setAttribute('aria-expanded', String(open)); else pill.removeAttribute('aria-expanded');
@@ -1377,10 +1369,8 @@ if (pill) pill.addEventListener('click', function () {
 (function () {
   var page = $('offWhatPage');
   if (page) page.addEventListener('click', function () { whatOpen(false); offlineOpen(''); });
-  // The seconds move while the lines are open.
-  setInterval(function () {
-    if (S.renewing && pill && pill.getAttribute('aria-expanded') === 'true') paint();
-  }, 5000);
+  // That it takes too long is said when it does.
+  setInterval(function () { if (S.renewing) paint(); }, 5000);
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && OFF.what) whatOpen(false);
   });
