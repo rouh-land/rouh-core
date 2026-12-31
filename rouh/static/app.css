@@ -15797,8 +15797,6 @@ tr.tru-off { display: none; }
 .apt-phone-in > div { flex: 1 1 240px; max-width: 420px; }
 .apt-phone-in p { margin: 0 0 8px; line-height: 20px; }
 .apt-dim { color: var(--dim); }
-.apt-out { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
-.apt-out > .fai-text { margin: 0; }
 :is(.hou-until_typed-go, .hou-span_typed-go, .hou-period_typed-go, .hou-vat_typed-go, .apt-back-go) { min-height: 44px; }
 
 /* ---------- night 88: rouh/first_heed.py (app/new_here.js, app/mode_intro.js) ---------- */

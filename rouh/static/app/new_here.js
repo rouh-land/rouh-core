@@ -14153,7 +14153,7 @@ if (['desk_first', 'steps_send', 'phone_here'].some(aptOn) && $('settingsView'))
   [400, 1500, 4000].forEach(function (ms) { window.setTimeout(look, ms); });
 }());
 
-/* --- answers: left_out, over_budget, slots_clash, sample_said, card_save --- */
+/* --- answers: left_out, over_budget, slots_clash, sample_said --- */
 
 /** A line under an answer that says what the page noticed, with a press that writes to Rouh.
  * @param {Element} turn @param {string} name @param {string} says @param {string} press @param {string} words */
@@ -14329,57 +14329,10 @@ function aptSample(asked, lines) {
   return m[0];
 }
 
-var APT_PHONE = /(?<![\d/.-])(?:\+\d{1,3}[\s.-]?|\(?0)\(?\d[\d\s().-]{5,16}\d(?![\d/])|(?<![\d/.-])\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}(?![\d/])/;
-var APT_MAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/i;
-var APT_FIELD = /^(?:phone|tel(?:ephone)?|mobile|cell|e-?mail|address|website|web|site|hours|open(?:ing)?(?: hours)?|contact|name|fax|whatsapp|note|notes|location|price|прод|телефон|имейл|адрес|сайт|работно време)s?\b/i;
-
-/** The people and places an answer gives with a phone number or an email. @param {string[]} lines */
-function aptContacts(lines) {
-  /** @type {{name: string, tel: string, mail: string}[]} */
-  var all = [];
-  var cur = /** @type {{name: string, tel: string, mail: string} | null} */ (null);
-  lines.forEach(function (line) {
-    var words = line.replace(/^\s*(?:\d+[.)]|[-•])\s+/, ''), tel = APT_PHONE.exec(words), mail = APT_MAIL.exec(words);
-    var head = words.replace(/^(?:name|contact|име)\s*:\s*/i, '');
-    var m = APT_FIELD.test(head) ? null : /^((?:Dr\.?|Prof\.?|Mr\.?|Mrs\.?|Ms\.?|The|Д-р)?\s*\p{Lu}[\p{L}\d.&’'-]*(?:\s(?:\p{Lu}[\p{L}\d.&’'-]*|of|and|de|van|von|&|the|на|и)){1,6})\s*(?:$|[:,;–—(|\u2002]|\s-\s|\bat\b|\bon\b|\bis\b|\bcan\b)/u.exec(head);
-    var name = m ? m[1].replace(/[\s.]+$/, '').replace(/^(?:Call|Ring|Phone|Contact|Email|Ask|Book|Visit|Try|See|Write|Text)\s+/, '') : '';
-    if (!name && tel) {
-      // "Call Dr Ana Ruiz on +44…": the name stands in the sentence.
-      var n = /(?:call|ring|phone|contact|reach|email|write to|ask for|обади се на|пиши на)\s+((?:Dr\.?\s|Prof\.?\s|Mr\.?\s|Mrs\.?\s|Ms\.?\s)?\p{Lu}[\p{L}’'-]+(?:\s\p{Lu}[\p{L}’'-]+){1,4})/iu.exec(words);
-      if (n && /^\p{Lu}/u.test(n[1])) name = n[1];
-    }
-    if (name && (m && !/[.!?]$/.test(words) || tel || mail)) { cur = { name: name, tel: '', mail: '' }; all.push(cur); }
-    if (!cur) return;
-    if (tel && !cur.tel && tel[0].replace(/\D/g, '').length >= 8 && !/\b(?:fax|order|invoice|iban|account|vat|isbn)\b/i.test(words)) cur.tel = tel[0].trim();
-    if (mail && !cur.mail && !APT_SAMPLE.test(mail[0])) cur.mail = mail[0].replace(/\.$/, '');
-  });
-  return all.filter(function (c, i) { return (c.tel || c.mail) && all.map(function (x) { return x.name; }).indexOf(c.name) === i; });
-}
-
-/** Contacts as one file phones and computers open. @param {{name: string, tel: string, mail: string}[]} all */
-function aptCards(all) {
-  return all.map(function (c) {
-    var parts = c.name.replace(/^(?:Dr|Prof|Mr|Mrs|Ms|Д-р)\.?\s/, '').split(/\s+/), safe = function (/** @type {string} */ s) { return s.replace(/\\/g, '\\\\').replace(/([;,])/g, '\\$1'); };
-    var last = parts.length === 2 ? parts[1] : '', first = last ? parts[0] : c.name;
-    return ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + safe(last) + ';' + safe(first) + ';;;', 'FN:' + safe(c.name),
-      c.tel ? 'TEL;TYPE=VOICE:' + c.tel.replace(/[^\d+]/g, '') : '', c.mail ? 'EMAIL:' + c.mail : '',
-      'NOTE:From a chat with Rouh\\, ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), 'END:VCARD'].filter(Boolean).join('\r\n');
-  }).join('\r\n') + '\r\n';
-}
-
 /** @param {number} mins */
 function aptLong(mins) {
   var h = Math.floor(mins / 60), m = Math.round(mins % 60);
   return (h ? h + ' h' : '') + (h && m ? ' ' : '') + (m || !h ? m + ' min' : '');
-}
-
-/** The row under an answer that holds what can be taken out of it. @param {Element} body */
-function aptOut(body) {
-  var next = body.nextElementSibling;
-  if (next && next.classList.contains('apt-out')) return next;
-  var row = el('div', 'apt-out');
-  body.after(row);
-  return row;
 }
 
 var APT_DONE = new WeakSet();
@@ -14402,16 +14355,6 @@ function aptDress() {
     });
     if (!fresh || !bodies.length) return;
     var asked = exaAsked(turn), body = bodies[bodies.length - 1], lines = aptLines(bodies);
-    if (aptOn('card_save') && !turn.querySelector('.apt-card, .smo-mail, a[href$=".vcf"]') && !/\b(?:write|draft|reply|cv|r[ée]sum[ée]|template|sample|example)\b/i.test(asked)) {
-      var cards = aptContacts(lines);
-      if (cards.length && cards.length <= 8) {
-        var a = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small fai-text apt-card', cards.length === 1 ? 'Save this contact' : 'Save these ' + cards.length + ' contacts'));
-        a.href = 'data:text/vcard;charset=utf-8,' + encodeURIComponent(aptCards(cards));
-        a.download = (cards.length === 1 ? cards[0].name.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) : 'Contacts from Rouh') + '.vcf';
-        a.addEventListener('click', function () { aptUsed('card_save', 'saved', String(cards.length)); });
-        aptOut(body).appendChild(a);
-      }
-    }
     var next = turn.nextElementSibling;
     while (next && !next.classList.contains('user')) next = next.nextElementSibling;
     if (turn !== last || next) return;

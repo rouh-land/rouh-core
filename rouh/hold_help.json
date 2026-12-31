@@ -32687,20 +32687,6 @@
    "area": "chat",
    "where": "under an answer that left somebody out, costs more than you said, has two things at once or gives a made-up address"
   },
-  "n87-card": {
-   "at": [
-    ".apt-card"
-   ],
-   "name": "Save this contact",
-   "own_name": true,
-   "say": "Saves the name, phone number and email of the answer as a contact file. Open the file, and your phone or computer offers to add it to your contacts. Rouh's own contacts are not changed.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Save a contact from an answer",
-   "area": "chat",
-   "where": "under an answer that gives somebody's phone number or email"
-  },
   "n87-until": {
    "at": [
     ".hou-until_typed-go"
