@@ -5274,7 +5274,7 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
    header, which is the journal's: this one lies over it with nothing but the way back and the cross, and the way back
    is there only while the journal shows its list (`inside`: a page of it has a way back of its own). */
 .dream-view { padding: 0; gap: 0; background: #15122f; }
-#dreamView > .run-head { position: absolute; z-index: 3; top: 0; left: 0; right: 0; margin: 0; padding: 10px 16px 0; border: 0; background: none; align-items: center; justify-content: flex-start; flex-wrap: nowrap; pointer-events: none; }
+#dreamView > .run-head { position: absolute; z-index: 3; top: 0; left: 0; right: 0; margin: 0; padding: 10px 22px 0; border: 0; background: none; align-items: center; justify-content: flex-start; flex-wrap: nowrap; pointer-events: none; }
 #dreamView .run-heading { position: absolute; width: 1px; height: 1px; min-width: 0; overflow: hidden; clip-path: inset(50%); }
 #dreamView .clear-where, #dreamView.inside .clear-back { display: none; }
 #dreamView > .run-head > .clear-back, #dreamView > .run-head > .layer-x {

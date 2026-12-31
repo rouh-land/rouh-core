@@ -98,6 +98,8 @@
     mail: 'M3.500 6h17v12.500h-17zM4 7l8 6.500L20 7',
     find: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3 20 20',
     face: 'M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5M9 9v1.5M15 9v1.5M12 9v4h-1M9 15.6c1.8 1.4 4.2 1.4 6 0',
+    brush: 'M20 4c-4 1.500-8.500 5.500-10.500 9l1.800 1.800C15 12.800 18.700 8.200 20 4zM9 13.800c-2.200-.2-3.300 1.300-3.500 3-.1 1-.6 1.700-1.500 2.200 3 .8 6.300.2 6.800-3',
+    x: 'M7 7l10 10M17 7L7 17',
     words: 'M4 7.5h16v9H4zM7.5 12h.01M11 12h.01M14.5 12h.01',
     paper: 'M6.5 3.5h8l3.5 3.5v13.500h-11.500zM9.500 11h5.500M9.500 14.500h5.500'
   };
@@ -387,7 +389,7 @@
     return ((days / 29.530588853) % 1 + 1) % 1;
   }
   function phaseSaid(p) {
-    return ['a new moon', 'a thin young moon', 'a growing half moon', 'a nearly full moon', 'a full moon', 'a moon just past full',
+    return ['a new moon', 'a thin young moon', 'a growing half moon', 'a nearly full moon', 'a full moon', 'a shrinking moon',
       'a shrinking half moon', 'a thin old moon'][Math.round(p * 8) % 8];
   }
   /** The lit part of a moon of radius `r`, as a path. */
@@ -415,7 +417,6 @@
   /** A number that is always the same for the same words, so that a dream keeps its place. */
   const numberOf = (words) => { let n = 7; for (let i = 0; i < words.length; i++) n = (n * 31 + words.charCodeAt(i)) >>> 0; return n; };
   const PLACES = Object.keys(ART).filter((k) => k.startsWith('place'));
-  /** A painting of the land, hung up. */
   /** A painting that is not on this device yet, with no line to fetch it: one that is, or the plain night, never a broken mark. */
   function painted(img, src) {
     const other = [ART.bedside, ART.opentall, ART.openwide].filter((a) => a !== src);
@@ -423,6 +424,7 @@
     img.src = src;
     return img;
   }
+  /** A painting of the land, hung up. */
   function art(name, cls, look) {
     const box = h('div', { class: 'pic ' + (cls || '') }, painted(h('img', { class: 'still', alt: '', decoding: 'async' }), ART[name]));
     box.style.setProperty('--at', -(numberOf(name) % 420) + 'px');
@@ -435,7 +437,7 @@
   /** A star for every dream: amber, or dark for a locked one while the lock is shut. */
   function threads(total, dark) {
     const W = Math.max(320, innerWidth), big = wide(), H = big ? Math.min(780, Math.max(480, innerHeight * .82)) : 610;
-    const from = big ? W * .58 : 26, to = W - (big ? 90 : 26), near = Math.min(total, NEAR), top = 0, hang = big ? 56 : 222;
+    const from = big ? W * .57 : 26, to = W - (big ? 70 : 26), near = Math.min(total, NEAR), top = 0, hang = big ? 84 : 222;
     let out = '';
     for (let i = 0; i < Math.min(total, 400) - near; i++) {
       const a = numberOf('far' + i), x = (a % 997) / 997 * W, y = (a >> 10) % 991 / 991 * H * .42;
@@ -444,12 +446,12 @@
     for (let i = 0; i < near; i++) {
       // The newest is the lowest and the largest; the places are spread so that no two touch.
       const slot = near === 1 ? .34 : ((i * 5) % near + .5) / near, a = numberOf('near' + i);
-      const x = from + (to - from) * slot, y = hang + (i ? a % (big ? 90 : 62) : (big ? 118 : 70)), r = i ? 9 + a % 4 : 15;
+      const x = from + (to - from) * slot, y = hang + (i ? a % (big ? 44 : 62) : near < 3 ? 26 : 70), r = i ? 9 + a % 4 : 15;
       const star = Array.from({ length: 10 }, (_, k) => { const t = Math.PI * k / 5 - Math.PI / 2 + .12, l = k % 2 ? r * .5 : r; return (x + l * Math.cos(t)).toFixed(1) + ' ' + (y + r + l * Math.sin(t)).toFixed(1); }).join('L');
       out += '<g><line x1="' + x.toFixed(1) + '" y1="' + top + '" x2="' + x.toFixed(1) + '" y2="' + (y + 2).toFixed(1) + '"/><path class="star' + (i >= near - Math.min(near - (dark < total ? 1 : 0), dark) ? ' shut' : '') + '" d="M' + star + 'Z"/></g>';
     }
     const s = h('span', { 'aria-hidden': 'true' });
-    s.innerHTML = '<svg class="threads" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none"><defs><linearGradient id="thread" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="' + (big ? 0 : 160) + '" y2="' + hang + '"><stop stop-color="#cfc3e6" stop-opacity="0"/><stop offset="1" stop-color="#cfc3e6" stop-opacity=".6"/></linearGradient></defs>' + out + '</svg>';
+    s.innerHTML = '<svg class="threads" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none"><defs><linearGradient id="thread" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="' + (big ? 62 : 160) + '" y2="' + hang + '"><stop stop-color="#cfc3e6" stop-opacity="0"/><stop offset="1" stop-color="#cfc3e6" stop-opacity=".6"/></linearGradient></defs>' + out + '</svg>';
     s.querySelectorAll('g').forEach((g, i) => { g.style.setProperty('--n', String(i)); g.style.transformOrigin = g.firstChild.getAttribute('x1') + 'px ' + top + 'px'; });
     return s.firstChild;
   }
@@ -613,7 +615,7 @@
       mic.setAttribute('aria-label', hearing === 'on' ? 'I have said it' : has ? 'Say more' : 'Say it');
       mic.replaceChildren(...(hearing === 'on' ? [wave.box, 'I have said it'] : hearing === 'last' ? ['Writing it down'] : has ? [icon('mic')] : [icon('mic'), 'Say it']));
       foot.replaceChildren(...(!canHear() ? [save] : hearing !== 'off' || !has ? [mic] : [mic, save]));
-      box.placeholder = hearing === 'on' ? 'Listening' : canHear() ? 'Or type it here' : 'A few words are enough';
+      box.placeholder = hearing === 'on' ? 'Listening' : canHear() ? 'Type it here, or say it' : 'A few words are enough';
     }
     const box = wordsBox(d.words, '', (v) => { d = Object.assign({}, d, { words: v }); typing(d); dress1(); });
     dress1();
@@ -681,8 +683,25 @@
   /* ---- a dream's picture, or a place in the night land until there is one ---- */
 
   const PICS = new Map();   // the opened pictures of locked dreams, in memory only
-  /** The same place for the same dream, and never the same one two nights running. */
-  const placeOf = (d) => PLACES[(Math.round(dateOf(d.date).getTime() / 86400000) + numberOf(d.uid) % 4 * 3) % PLACES.length];
+  //: What a dream speaks of, and the painting it then gets: the words themselves, in English and in Bulgarian.
+const ABOUT = [
+    ['boat', /\b(sea|ocean|river|lake|water|boats?|ships?|waves?|beach|swim\w*)\b|(?:^|[^а-я])(?:мор[ея]|вода|река|езеро|лодк|кораб|плаж|плува)/i],
+    ['train', /\b(trains?|trams?|bus|station|rails?|journey|travel\w*)\b|(?:^|[^а-я])(?:влак|трамва|автобус|гара|пътува)/i],
+    ['stairs', /\b(stairs?|steps|ladder|lift|elevator|climb\w*|falling)\b|(?:^|[^а-я])(?:стълб|асансьор|падам|падах)/i],
+    ['piano', /\b(pianos?|music|songs?|singing|concert)\b|(?:^|[^а-я])(?:пиано|музик|песен|пеех)/i],
+    ['clock', /\b(clocks?|exams?)\b|(?:^|[^а-я])(?:часовни|закъсн|изпит)/i],
+    ['phone', /\b(phones?|telephone)\b|(?:^|[^а-я])(?:телефон)/i],
+    ['bath', /\b(bath\w*|shower|naked)\b|(?:^|[^а-я])(?:баня|вана|гол )/i],
+    ['tree', /\b(trees?|forest|woods|garden)\b|(?:^|[^а-я])(?:дърв|гора|градин)/i],
+    ['whale', /\b(whales?|fish|flying|flew|sky|birds?|wings?)\b|(?:^|[^а-я])(?:кит |риба|летя|летях|небе|птиц)/i],
+    ['kettle', /\b(kitchen|tea|coffee|cooking|dinner)\b|(?:^|[^а-я])(?:кухн|чай |кафе|вечеря)/i],
+    ['house', /\b(houses?|home|rooms?|doors?|windows?)\b|(?:^|[^а-я])(?:къща|дома|стая|врата|прозор)/i]];
+  /** The painting of a dream with no picture: the one its words speak of, else always the same one for the same dream,
+      and never the same two nights running. */
+  function placeOf(d) {
+    const said1 = ABOUT.find(([name, words]) => ART['place-' + name] && words.test(d.title + ' ' + d.words + ' '));
+    return said1 ? 'place-' + said1[0] : PLACES[(Math.round(dateOf(d.date).getTime() / 86400000) + numberOf(d.uid) % 4 * 3) % PLACES.length];
+  }
   function picture(d, big) {
     const box = h('span', { class: 'pic' + (d.picture === 'drawing' ? ' drawing' : d.picture === 'ready' ? ' own' : '') }), n = numberOf(d.uid);
     box.style.setProperty('--at', -(n % 420) + 'px');
@@ -706,6 +725,8 @@
 
   /** How large a title may stand, by its length and its longest word: the letters are wide. */
   const sizeOf = (t) => { const most = Math.max(...t.split(/\s+/).map((w) => w.length)); return t.length > 56 || most > 14 ? 'longer' : t.length > 30 || most > 10 ? 'long' : null; };
+  /** A title he gave melts; a whole sentence that stands for one is his own voice, in the reading face. */
+  const faceOf = (d) => (whole(d) && d.words.trim().length > 34 ? 'spoken' : null);
   /** Bulgarian words get the Bulgarian shapes of their letters. */
   const langOf = (t) => (/[а-я]/i.test(t) ? 'bg' : null);
 
@@ -763,13 +784,23 @@
       opening();
       const got = S.finding && !find1 ? [] : dreamsOf((d) => !find1 || matches(d, find1)), out = [];
       if (find1 && !got.length && !busy) out.push(art('lampout', 'none'));
-      if (find1) out.push(h('h1', { class: got.length ? 'offscreen' : 'found', 'aria-live': 'polite', text: got.length ? counted(got.length, 'dream', 'dreams') : busy ? 'Looking' : 'Nothing found' }));
+      if (find1) out.push(h('h1', { class: got.length ? 'found few' : 'found', 'aria-live': 'polite', text: got.length ? counted(got.length, 'dream', 'dreams') + ' with “' + S.find.trim() + '”' : busy ? 'Looking' : 'Nothing found' }));
       if (find1 && !S.open && S.state.locked) out.push(behind());
       const lead = S.finding ? null : got.find((d) => !d.shut);
       if (!S.finding && S.open && S.state.locked) out.push(behind());
-      out.push(h('div', { class: 'shelf' }, runs(got).map((d) => Array.isArray(d) ? shutRun(d) : h('button', { type: 'button', class: 'card' + (d === lead ? ' lead' : ''), on: into(d) },
-        picture(d, d === lead), h('span', null, when(d), h('span', { class: 't', lang: langOf(titleOf(d)), text: whole(d) ? d.words.trim() : titleOf(d) }), d === lead && !same(d) && !whole(d) && h('span', { class: 'w', lang: langOf(d.words), text: d.words }),
-          d.picture === 'drawing' && h('span', { class: 'small', text: 'Its picture is being drawn' }), d.waiting && h('span', { class: 'small', text: 'On this device until Rouh is back' }))))));
+      const card = (d) => h('button', { type: 'button', class: 'card' + (d === lead ? ' lead' : ''), on: into(d) },
+        picture(d, d === lead), h('span', null, when(d), h('span', { class: 't ' + (faceOf(d) || ''), lang: langOf(titleOf(d)), text: whole(d) ? d.words.trim() : titleOf(d) }), d === lead && !same(d) && !whole(d) && h('span', { class: 'w', lang: langOf(d.words), text: d.words }),
+          d.picture === 'drawing' && h('span', { class: 'small', text: 'Its picture is being drawn' }), d.waiting && h('span', { class: 'small', text: 'On this device until Rouh is back' })));
+      // One shelf for each month, once there is more than one; the last of a month with nobody beside it takes the whole row.
+      const months = new Map();
+      for (const d of got) { const m = d.date.slice(0, 7); months.set(m, (months.get(m) || []).concat(d)); }
+      for (const [m, those] of months) {
+        if (months.size > 1 && !S.finding) out.push(h('h2', { class: 'month', text: said(m + '-15', { month: 'long', year: m.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' }) }));
+        const shelf = h('div', { class: 'shelf' }, runs(those).map((d) => Array.isArray(d) ? shutRun(d) : card(d)));
+        let beside = 0;
+        for (const one of shelf.children) { if (!one.matches('.card') || one.matches('.lead')) { beside = 0; continue; } beside++; const next = one.nextElementSibling; if (beside % 2 && (!next || next.matches('.shut')) && !S.finding) one.classList.add('alone'); }
+        out.push(shelf);
+      }
       if (!S.finding && !S.all && S.state.count) {
         const next = button('second more', 'Show more', () => work(next, 'Reading', null, async () => { await more(); paint(find1, false); }));
         out.push(next);
@@ -796,8 +827,10 @@
       b.append(h('b', { text: S.open ? counted(n, 'locked dream open', 'locked dreams open') : counted(n, 'locked dream not searched', 'locked dreams not searched') }), h('span', { class: 'go', text: S.open ? 'Lock now' : 'Open' }));
       return b;
     }
-    find.addEventListener('input', () => { S.find = find.value; show(); });
-    const bar = h('label', { class: 'find-wrap' }, icon('find'), find);
+    find.addEventListener('input', () => { S.find = find.value; clear.hidden = !S.find; show(); });
+    const clear = button('clear', [icon('x')], () => { find.value = S.find = ''; show(); find.focus(); }, { 'aria-label': 'Clear' });
+    const bar = h('div', { class: 'find-wrap' }, icon('find'), find, clear);
+    clear.hidden = !S.find;
     S.show = show;
     if (S.state.count) opening();
     setTimeout(show, 0);
@@ -819,21 +852,22 @@
     watch();
     if (d.talked && !t && (!d.locked || S.open)) readTalk(d).then(() => { if (S.view === 'dream' && S.arg.uid === d.uid) draw(); }, () => {});
     const last = t && t.conclusions[t.conclusions.length - 1], can = !d.broken && !d.waiting;
-    const make = S.state.draws.draws && can && (!d.picture || d.picture === 'failed') && button('link', d.picture === 'failed' ? 'Try again' : 'Draw its own picture', (e) => drawIt(e.currentTarget, d, line));
+    const make = S.state.draws.draws && can && (!d.picture || d.picture === 'failed') && button('second small-b', [icon('brush'), d.picture === 'failed' ? 'Draw it again' : 'Draw this dream'], (e) => drawIt(e.currentTarget, d, line));
     const words = d.broken ? 'This one does not open. It may have been damaged where it is kept.' : d.words, few = words.length <= 150;
     const now = d.waiting ? 'Kept on this device until Rouh is back.' : d.picture === 'drawing' ? (arg.kept ? 'Kept. ' : '') + 'Its picture is being drawn, about a minute. You can leave.'
       : d.picture === 'failed' ? (d.why || 'The picture did not come out.').replace(/ Try again\.$/, '') : arg.kept && !d.picture ? 'Kept.' : '';
     return [h('article', { class: 'story' }, pic, h('div', { class: 'wrap opening' },
-      h('div', { class: 'night' }, moon(d.date, true), h('div', null, h('b', null, longDay(d.date)), h('span', null, d.locked && icon('lock'), (d.locked ? 'Locked, under ' : 'Under ') + phaseSaid(phase(dateOf(d.date))))),
-        d.emoji && !/^[🌑-🌙]/u.test(d.emoji) && h('span', { class: 'mark', 'aria-hidden': 'true', text: d.emoji })),
-      h('h1', { class: sizeOf(title), lang: langOf(title), text: title }), line,
-      !same(d) && !whole(d) && h('div', { class: 'dream' + (few ? ' brief' : /^\p{L}/u.test(words) && words.length > 220 ? ' first' : ''), lang: langOf(words), text: words }),
+      h('div', { class: 'night' }, moon(d.date, true), h('div', null, h('b', null, longDay(d.date)), h('span', null, d.locked && icon('lock'), (d.locked ? 'Locked, under ' : 'Under ') + phaseSaid(phase(dateOf(d.date)))))),
+      h('h1', { class: faceOf(d) || sizeOf(title), lang: langOf(title), text: title }), line,
+      !same(d) && !whole(d) && h('div', { class: 'dream' + (few ? ' brief' : /^\p{L}{2}/u.test(words) && words.length > 220 ? ' first' : ''), lang: langOf(words), text: words }),
       h('div', { class: 'asides' }, now && h('p', { class: 'small told', role: 'status', text: now }), make,
-        (same(d) || whole(d)) && can && button('link', 'Write more of it', () => go('edit', { uid: d.uid })))),
+        (same(d) || whole(d)) && can && !bare(d, last) && button('second small-b', [icon('words'), 'Write more of it'], () => go('edit', { uid: d.uid, more: true })))),
       can && chapter(d, t, last))];
   };
+  /** A dream of a few words: there is more to remember before there is anything to explore. */
+  const bare = (d, last) => !last && !d.talked && !d.broken && d.words.trim().length <= 34;
   /** Whether a dream is no more than its own title: it is not said twice. */
-  const same = (d) => { const bare = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return !d.broken && bare(d.words) === bare(titleOf(d)); };
+  const same = (d) => { const plain = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return !d.broken && plain(d.words) === plain(titleOf(d)); };
   /** A sentence that has no title yet is its own title, all of it. */
   const whole = (d) => !d.title && !d.broken && d.words.trim().length > 0 && d.words.trim().length <= 90 && !/\n/.test(d.words.trim());
   /** The picture comes from where it stood in the list. */
@@ -848,6 +882,9 @@
   function chapter(d, t, last) {
     const door = h('div', { class: 'foot-land', 'aria-hidden': 'true' }, h('img', { src: ART.door, alt: '', loading: 'lazy' }));
     if (last) return h('section', { class: 'chapter' }, h('div', { class: 'wrap' }, conclusion(t), h('div', { class: 'more-talk' }, button('main', 'Go on exploring', () => explore(d)))), door);
+    if (bare(d, last)) return h('section', { class: 'chapter' }, h('div', { class: 'wrap' }, h('h2', { text: 'What else was there?' }),
+      h('p', { class: 'lede', text: 'A place, a face, a colour, how it felt. One more line is enough.' }),
+      button('main', 'Write more of it', () => go('edit', { uid: d.uid, more: true })), button('link', 'Explore it as it is', () => explore(d))), door);
     return h('section', { class: 'chapter' }, h('div', { class: 'wrap' }, h('h2', { text: d.talked ? 'You began to explore it' : 'What does it stand for?' }),
       h('p', { class: 'lede', text: d.talked ? 'Your answers are kept. Go on where you stopped.' : 'Rouh asks, one question at a time, what these things are in your own life.' }),
       button('main', d.talked ? 'Go on exploring' : 'Explore this dream', () => explore(d))), door);
@@ -856,7 +893,7 @@
   /** What he sees in it. `here`: said in the chat itself. */
   function conclusion(t, here) {
     const last = t.conclusions[t.conclusions.length - 1], before = t.conclusions.slice(0, -1).reverse();
-    return h('section', { class: 'concl' }, h('h2', { text: 'What you see in it now' }), h('p', { lang: langOf(last.said), text: last.said }),
+    return h('section', { class: 'concl' }, h('h2', { text: 'What it means to you' }), h('p', { lang: langOf(last.said), text: last.said }),
       here && h('p', { class: 'small', text: 'Kept with your dream.' }),
       !here && before.length > 0 && h('details', null, h('summary', null, counted(before.length, 'earlier conclusion', 'earlier conclusions'), icon('down')),
         before.map((c) => h('div', { class: 'old' }, h('span', { class: 'small', text: longDay(dayOf(new Date(c.at * 1000))) }), h('p', { text: c.said })))));
@@ -892,7 +929,7 @@
     S.state.locked++; S.talks.delete(d.uid);
     if (S.open) { Object.assign(d, { locked: true, sealed: got.sealed, rev: got.rev }); go('dream', { uid: d.uid }); }
     else { put(shutRow(d.uid, d.date, d.savedAt)); go('stories'); }
-    toast('Locked. ' + (got.copies ? 'Backups made before now can still hold it as it was, for about ' + got.copies + '.' : 'Backups made before now can still hold it as it was.'), null, 12000);
+    toast('Locked. ' + (got.copies ? 'Older backups keep a readable copy for about ' + got.copies + '.' : 'Older backups may keep a readable copy.'), null, 12000);
   }
   async function unlockIt(b, d) {
     work(b, 'Opening', null, async () => {
@@ -963,6 +1000,7 @@
     requestAnimationFrame(tall);
     const words = wordsBox(d.words, '', (v) => change({ words: v }));
     words.classList.add('whole');
+    if (arg.more) requestAnimationFrame(() => { words.focus(); words.setSelectionRange(words.value.length, words.value.length); });
     const pic = picture(was);
     pic.classList.add('over');
     return [pic, h('article', { class: 'wrap edit' }, title,
@@ -1090,7 +1128,10 @@
       if (!t || !t.turns.length || t.turns[t.turns.length - 1].by === 'me') step(''); else paint(false);
       dress2();
     }, 0);
-    return [art('chairs', 'chairs'), h('div', { class: 'talk' }, h('div', { class: 'about' }, h('h1', { lang: langOf(titleOf(d)), text: titleOf(d) }), h('p', { class: 'small', text: 'To get to know yourself; it is not therapy. All of it is kept, so stop whenever you like.' })),
+    const chairs = art('chairs', 'chairs');
+    P.classList.remove('past');
+    new IntersectionObserver((seen) => { if (S.view === 'explore') P.classList.toggle('past', !seen[seen.length - 1].isIntersecting); }, { rootMargin: '-90px 0px 0px' }).observe(chairs);
+    return [chairs, h('div', { class: 'talk' }, h('div', { class: 'about' }, h('h1', { lang: langOf(titleOf(d)), text: titleOf(d) }), h('p', { class: 'small', text: 'A way to know yourself, not therapy. All of it is kept, so stop whenever you like.' })),
       said, line, row)];
   };
 
@@ -1268,7 +1309,7 @@
     auto.checked = st.auto;
     return [h('section', { class: 'wrap set' }, h('h1', { text: 'Settings' }),
       h('section', { class: 'part' }, h('h2', { text: 'Picture style' }), draws ? [had.length > 1 && h('div', { class: 'strip', 'aria-hidden': 'true' }, had.map((d) => { const p = picture(d); p.classList.add('tiny'); return p; })),
-        h('label', { for: 'style', class: 'lede', text: 'Every new dream is drawn like this. The pictures you have stay as they are.' }), box, line, h('div', { class: 'acts' }, save, first),
+        h('label', { for: 'style', class: 'lede', text: 'Every new dream is drawn like this. The pictures you have stay as they are.' }), h('details', { class: 'fold', on: { toggle: tall } }, h('summary', null, 'The words that describe the style', icon('down')), box, h('div', { class: 'acts' }, save, first)), line,
         h('label', { class: 'tick', for: 'auto' }, auto, 'Give each dream a picture by itself, except locked ones')]
         : h('p', { class: 'lede', text: 'There is no picture server here, so each dream keeps a painted place of the night land. One is added in Rouh’s Settings, under Models.' })),
       h('section', { class: 'part' }, h('h2', { text: 'Locked dreams' }), lockPart()),
@@ -1353,9 +1394,9 @@
       });
     } } },
       h('input', { type: 'text', name: 'username', autocomplete: 'username', value: 'Dream journal', class: 'offscreen', tabindex: '-1', 'aria-hidden': 'true', readonly: true }),
-      h('label', { for: 'pass1', text: 'PIN' }), one, letters, h('label', { for: 'pass2', text: 'The same again' }), two, line, go2);
+      h('label', { for: 'pass1', text: 'PIN' }), one, letters, h('label', { for: 'pass2', text: 'Type it again' }), two, line, go2);
     return [h('section', { class: 'wrap told-to' }, h('h1', { text: a.first ? 'Choose a PIN for your locked dreams' : 'Choose a new PIN' }),
-      h('p', { class: 'lede', text: '4 digits or more. ' + (a.first ? backSaid() : 'Longer is safer.') }), form, a.first && h('p', { class: 'small', text: 'To let you back in, Rouh keeps a spare key on its own machine, apart from your dreams and its backups. Whoever took over that whole machine could use it, or work out a short PIN.' }),
+      h('p', { class: 'lede', text: '4 digits or more. ' + (a.first ? backSaid() : 'Longer is safer.') }), form, a.first && h('details', { class: 'fold' }, h('summary', null, 'Who else could open them?', icon('down')), h('p', { class: 'small', text: 'To let you back in, Rouh keeps a spare key on its own machine, apart from your dreams and their backups. Only somebody who took over that whole machine could use it, or work out a short PIN.' })),
       button('link dimmer', a.first ? 'Back' : a.forgot ? 'Not now' : 'Cancel', () => { NEW.then = null; if (a.first) {
         if (S.draft && !a.back) { S.draft = Object.assign({}, S.draft, { locked: false }); holdDraft(); }
         const b = a.back || { view: 'tonight' };
