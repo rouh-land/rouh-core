@@ -6,6 +6,87 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.43.0 - 31 December 2026
+
+Commit `c4cd40bb91af`. Changes the database: a Rouh saves a copy of it first.
+
+- Dream journal: dreams can be spoken, get a picture and a title, and can be explored in a chat
+
+## Rouh 1.42.0 - 31 December 2026
+
+Commit `6ac348a6f6b5`. Changes the database: a Rouh saves a copy of it first.
+
+- Active: an x on every run and chat of an opened group, with Undo, and a list to put them back
+
+## Rouh 1.41.0 - 31 December 2026
+
+Commit `1784c7773882`. Changes the database: a Rouh saves a copy of it first.
+
+- Dream journal: a PIN of 4 digits or more opens it, and it is drawn inside Rouh
+
+## Rouh 1.40.5 - 31 December 2026
+
+Commit `3fe6182a6402`.
+
+- Touch ID opens the dream journal inside Rouh for Mac
+
+## Rouh 1.40.4 - 31 December 2026
+
+Commit `d303db616b84`.
+
+- Active's clearer look: a job's name in the phone's list has its old width again
+
+## Rouh 1.40.3 - 31 December 2026
+
+Commit `ca426d4776b6`.
+
+- Docs: the machine we recommend comes before the least it starts on, and how to stop, start and restart on Linux
+
+## Rouh 1.40.2 - 31 December 2026
+
+Commit `34031de37254`.
+
+- Active in its clearer look: every job has its bar under the picture, and names have more room
+
+## Rouh 1.40.1 - 31 December 2026
+
+Commit `3300a384d8d4`.
+
+- Far fewer alerts: a finished job says Done, the optional thing is a second paragraph, and each is told in one place
+- Evolving: a calm screen while Rouh is away, and a tag that stays and says what is changing
+
+## Rouh 1.40.0 - 31 December 2026
+
+Commit `969c13d41cb4`. Changes the database: a Rouh saves a copy of it first.
+
+- Active: finished jobs a chat has moved past leave its rows by themselves
+- Recovery page: a photo sent to Rouh while it is away is told that Rouh is away, never that it is too big
+- Updates: a look at the update's record no longer writes an older copy over a release that just went live
+- Files: a photo attached while Rouh restarts waits and goes up by itself, and never shows a bare number
+
+## Rouh 1.39.2 - 31 December 2026
+
+Commit `e1e66635e8b7`.
+
+- Active: the bar's two count pills on the open menu's list too, and "N more below" is gone
+
+## Rouh 1.39.1 - 31 December 2026
+
+Commit `91ee234d78e9`.
+
+- Rouh: take out "What changed in a rewritten text" (draft_diff), rejected by the owner
+- Rouh: take out "All the dates of a plan in your calendar at once" (dates_all), rejected by the owner
+
+## Rouh 1.39.0 - 31 December 2026
+
+Commit `823031e19be4`. Changes the database: a Rouh saves a copy of it first.
+
+- A job's report is given once: what is new after it is a short update, or nothing
+- The stack test opens the dream journal and sees that it takes only sealed dreams
+- A dream journal only the person can open: written with nothing unlocked, read with Face ID or a passphrase
+- Updates: a Rouh's own page address beside a release's new one no longer stops the update
+- Changelog: Rouh 1.38.0 [skip ci]
+
 ## Rouh 1.38.0 - 31 December 2026
 
 Commit `efbef762e0d1`. Changes the database: a Rouh saves a copy of it first.
