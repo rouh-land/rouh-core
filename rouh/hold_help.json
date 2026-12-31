@@ -32701,20 +32701,6 @@
    "area": "chat",
    "where": "under an answer that gives somebody's phone number or email"
   },
-  "n87-route": {
-   "at": [
-    ".apt-route"
-   ],
-   "name": "Open the whole way on the map",
-   "own_name": true,
-   "say": "Opens Google Maps in a new tab with the answer's addresses as stops, in the order they are written. You can change the order there.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "See the way between the places of a plan",
-   "area": "chat",
-   "where": "under a plan with two or more street addresses"
-  },
   "n87-until": {
    "at": [
     ".hou-until_typed-go"

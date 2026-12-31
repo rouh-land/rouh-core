@@ -12326,28 +12326,6 @@
     "rouh/hold_help.json"
    ]
   },
-  "n87-route-map": {
-   "name": "The way between the places",
-   "what": "When an answer plans a day or a round of errands with two or more street addresses, one press opens the whole way, in that order, on the map.",
-   "switch": "route_map",
-   "signals": {
-    "events": {
-     "opened": "You opened the way between an answer's places"
-    }
-   },
-   "files": [
-    "rouh/first_apt.py",
-    "rouh/web/first_apt.py",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app/new_here.js",
-    "rouh/static/app/new_here_*.js",
-    "rouh/static/app/globals.d.ts",
-    "rouh/static/app.css",
-    "rouh/hold_help.json"
-   ]
-  },
   "n87-phone-here": {
    "name": "Set up Telegram on your phone",
    "what": "At a computer, one press on Telegram's page shows a code your phone's camera opens, so the token is copied and pasted on the one device that has Telegram.",

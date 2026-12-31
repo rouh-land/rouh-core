@@ -5,11 +5,11 @@ Built by the nightly feature run, task 94, for the person's guidance: "Improve R
 better experience in hte first hour. Wording, connections, guidance, usefulness, becoming one with rouh etc."
 Connections say Connected in plain words, send a set-up's steps to whoever can do them, and say which device
 is the easier one. An answer that left somebody out, went over the budget, planned two things at once or gave a
-made-up address says so. A contact and a day's way come out of an answer with one press, and the message box
-counts days, hours, quarters and tax.
+made-up address says so. A contact comes out of an answer with one press, and the message box counts
+days, hours, quarters and tax.
 
-One of the twenty, when to start so as to be ready in time (`ready_by`), was rejected by the person and taken out
-on 31 December 2026.
+Two of the twenty, when to start so as to be ready in time (`ready_by`) and the way between an answer's places
+(`route_map`), were rejected by the person and taken out on 31 December 2026.
 
 The page is told which are on in `#rouhFirstApt` (`for_page`) and reports each use through
 ``POST /api/first-apt`` (`rouh/web/first_apt.py`). The work is the page's own (app/new_here.js,
@@ -35,7 +35,6 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     # You ask for it.
     "steps_send": ("Send the steps to whoever helps you", ("sent",)),
     "card_save": ("Save a contact from an answer", ("saved",)),
-    "route_map": ("The way between the places", ("opened",)),
     "phone_here": ("Set up Telegram on your phone", ("opened",)),
     # Changes how you work.
     "until_typed": ("Type how long until a date, and get the days", ("written",)),
@@ -107,8 +106,6 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("steps_send", "sent", who=who, detail=detail)
     elif switch == "card_save" and event == "saved":
         evolution.used("card_save", "saved", who=who, detail=detail)
-    elif switch == "route_map" and event == "opened":
-        evolution.used("route_map", "opened", who=who, detail=detail)
     elif switch == "phone_here" and event == "opened":
         evolution.used("phone_here", "opened", who=who, detail=detail)
     elif switch == "until_typed" and event == "written":

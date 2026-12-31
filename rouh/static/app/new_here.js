@@ -14153,7 +14153,7 @@ if (['desk_first', 'steps_send', 'phone_here'].some(aptOn) && $('settingsView'))
   [400, 1500, 4000].forEach(function (ms) { window.setTimeout(look, ms); });
 }());
 
-/* --- answers: left_out, over_budget, slots_clash, sample_said, card_save, route_map --- */
+/* --- answers: left_out, over_budget, slots_clash, sample_said, card_save --- */
 
 /** A line under an answer that says what the page noticed, with a press that writes to Rouh.
  * @param {Element} turn @param {string} name @param {string} says @param {string} press @param {string} words */
@@ -14367,22 +14367,6 @@ function aptCards(all) {
   }).join('\r\n') + '\r\n';
 }
 
-/** The street addresses of an answer in the order they come. @param {string[]} lines */
-function aptPlaces(lines) {
-  /** @type {string[]} */
-  var out = [];
-  lines.forEach(function (line) {
-    EXA_PLACE.lastIndex = 0;
-    var m;
-    while ((m = EXA_PLACE.exec(line))) {
-      var words = m[0].replace(/[\s,.]+$/, '');
-      if (/\s(?:Way|Row|Close|Place|Court|Drive|Square|Highway)$/.test(words) && !/,/.test(words) || /\b(?:in|since|by|until)\s$/i.test(line.slice(0, m.index))) continue;
-      if (out.indexOf(words) < 0) out.push(words);
-    }
-  });
-  return out;
-}
-
 /** @param {number} mins */
 function aptLong(mins) {
   var h = Math.floor(mins / 60), m = Math.round(mins % 60);
@@ -14426,18 +14410,6 @@ function aptDress() {
         a.download = (cards.length === 1 ? cards[0].name.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) : 'Contacts from Rouh') + '.vcf';
         a.addEventListener('click', function () { aptUsed('card_save', 'saved', String(cards.length)); });
         aptOut(body).appendChild(a);
-      }
-    }
-    if (aptOn('route_map') && !turn.querySelector('.apt-route') && /\b(?:plan|route|way|day|errands?|visit|tour|walk|stops?|itinerary|trip|round|order|drive|deliver\w*)\b|план|маршрут|обиколка|разходка/i.test(asked)) {
-      var places = aptPlaces(lines), most = narrow() ? 5 : 10, some = places.slice(0, most);
-      if (places.length >= 2) {
-        var way = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small fai-text apt-route', places.length > most ? 'Open the way to the first ' + most : 'Open the whole way on the map'));
-        way.href = 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(some[0]) + '&destination=' + encodeURIComponent(some[some.length - 1])
-          + (some.length > 2 ? '&waypoints=' + encodeURIComponent(some.slice(1, -1).join('|')) : '');
-        way.target = '_blank';
-        way.rel = 'noopener noreferrer';
-        way.addEventListener('click', function () { aptUsed('route_map', 'opened', String(some.length)); });
-        aptOut(body).appendChild(way);
       }
     }
     var next = turn.nextElementSibling;
