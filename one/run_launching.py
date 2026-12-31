@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from . import agents, billing, codex_signin, codexhome, sealed, subscriptions
+from .documents import CutOff
 from .run_words import RunError
 from .views import ENDED
 
@@ -66,8 +67,41 @@ class RunLaunching:
 
     # -- starting ----------------------------------------------------------------------
 
+    #: How long to wait before each new try at a start a signal cut off, in seconds. Longer in all than
+    #: this program takes to notice it is being stopped, so a restart finds the run still queued.
+    START_AGAIN = (3.0, 10.0, 20.0)
+
     def launching(self, run_id: str) -> bool:
         return run_id in self._launching
+
+    async def _start_one(self, run_id: str, **how: Any) -> bool:
+        """One run started, tried again when a signal cut its preparing off. False when this program
+        is going away, and the run is left as it is for the next one to start.
+
+        On 25, 30 and 31 December 2026 four jobs were lost here: a deploy restarted the program while
+        ``worktree-add`` was making their checkout, the signal ended that first, and what was
+        restarting was written down as "failed-to-start", an end nothing starts again. A run nothing
+        was said to have ended is started by the scheduler, or carried on (`adopt_all`), as it
+        comes back.
+        """
+        for wait in (*self.START_AGAIN, None):
+            run = self._run(run_id)
+            try:
+                if run["kind"] == "shell":
+                    await self._launch_shell(run)
+                else:
+                    await self._launch_agent(run, **how)
+                return True
+            except Exception as exc:
+                if not self.p.going and (wait is None or not isinstance(exc, CutOff)):
+                    raise
+                log.warning("run %s was cut off while it was being started (%s)", run_id, exc)
+            if not self.p.going:
+                await asyncio.sleep(wait or 0)
+            if self.p.going:
+                log.warning("run %s is left for the program that comes back to start", run_id)
+                return False
+        return False
 
     async def launch(self, run_id: str, *, resume: bool = False, prompt: str | None = None,
                      codex_session: str | None = None, fresh: bool = False) -> None:
@@ -86,16 +120,15 @@ class RunLaunching:
         self._session_seen.discard(run_id)
         self._launching.add(run_id)
         try:
-            run = self._run(run_id)
-            if run["kind"] == "shell":
-                await self._launch_shell(run)
-            else:
-                await self._launch_agent(run, resume=resume, prompt=prompt,
-                                         codex_session=codex_session, fresh=fresh)
+            await self._start_one(run_id, resume=resume, prompt=prompt,
+                                  codex_session=codex_session, fresh=fresh)
         except Exception as exc:
             log.exception("run %s could not start", run_id)
             self.list.append("run.ended", run=run_id, body={
-                "how": "failed-to-start", "code": None, "why": f"{type(exc).__name__}: {exc}"[:600]})
+                # ``ok`` false is what has Rouh say it in the chat that asked (`rouh/one_jobs.py`,
+                # ``cut_short``). Until 31 December 2026 it was left out here, and every start that
+                # failed was a silence.
+                "how": "failed-to-start", "code": None, "ok": False, "why": f"{type(exc).__name__}: {exc}"[:600]})
             self._never_heard(run_id)
             run = self.views.runs.get(run_id)
             if run is not None:

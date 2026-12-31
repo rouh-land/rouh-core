@@ -31,7 +31,7 @@ from .own_chats import (
     recall_and_save_apart, simple_chat_is_plain,
 )
 from .own_dreams import dream_page_talks_only_to_itself, dreams_are_only_ever_kept_sealed, the_way_back_needs_both_proofs
-from .own_jobs import codex_only_on_their_words, hand_over_at_once, tools_have_short_lines
+from .own_jobs import a_start_is_said_only_once_seen, codex_only_on_their_words, hand_over_at_once, tools_have_short_lines
 from .own_mail import (  # noqa: F401 - kept under their old names here
     _LOCAL_SAMPLES, contacts_read_only_shared_comments, no_local_addresses_in_mail)
 from .own_notices import (
@@ -68,6 +68,10 @@ _own(django_check, "Django's own checks pass", "Django finds nothing wrong with 
 
 _own(migrations_agree, "the models and the migrations agree",
      "no model has a change its migrations do not have", needs_db=True)
+
+_own(a_start_is_said_only_once_seen, "a job is said to have started only once it was seen running",
+     "a start that is running, queued, still being set up, failed or taken through a restart is each answered "
+     "as what it is, one request never becomes two jobs, and a failed start is told in the chat")
 
 _own(build_checks, "the checks every change passes, that run its code",
      "the checks of rouh/buildchecks.py that run the change's own code, on this copy of it: the page's "

@@ -94,6 +94,8 @@ class Program:
         self.codex_signin = CodexSignIn(settings, tell=lambda text: self.tell(None, text, reason="codex-signin"))
         self.pairing = Pairing()
         self.phone = phone if phone is not None else Phone(settings.telegram)
+        #: Set as this program begins to stop: a run being started now is left for the next one.
+        self.going = False
         self.runs = Runs(self)
         self.scheduler = Scheduler(self, meter=meter)
         self.transcripts = Transcripts(self)
@@ -200,6 +202,7 @@ class Program:
         sd_notify("READY=1")
 
     async def stop(self) -> None:
+        self.going = True
         sd_notify("STOPPING=1")
         with contextlib.suppress(Exception):
             await self.door.close()

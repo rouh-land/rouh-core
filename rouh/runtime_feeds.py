@@ -22,7 +22,7 @@ import logging
 import time
 
 from . import (clock, conflicts, conversations, costs, events, one_deploy, one_heard, one_queue, one_version, owning,
-               runs, self_update)
+               runs, self_update, start_check)
 from .config import config
 from .tree import build_tree, empty_tree
 
@@ -719,7 +719,7 @@ class OneFeed:
         open, whether its work landed, whether its last turn ended well, and why it ended
         (`runs.task_row`)."""
         return {"terminal": run.get("terminal"), "landed": run.get("landed"),
-                "saved": run.get("saved"), "ended_why": run.get("ended_why"),
+                "saved": run.get("saved"), "ended_why": start_check.ended_why(run),
                 "succeeded_at": run.get("succeeded_at")}
 
     @classmethod

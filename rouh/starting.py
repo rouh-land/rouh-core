@@ -67,10 +67,12 @@ import asyncio
 import contextlib
 import json
 import logging
+import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Sequence
 
-from . import events, modeldefaults, objects, owning, runs, saving, workspace_repo
+from . import events, modeldefaults, objects, owning, runs, saving, start_check, workspace_repo
+from .one_client import NOT_RUNNING, OneUnavailable
 
 log = logging.getLogger("rouh.starting")
 
@@ -220,7 +222,7 @@ class Preset:
     #: The crew's worker profile, when this preset has one of its own.
     profile: str = ""
     #: The line the card shows while it starts.
-    detail: str = "started"
+    detail: str = "being set up"
     #: What the model is told when the program took it, and when the crew did.
     note_one: str = ""
     note_crew: str = ""
@@ -248,7 +250,7 @@ PRESETS: dict[str, Preset] = {
         policy="auto",
         profile="assistant",
         compose=_assistant_brief,
-        note_one="Started as a run of the one program.",
+        note_one="It is a run of the one program.",
         note_crew="",
     ),
     "delegate_task": Preset(
@@ -260,7 +262,7 @@ PRESETS: dict[str, Preset] = {
         # feature, it is a hang (Petar, 19 November 2026: the job modes nobody
         # used went, and this one was only ever a way to become a run of it).
         policy="one",
-        note_one=("Started as a run of the one program: your assistant, working on this "
+        note_one=("It is a run of the one program: your assistant, working on this "
                   "server, which may use sudo."),
         note_crew="",
     ),
@@ -270,7 +272,7 @@ PRESETS: dict[str, Preset] = {
         space="rouh",
         policy="self",
         detail="changing Rouh itself",
-        note_one=("Started as a run of the one program, in its own checkout of your code. "
+        note_one=("It is a run of the one program, in its own checkout of your code. "
                   "It commits only once it has proved the change, lands it on main through "
                   "land.sh when it finishes, and you are restarted onto it at once, with "
                   "nobody asked. Do not call deploy_myself for it."),
@@ -589,6 +591,8 @@ async def start(*, brief: str, title: str = "", preset: str = "",
                                         boxes=boxes, held=held)
         if run_id:
             took, note = ONE, (spec.note_one if spec is not None else "")
+            if start_check.LOOK.get() and not held.get("why"):
+                start_check.looking(run_id)
         elif one_fields:
             raise CannotStart("This run can only be a run of the one program, and the program "
                               "would not take it. Nothing was started.")
@@ -667,10 +671,28 @@ async def start(*, brief: str, title: str = "", preset: str = "",
         queued = {"queued_because": held["why"],
                   **({"queued_behind": behind} if behind else {})}
         note = " ".join(x for x in (one_queue.held_words(said, run_id, held["why"], behind), note) if x)
+    elif start_check.LOOK.get():
+        # Whoever is told of this start is told what is true of it: seen running, queued, still being
+        # set up, or, as a failure, not started (`rouh/start_check.py`, Petar, 31 December 2026).
+        seen = await _look(run_id, took, one, crew)
+        if seen.state == start_check.FAILED:
+            raise CannotStart(f"The job \"{said}\" did NOT start: {seen.why}. It is not running and nothing "
+                              f"was done. Its record is run {run_id}. Tell the person so plainly now; "
+                              "never say that it started.")
+        status = seen.state
+        if seen.state == start_check.QUEUED:
+            from . import one_queue
+
+            queued = {"queued_because": seen.why, **({"queued_behind": seen.behind} if seen.behind else {})}
+            words = one_queue.held_words(said, run_id, seen.why, seen.behind)
+        else:
+            words = start_check.SEEN if seen.state == start_check.RUNNING else start_check.NOT_YET
+        note = " ".join(x for x in (words, note) if x)
     if emit is not None:
         await emit({"type": "task", "id": run_id, "status": "starting", "title": said,
-                    "detail": (f"Queued - {held['why']}"[:160] if queued else
-                               spec.detail if spec is not None else "started"),
+                    "detail": (f"Queued - {queued['queued_because']}"[:160] if queued else
+                               "at work" if status == start_check.RUNNING else
+                               spec.detail if spec is not None else "being set up"),
                     "mode": took, "kind": kind, "model": model, "agent": agent or "claude",
                     **expected})
     return {"id": run_id, "status": status, "title": said, "mode": took,
@@ -719,6 +741,65 @@ def reported_where(chat: str) -> str:
     model must not promise to come back with the result then: nothing would.
     """
     return REPORTED_HERE if runs.hears_back(chat) else REPORTED_ON_THE_RUN
+
+
+async def _look(run_id: str, took: str, one: Any, crew: Any) -> start_check.Seen:
+    """How the run just started is, looked at now: a run of the program until it is up, a worker here once
+    its window has had a moment to die in."""
+    if took == ONE:
+        seen = start_check.Seen(start_check.STARTING)
+        try:
+            seen = await start_check.seen_started(one, run_id)
+        finally:
+            start_check.answered(run_id, seen.state == start_check.FAILED)
+        return seen
+    try:
+        await asyncio.sleep(1.0)
+        await crew.reconcile()
+        mate = await asyncio.to_thread(crew.get, run_id)
+    except Exception:  # noqa: BLE001 - not known is said as not known
+        log.warning("worker %s could not be looked at", run_id, exc_info=True)
+        return start_check.Seen(start_check.STARTING)
+    state = str(getattr(mate, "status", "") or "")
+    if mate is None or state in ("failed", "lost", "killed"):
+        return start_check.Seen(start_check.FAILED, "its worker ended as soon as it was started")
+    return start_check.Seen(start_check.RUNNING)
+
+
+#: How long a program that does not answer a start is waited for: a restart of it takes about 15 seconds.
+ASK_AGAIN = 40.0
+
+
+async def _asked_once(one: Any, fields: dict) -> dict:
+    """The program's answer to a start, through a restart of it, and never two runs for one request.
+
+    A connection lost says nothing of whether the request was written down, so before it is sent again
+    the program's own list is read for it (`start_check.find_asked`)."""
+    began = time.time()
+    until = time.monotonic() + ASK_AGAIN
+    sent = False
+    while True:
+        try:
+            return await one.ask("start", **fields) or {}
+        except OneUnavailable as exc:
+            if not getattr(one, "device_id", None):
+                raise  # never once there since Rouh started: this machine has none, or it is not paired
+            lost, sent = exc, sent or str(exc) != NOT_RUNNING
+        while True:
+            if time.monotonic() > until:
+                if not sent:
+                    raise lost
+                raise CannotStart("The program that runs jobs took the request and has not answered since, so it "
+                                  "is NOT known whether the job started. Look with check_tasks before starting it "
+                                  "again, and say plainly what you find.")
+            await asyncio.sleep(1.5)
+            there = await start_check.find_asked(one, str(fields.get("title") or ""), began)
+            if there:
+                log.warning("the start of %r was taken though its answer was lost (%s): run %s",
+                            fields.get("title"), lost, there)
+                return {"run": there}
+            if there is not None:
+                break  # it answers, and has no such run: asked again
 
 
 def _the_program_first(spec: Preset | None, policy: str) -> bool:
@@ -776,7 +857,9 @@ async def _ask_the_program(one: Any, brief: str, title: str, where: dict,
                            "boxes": [{"number": b["number"], "name": b["name"]}
                                      for b in boxes["boxes"]]}
     try:
-        got = await one.ask("start", **fields)
+        got = await _asked_once(one, fields)
+    except CannotStart:
+        raise
     except Exception as exc:
         if agent == "codex":
             raise CannotStart(str(exc)) from exc

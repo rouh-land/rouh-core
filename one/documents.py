@@ -66,6 +66,11 @@ class DocumentsError(RuntimeError):
     pass
 
 
+class CutOff(DocumentsError):
+    """What was being done as the run's user was ended by a signal from outside before it answered:
+    a restart of this program, nearly always. Nothing is wrong with the work itself."""
+
+
 class Documents:
     def __init__(self, settings: Settings) -> None:
         self.s = settings
@@ -182,8 +187,9 @@ class Documents:
             raise DocumentsError(f"{args[0]} took longer than {timeout:.0f} seconds")
         lines = [line for line in out.decode("utf-8", "replace").splitlines() if line.strip()]
         if not lines:
-            raise DocumentsError(f"{args[0]} said nothing (exit {proc.returncode}): "
-                                 f"{err.decode('utf-8', 'replace').strip()[:400]}")
+            wrong = CutOff if (proc.returncode or 0) < 0 else DocumentsError
+            raise wrong(f"{args[0]} said nothing (exit {proc.returncode}): "
+                        f"{err.decode('utf-8', 'replace').strip()[:400]}")
         try:
             return json.loads(lines[-1])
         except ValueError:
@@ -221,9 +227,13 @@ class Documents:
         branch = str(again["pushed"]) if resume else self.branch_for(run_id, title)
         base = f"origin/{branch}" if resume else None
         got = await self._worktree(sp, path, branch, base)
-        if not got.get("ok") and "already exists" in str(got.get("reason")):
-            # A run carried on after its checkout was removed: its old folder,
-            # or its branch, may still be taken. A fresh one.
+        for _ in range(2):
+            if got.get("ok") or not any(taken in str(got.get("reason"))
+                                        for taken in ("already exists", "already registered")):
+                break
+            # A run carried on after its checkout was removed, or one whose
+            # checkout a restart cut off half made: its old folder, or its
+            # branch, or both, may still be taken. A fresh one.
             extra = secrets.token_hex(2)
             if resume or "a branch named" not in str(got.get("reason")):
                 # Only when the folder is what is taken: the conversation is kept under the

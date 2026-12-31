@@ -284,5 +284,5 @@ def for_model(minutes: int | None, month: dict | None) -> str:
     if not minutes or not month:
         return ""
     return (f"This build should take {words(minutes)}, judged from its request and how the last "
-            f"{month['count']} builds went. Say that in one short sentence when you say it started, "
+            f"{month['count']} builds went. Say that in one short sentence when you say how the job is, "
             "and promise nothing more exact.")

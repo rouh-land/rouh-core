@@ -471,7 +471,7 @@ class Listener:
             (f"- Everybody in {where} reads that answer, so put nothing in it that is ‹his› alone: "
              "nothing from ‹his› own direct messages, ‹his› mail or ‹his› private notes." if public else
              "- Only ‹he› reads that answer."),
-            "- If it goes to a background job, say in your answer that it has started.",
+            "- If it goes to a background job, say in your answer how the job is, as its answer says: started, queued, or not started and why.",
             "- If you cannot tell what ‹he› wants, ask ‹him› in your answer. Never guess at something "
             "that cannot be undone.",
             "",

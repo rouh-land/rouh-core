@@ -185,3 +185,64 @@ def tools_have_short_lines() -> None:
     missing = sorted({t.name for t in entries} - named)
     expect(not missing, f"tools missing from the catalogue: {missing[:5]}")
     expect(toolsearch.shorten(first).count("incubator_") >= 8, "the names-only list lost a family's names")
+
+
+def a_start_is_said_only_once_seen() -> None:
+    """‹owner›, 31 December 2026: "You shouldn't tell me something started if you haven't checked that it's
+    actually running." A job died as its checkout was being made, and its chat had said it was starting
+    (`rouh/start_check.py`)."""
+    import asyncio
+
+    from rouh import one_jobs, start_check, starting
+    from rouh.one_client import OneUnavailable
+
+    class Program:
+        """The one program, as it answers one look after another; a start is lost `lost` times."""
+        device_id = "rouh-1"
+
+        def __init__(self, *states, lost: int = 0, kept: bool = False) -> None:
+            self.states, self.lost, self.kept, self.starts = list(states), lost, kept, 0
+
+        async def ask(self, t, **fields):
+            if t == "start":
+                self.starts += 1
+                if self.lost:
+                    self.lost -= 1
+                    raise OneUnavailable("The one program closed the connection.")
+                return {"run": "aaaa1111"}
+            if t == "runs":
+                return {"runs": [{"id": "bbbb2222", "title": "Four stories", "by": "rouh-1",
+                                  "requested_at": "2999-01-01T00:00:00.000Z"}] if self.kept else []}
+            state = self.states.pop(0) if len(self.states) > 1 else self.states[0]
+            if isinstance(state, Exception):
+                raise state
+            return {"run": state}
+
+    def look(*states, most: float = 0.3):
+        return asyncio.run(start_check.seen_started(Program(*states), "aaaa1111", most))
+
+    every, start_check.EVERY = start_check.EVERY, 0.01
+    try:
+        for states, state in (
+                (({"state": "queued"}, {"state": "starting"}, {"state": "working"}), start_check.RUNNING),
+                ((OneUnavailable("away"), {"state": "queued"}, {"state": "idle"}), start_check.RUNNING),
+                (({"state": "queued"},), start_check.STARTING),
+                (({"state": "starting"},), start_check.STARTING),
+                (({"state": "queued", "queued_because": "another run works there"},), start_check.QUEUED),
+                (({"state": "queued"}, {"state": "failed", "ended_why": "x"}), start_check.FAILED)):
+            got = look(*states)
+            expect(got.state == state, f"a run that went {states} was answered {got.state}, not {state}")
+        cut = look({"state": "failed", "ended_why": "DocumentsError: worktree-add said nothing (exit -15): "})
+        expect("Error" not in cut.why and "exit" not in cut.why, f"the reason is not in plain words: {cut.why!r}")
+
+        taken = Program(lost=1, kept=True)
+        got = asyncio.run(starting._asked_once(taken, {"title": "Four stories"}))
+        expect(got == {"run": "bbbb2222"} and taken.starts == 1, f"a start whose answer was lost was asked twice: {got}")
+        dropped = Program(lost=1)
+        got = asyncio.run(starting._asked_once(dropped, {"title": "Four stories"}))
+        expect(got == {"run": "aaaa1111"} and dropped.starts == 2, f"a start that never arrived was not asked again: {got}")
+    finally:
+        start_check.EVERY = every
+    expect("Do not say" in start_check.NOT_YET, "a job still being set up is not said to be one")
+    expect(one_jobs.cut_short({"how": "failed-to-start"}), "a job that never started is a silence again")
+    expect(not one_jobs.cut_short({"how": "stopped"}), "a job somebody stopped is told as one that failed")

@@ -9,7 +9,7 @@ import asyncio
 import logging
 import time
 
-from . import events, telegram_chat, toolresults, toolsearch, turntrace, worklabel
+from . import events, start_check, telegram_chat, toolresults, toolsearch, turntrace, worklabel
 from .brain_blocks import _say_for, chat_reads
 from .brain_results import _FIRST_LINE_SAYS, _result_content, _run_started, _summarise, shallow
 
@@ -161,7 +161,7 @@ class ToolRunning:
                 ok, payload = outcome["ok"], out
             except Exception as exc:  # a failing tool must not end the turn
                 log.exception("tool %s failed", block.name)
-                ok, payload = False, f"{type(exc).__name__}: {exc}"
+                ok, payload = False, start_check.with_unknown(block.name, f"{type(exc).__name__}: {exc}")
             finally:
                 toolresults.CALL_OUTCOME.reset(marked)
             # Which tool, how long and whether it worked; never what it was given or said.

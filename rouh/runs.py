@@ -826,6 +826,10 @@ def _one_line(run: Mapping[str, Any], state: str) -> str:
         # What ended it, as the program wrote it down (`one/runs.py`, `_end`):
         # without it a lost run's card said only "Died without a report".
         said = str(run["ended_why"]).strip()
+        if run.get("how") == "failed-to-start":
+            from . import start_check
+
+            return f"It did not start: {start_check.why_words(said)}"[:160]
         if state == "lost":
             return f"Lost: {said}"[:160]
         return (said[:1].upper() + said[1:])[:160]

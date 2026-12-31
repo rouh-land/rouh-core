@@ -17,7 +17,7 @@ import contextlib
 import json
 import time
 
-from .. import browser_handoff, clock, each_point, mail_turn, protected, runs, starting, untrusted
+from .. import browser_handoff, clock, each_point, mail_turn, protected, runs, starting, toolresults, untrusted
 from ..one_client import describe_entries
 from ..version import get_version
 from .jobs_one import _jobs_on_their_side, _one_word
@@ -124,6 +124,7 @@ class JobTools:
                 from .. import boxes
 
                 await asyncio.to_thread(boxes.not_started, handed["grant"])
+            toolresults.not_done()  # shown as a call that failed, in every kind of chat
             return str(exc)
         if preset == "improve_myself" and got.get("id"):
             # Every change to Rouh's code is in Evolution > Mutations, Every change, from the

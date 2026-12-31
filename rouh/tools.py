@@ -31,7 +31,7 @@ import time
 
 from . import (
     demo, imaging, inbox, rouh_invited, no_place, heartbeat, linkedin, mail_turn, mail_sends, permissions, protected,
-    reminders, shared_comments, sharing, telegram, untrusted, worklabel)
+    reminders, shared_comments, sharing, start_check, telegram, untrusted, worklabel)
 from .one_client import OneClient, OneRefused
 from . import tenancy, unrestricted
 from .toolsets.canvas import CanvasTools
@@ -139,7 +139,10 @@ HAND_OVER = (
     "words, with the context the conversation already holds (chat ids, task numbers, what they saw, "
     "a file if they named one). The job investigates, finds the cause and does the work on its own, "
     "with the code, the logs and the runs in front of it, so do not read logs, job states, code or "
-    "the workspace first to make the brief better: looking into it is the job's work.")
+    "the workspace first to make the brief better: looking into it is the job's work. "
+    "It answers in a few seconds, once the job was looked at. Before that answer, never say that the job "
+    "started. After it, say what its status says: running, it has started; queued, it waits, and for "
+    "what; starting, it is still being set up and has not begun; no id, it did not start, and why.")
 #: What a start tool's brief field asks for.
 HAND_OVER_BRIEF = (
     "What the person asked for, in their own words as far as possible, plus the context the "
@@ -686,7 +689,7 @@ class ToolRegistry(IntegrationTools, ClockworkTools, GoogleMailReadTools, Google
                 "Fix or change this server or Rouh itself, and nothing else: a "
                 "service, a setting, a fault or a log to dig through on this machine. "
                 "It starts a run of the one program, which works unattended to the end, "
-                "and returns at once with an id; say that you have started it. " + HAND_OVER + " In the "
+                "and returns an id and how the job is. " + HAND_OVER + " In the "
                 "containers that run has no sudo on this machine; it reaches the person's own "
                 "servers by ssh where they are set up for it, with whatever access "
                 "each one gives its key. For a change to Rouh's own code, improve_myself is the "
@@ -1749,11 +1752,11 @@ class ToolRegistry(IntegrationTools, ClockworkTools, GoogleMailReadTools, Google
             "here, however quick, and come back as a task or a subtask, never "
             "as a card. You decide this, never the person: "
             "they never name this tool and are never asked to choose. Returns "
-            "at once with an id. When the job finishes, its result comes back "
+            "an id and how the job is. When the job finishes, its result comes back "
             "to the screen by itself, whether a page, changed files or only an "
             "answer, and you are told so you can say it, in the conversation it "
             "was asked in, General included. Say in one short "
-            "sentence that you have handed it over. " + HAND_OVER + " You do not need to know "
+            "sentence what became of it. " + HAND_OVER + " You do not need to know "
             "where the file or the code is: the job finds it, so do not search for it or ask the "
             "person where it is. Keep only a quick answer or one quick single action. "
             + ("Fixing this server is delegate_task" if "delegate_task" in self._handlers
@@ -2175,6 +2178,8 @@ class ToolRegistry(IntegrationTools, ClockworkTools, GoogleMailReadTools, Google
         from . import unrestricted as _unres
 
         calling = _unres.CALLING.set(name or "a tool")
+        # A job started by this call is looked at before it is answered (`rouh/start_check.py`).
+        looked = start_check.LOOK.set(True)
         # A gate not asked under Unrestricted: what the tool keeps to undo goes on its row.
         steps: list = []
         collecting = _unres.UNDO.set(steps) if free_row else None
@@ -2195,6 +2200,7 @@ class ToolRegistry(IntegrationTools, ClockworkTools, GoogleMailReadTools, Google
             raise
         finally:
             _unres.CALLING.reset(calling)
+            start_check.LOOK.reset(looked)
             if collecting is not None:
                 _unres.UNDO.reset(collecting)
         if use_id:

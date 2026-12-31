@@ -16,7 +16,7 @@ import asyncio
 import contextlib
 import json
 
-from .. import browser_handoff, protected, runfiles, runs, turn_reach, untrusted
+from .. import browser_handoff, protected, runfiles, runs, start_check, toolresults, turn_reach, untrusted
 from ..one_client import OneRefused, OneUnavailable, describe_entries
 
 
@@ -105,15 +105,26 @@ class OneProgramTools:
         # Written before the words go, so a turn that ends at once still
         # answers here (`runs.asked_from`).
         await self._asked_from(run_id)
+        was, _ = await self._one_ask("run", run=run_id, entries=0)
         got, why = await self._one_ask("say", run=run_id, text=text, **fields)
         if got is None:
             return why
-        await asyncio.sleep(self.AFTER_A_MESSAGE)
+        again = {}
+        if got.get("how") == "carried on":
+            # It had ended and is being started again: said to be going only once it is seen going.
+            seen = await start_check.seen_again(self.one, run_id, (was or {}).get("run") or {})
+            if seen.state == start_check.FAILED:
+                toolresults.not_done()
+                return (f"The job did NOT start again: {seen.why}. It is not running, and your message was not "
+                        f"worked on. Its record is run {run_id}. Tell the person so plainly now.")
+            again = {"note": start_check.SEEN if seen.state == start_check.RUNNING else start_check.NOT_YET}
+        else:
+            await asyncio.sleep(self.AFTER_A_MESSAGE)
         seen, _ = await self._one_ask("run", run=run_id, entries=0)
         run = (seen or {}).get("run") or {}
         screen = (seen or {}).get("screen") or ""
         return json.dumps({"id": run.get("id") or run_id, "where": "the one program",
-                           "sent": text[:500], "how": got.get("how"),
+                           "sent": text[:500], "how": got.get("how"), **again,
                            **({"files": [f["name"] for f in files]} if files else {}),
                            "status": _one_word(run) if run else
                            "unknown: the program did not say how it is now",
@@ -302,7 +313,7 @@ class OneProgramTools:
             "Start a run in the one program: Claude Code working in the person's workspace, "
             "under the program's rules on what it may do, which a terminal can take over. "
             "Only when the person asks for it there by name ('in one', 'as a run', 'in the "
-            "program'); otherwise work goes where it always does. Returns the run's id at once. "
+            "program'); otherwise work goes where it always does. Returns the run's id and how it is. "
             + HAND_OVER,
             {
                 "type": "object",

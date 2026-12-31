@@ -52,7 +52,7 @@ import logging
 import re
 from typing import Awaitable, Callable
 
-from . import browser_handoff, outbox, plain_report, run_report, runs, task_origin
+from . import browser_handoff, outbox, plain_report, run_report, runs, start_check, task_origin
 from .assistant_job import (Lander, WorkspaceCopy, answer_from, fingerprint,
                             pick_page, saved_files, summary_from)
 from .memory import answering_in
@@ -235,6 +235,11 @@ def undelivered_note(entry: dict) -> str:
             "since has made it moot.")
 
 
+def never_started(body: dict) -> bool:
+    """Whether a run's ``run.ended`` says that it could not be started, or not started again."""
+    return body.get("how") == "failed-to-start"
+
+
 def cut_short(body: dict) -> bool:
     """Whether a run's ``run.ended`` says it ended without finishing, with nothing left behind.
 
@@ -243,16 +248,17 @@ def cut_short(body: dict) -> bool:
     program, one that could not start. Such a run has no turn's end to report, so until 5
     December 2026 nothing was said at all: run 3fd049d1 stopped 90 seconds in, and the
     chat that asked for it heard nothing. An entry from before ``ok`` was written has none,
-    and is read as it was then.
+    and is read as it was then, but for one that never started: until 31 December 2026 the
+    program left ``ok`` out of exactly those, and every one of them was a silence.
     """
-    return body.get("ok") is False and not body.get("sent_back")
+    return (body.get("ok") is False or never_started(body)) and not body.get("sent_back")
 
 
 def cut_short_why(body: dict, run: dict | None = None) -> str:
     """Why a run ended without finishing, in words, for the card and for Rouh to say."""
     why = " ".join(str(body.get("why") or (run or {}).get("ended_why") or "").split())
     if why:
-        return why
+        return start_check.why_words(why) if never_started(body) else why
     how = str(body.get("how") or "")
     if how == "lost":
         return "it was lost when the program running it stopped"
@@ -1087,27 +1093,36 @@ class OneLander(Lander):
         Never a Done, and never silence: the chat it came from is told that it stopped,
         why, and what that means for its work (`cut_short`).
         """
+        if await start_check.told(run_id):
+            result["kind"] = "told"  # the tool that started it has just answered that it did not start
+            return
         why = cut_short_why(body, run)
         earlier = bool(body.get("saved") or run.get("landed"))
         left = str(body.get("left") or "")
-        stopped = f"It stopped part way through, because {why}."
-        if left:
+        fresh = never_started(body) and not run.get("started_at")
+        stopped = (f"It could not be started again: {why}." if never_started(body) else
+                   f"It stopped part way through, because {why}.")
+        if fresh:
+            said = f"It never started, because of a problem on Rouh's side, not yours: {why}. Nothing was done."
+        elif left:
             said = (f"Its earlier work is on main, but the rest is not ({left}). {stopped}"
                     if earlier else f"None of it reached main ({left}). {stopped}")
         elif earlier:
             said = (f"What it saved before then is on main; nothing after that was changed. "
                     f"{stopped}")
         else:
-            said = f"Nothing was changed: it stopped part way through, because {why}."
-        said += " Ask again to start it over."
+            said = f"Nothing was changed. {stopped}"
+        said += " Ask again to try it once more." if fresh else " Ask again to start it over."
         blocks = [{"block": "text", "text": said}]
-        card_id = await self._card(f"Stopped: {title}", blocks,
-                                   foot={"ended": run_report.STOPPED, "why": "it did not finish"})
-        result.update(kind="cut_short", card_id=card_id, saved=earlier, reason=said)
+        card_id = await self._card(f"{'Did not start' if fresh else 'Stopped'}: {title}", blocks,
+                                   foot={"ended": run_report.STOPPED,
+                                         "why": "it did not start" if fresh else "it did not finish"})
+        result.update(kind="cut_short", card_id=card_id, saved=earlier, reason=said, never_started=fresh)
         log.warning("one run %s stopped before it finished: %s", run_id, why)
         await self._say(
-            f'[The job "{title}" did not finish. {said} Card {card_id} '
-            "says so. Tell the person plainly, in one or two short sentences, that it stopped, "
+            f'[The job "{title}" {"never started" if fresh else "did not finish"}. {said} Card {card_id} '
+            "says so. Tell the person plainly, in one or two short sentences, that it "
+            f"{'did not start' if fresh else 'stopped'}, "
             "why, and what that means for its work, as said here. Do not say it is done. "
             "Do not start anything.]"
         )

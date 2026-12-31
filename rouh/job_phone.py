@@ -218,7 +218,8 @@ def message_for(job_id: str, title: str, summary: str, result: dict,
                                       chat=talk, head="Not saved yet")
     if kind == "cut_short":
         return f"stopped:{turn}", stopped_text(title, str(result.get("reason") or summary), run,
-                                       whole=whole, chat=talk)
+                                       whole=whole, chat=talk,
+                                       head="⏹ Did not start" if result.get("never_started") else "⏹ Stopped")
     if kind == "failed":
         # Until 30 December 2026 this was said in its chat and nowhere else, to somebody waiting for it.
         return f"failed:{turn}", stopped_text(title, str(result.get("reason") or summary), run,

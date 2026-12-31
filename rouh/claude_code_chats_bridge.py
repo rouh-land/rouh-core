@@ -92,7 +92,7 @@ class Bridge:
 
     async def call(self, name: str, args) -> dict:
         """One of the chat's tools, run in its turn as the API's model would have it run."""
-        from . import job_gateway, toolresults
+        from . import job_gateway, start_check, toolresults
 
         if self.stop is not None and self.stop.is_set():
             return {"ok": False, "text": "The person pressed Stop, so nothing more is done in this turn."}
@@ -101,23 +101,27 @@ class Bridge:
         self.calls += 1
         args = dict(args) if isinstance(args, dict) else {}
 
+        outcome = {"ok": True}
+
         async def run():
+            toolresults.CALL_OUTCOME.set(outcome)  # a tool that ran but did not do it says so, as on the API
             return await self.brain.tools.call(name, args, self.emit, call_id=call_id)
 
         try:
             out = await asyncio.wait_for(self._in_turn(run()), CALL_SECONDS)
         except asyncio.TimeoutError:
-            return {"ok": False, "text": f"{name} did not finish within {CALL_SECONDS:.0f} seconds."}
+            return {"ok": False, "text": start_check.with_unknown(
+                name, f"{name} did not finish within {CALL_SECONDS:.0f} seconds.")}
         except Exception as exc:  # noqa: BLE001 - a failing tool must not end the turn, as on the API
             log.exception("a Claude Code chat's call of %s failed", name)
-            return {"ok": False, "text": f"{type(exc).__name__}: {exc}"}
+            return {"ok": False, "text": start_check.with_unknown(name, f"{type(exc).__name__}: {exc}")}
         from .brain import _run_started
 
-        run = _run_started(name, out, True)
+        run = _run_started(name, out, outcome["ok"])
         if run:
             self.runs[call_id] = run
         images, rest = pictures_of(out)
-        answer = {"ok": True, "text": toolresults.compact(name, job_gateway._text(rest))}
+        answer = {"ok": outcome["ok"], "text": toolresults.compact(name, job_gateway._text(rest))}
         if images:
             # A picture a tool gives (a screenshot of the browser, a picture in a mail) reaches Claude Code as a
             # picture, as the API's model sees it (gap 11 of task 216), never as words saying it was left out.

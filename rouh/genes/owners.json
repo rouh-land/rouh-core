@@ -893,6 +893,7 @@
     "rouh/static/xterm*",
     "rouh/models/agents.py",
     "rouh/starting.py",
+    "rouh/start_check.py",
     "rouh/codex_route.py",
     "rouh/crew.py",
     "rouh/crew_*.py",
