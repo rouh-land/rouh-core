@@ -1332,6 +1332,20 @@
     "rouh/static/boxpage.*"
    ]
   },
+  "dream-journal": {
+   "files": [
+    "rouh/dream_journal.py",
+    "rouh/web/dream_journal.py",
+    "rouh/models/dream_journal.py",
+    "rouh/migrations/0345_dream_journal.py",
+    "rouh/templates/rouh/dream_journal.html",
+    "rouh/static/dreamcrypt.js",
+    "rouh/static/dreamjournal.*",
+    "rouh/selfcheck/own_dreams.py",
+    "rouh/genes/manifests/dream-journal.json",
+    "designs/dream-journal/**"
+   ]
+  },
   "watch-list": {
    "files": [
     "rouh/watchlist.py",

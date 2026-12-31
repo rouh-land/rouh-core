@@ -1,0 +1,231 @@
+/* The dream journal (`dreamjournal.js`): a page read in the dark. Rouh's own near-black and its one
+   blue, and one colour more, the moon's, for the moon and the nights with a dream in them. */
+
+:root {
+  color-scheme: dark;
+  --bg: #07090d; --panel: #10141a; --panel-2: #171c24; --line: #2a323d;
+  --text: #dfe4ec; --dim: #9aa6b7; --accent: #5ec2ff; --accent-ink: #04121c;
+  --moon: #d8d1bd; --moon-sea: #a39b86; --moon-dark: #12161d; --moon-ink: #16150f; --bad: #ff8f86;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --moon-shade: #a59d89; --seen: 100dvh; --off: 0px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  color: var(--text); font: 17px/1.5 var(--sans); overflow-x: hidden;
+}
+/* Out of sight: nothing for a phone's picture of its open apps to show. */
+.covered main, .covered .toast, .covered .top-right { visibility: hidden; }
+
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; appearance: none; border: 0; background: none; }
+button:disabled { cursor: default; opacity: .45; }
+.main:disabled { opacity: 1; background: var(--panel-2) !important; color: var(--dim); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+h1:focus { outline: none; }
+.ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+.top { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; }
+.top-right { display: flex; gap: 4px; }
+.quiet {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 22px;
+  color: var(--dim); font-size: 15px; text-decoration: none; white-space: nowrap; transition: color .15s, background .15s;
+}
+.quiet:hover { color: var(--text); background: var(--panel-2); }
+
+main { flex: 1; width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 24px 32px; display: flex; flex-direction: column; }
+h1 { margin: 0; font-size: 40px; line-height: 1.12; font-weight: 700; letter-spacing: -.022em; text-wrap: balance; overflow-wrap: anywhere; }
+.lede { margin: 0; color: var(--dim); font-size: 17px; max-width: 34em; text-wrap: pretty; }
+.small { margin: 0; color: var(--dim); font-size: 14px; }
+.note { margin: 0; color: var(--moon); font-size: 15px; }
+.wrong { margin: 0; color: var(--bad); font-size: 15px; }
+.step { margin: 0 0 -8px; color: var(--moon); font-size: 15px; }
+
+/* ---- buttons ---- */
+.main, .second { min-height: 48px; padding: 0 22px; border-radius: 24px; font-weight: 650; transition: filter .15s, background .15s; }
+.main { background: var(--accent); color: var(--accent-ink); }
+.main:hover:enabled { filter: brightness(1.1); }
+.main:active:enabled { filter: brightness(.92); }
+.second { background: var(--panel-2); color: var(--text); font-weight: 550; }
+.danger { color: var(--bad); }
+.second:hover:enabled { background: #202732; }
+.small-b { min-height: 44px; padding: 0 16px; font-size: 15px; }
+.link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0; color: var(--accent); text-align: left; font-size: 16px; }
+.link:hover { text-decoration: underline; }
+.link.dimmer, .link.back { color: var(--dim); }
+.link.back { margin-left: -6px; align-self: flex-start; }
+.acts { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* ---- the moon ---- */
+.moon { flex: none; }
+.moon svg { display: block; width: 100%; height: 100%; }
+.moon-dark { fill: var(--moon-dark); }
+.moon-lit { fill: var(--moon); }
+.moon-sea { fill: var(--moon-sea); }
+.moon-shade { fill: var(--moon-shade); }
+
+/* ---- writing, and the first visit: the moon beside the words ---- */
+body[data-view="tonight"] main, body[data-view="saved"] main, body[data-view="unlock"] main, body[data-view="face"] main, .with-moon main {
+  flex-direction: row; align-items: center; gap: 88px; padding-bottom: 88px;
+}
+body[data-view="tonight"] .moon, body[data-view="saved"] .moon, body[data-view="unlock"] .moon, body[data-view="face"] .moon, .with-moon .moon { width: 400px; height: 400px; }
+/* One dream, under the moon of its night: the words may run on, so both begin at the top. */
+body[data-view="dream"] main, body[data-view="edit"] main { align-items: flex-start; padding-top: 72px; }
+body[data-view="dream"] .moon, body[data-view="edit"] .moon { position: sticky; top: 72px; }
+.with-moon .one, .with-moon .middle { flex: 1; min-width: 0; margin: 0; padding-top: 0; }
+/* Written half awake: bright enough to see, not enough to wake anybody. */
+body[data-view="tonight"] { --text: #c4cbd5; }
+body[data-view="tonight"] .main, body[data-view="saved"] .main { background: #4a94c2; }
+body[data-view="tonight"] .moon, body[data-view="saved"] .moon { opacity: .72; }
+.write { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.write h1 { font-size: 56px; }
+.day { position: relative; align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0 -8px; color: var(--dim); cursor: pointer; }
+.day { gap: 4px; }
+.day .ico { width: 18px; height: 18px; }
+.day:hover { color: var(--text); }
+.day-in { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.day-in::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.day:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.words {
+  display: block; width: 100%; min-height: 168px; padding: 18px 20px; border: 0; border-radius: 18px; resize: none; overflow: hidden;
+  background: var(--panel); color: var(--text); font-size: 20px; line-height: 1.5; caret-color: var(--moon);
+}
+.words::placeholder { color: #828d9d; }
+.words:focus { outline: 2px solid var(--line); outline-offset: 0; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.foot .main { min-width: 160px; }
+
+/* ---- forms ---- */
+.narrow { flex: 1; width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 20px; }
+main > .narrow:only-child { flex: none; margin: 32px auto 0; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.stack .main { margin-top: 8px; }
+.stack label { color: var(--dim); font-size: 15px; }
+.stack .tick { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text); align-self: flex-start; cursor: pointer; }
+.tick input { width: 20px; height: 20px; accent-color: var(--accent); }
+.field { width: 100%; min-height: 52px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--panel-2); font-size: 18px; }
+.field:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+.field::placeholder { color: #828d9d; }
+.key-in { font-variant-numeric: tabular-nums; }
+.short { max-width: 160px; }
+.links { display: flex; flex-direction: column; align-items: flex-start; }
+.offscreen { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+
+.key { margin: 0; padding: 22px; border-radius: 18px; background: var(--moon); color: var(--moon-ink); display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 6px 14px;
+  font-size: 25px; font-weight: 650; line-height: 1.35; letter-spacing: .05em; font-variant-numeric: tabular-nums; user-select: all; -webkit-user-select: all; }
+.plainly { margin: 0; font-size: 17px; font-weight: 600; text-wrap: pretty; }
+
+/* ---- opened: the month beside its dreams ---- */
+body[data-view="mine"] main { padding-top: 24px; }
+.opened { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: 72px; align-items: start; }
+.cal { display: flex; flex-direction: column; gap: 24px; position: sticky; top: 24px; }
+.cal h1 { font-size: 56px; }
+.cal h1 .in { display: block; color: var(--dim); font-size: 20px; font-weight: 500; letter-spacing: 0; line-height: 1.5; margin-top: 6px; }
+.cal-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.turn { display: flex; gap: 8px; align-items: center; }
+.found { flex-direction: column; align-items: stretch; }
+.found .turn span { flex: 1; }
+.turn span { color: var(--dim); font-size: 16px; }
+.week { justify-self: center; color: var(--dim); font-size: 14px; }
+.round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--text); background: var(--panel-2); }
+.round.gone { visibility: hidden; }
+.round:hover:enabled { background: #202732; }
+.nights { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.night { aspect-ratio: 1; width: 100%; max-width: 60px; min-width: 0; justify-self: center; padding: 0; display: grid; place-items: center; border-radius: 50%; font-size: 16px; color: #8793a4; font-variant-numeric: tabular-nums; }
+.night.later { color: #75808f; }
+.night.now { box-shadow: inset 0 0 0 1.5px #6b7686; color: var(--text); }
+.night.lit { position: relative; background: var(--moon-shade); color: var(--moon-ink); font-weight: 700; box-shadow: none; transition: transform .15s; }
+.night.lit:hover { transform: scale(1.08); }
+.night.lit.now { box-shadow: 0 0 0 3px var(--bg), 0 0 0 4.5px #8f99a8; }
+.disc { position: absolute; inset: 0; }
+.disc svg { display: block; width: 100%; height: 100%; }
+.num { position: relative; }
+.night.two { box-shadow: 4px -3px 0 1px var(--bg), 8px -6px 0 0 var(--moon-shade); }
+.night.on { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.bar { display: flex; gap: 12px; }
+.find-wrap { position: relative; flex: 1; min-width: 0; }
+.find-wrap .ico { position: absolute; left: 16px; top: 14px; color: var(--dim); pointer-events: none; }
+.find { min-height: 48px; border-radius: 24px; padding-left: 46px; font-size: 16px; }
+.bar .main { white-space: nowrap; }
+.list { display: flex; flex-direction: column; gap: 2px; }
+.list > .small, .list > .lede { padding: 12px 0; }
+.row { width: 100%; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: start; text-align: left; padding: 16px 12px; margin: 0 -12px; width: calc(100% + 24px); border-radius: 16px; transition: background .15s; }
+.finding .row { grid-template-columns: 64px minmax(0, 1fr); }
+.row:hover { background: var(--panel); }
+.row-wait { grid-column: 2; color: var(--dim); font-size: 14px; margin-top: -6px; }
+.row-day { display: flex; flex-direction: column; line-height: 1.1; }
+.row-day b { font-size: 26px; line-height: 1; font-weight: 700; color: var(--moon); font-variant-numeric: tabular-nums; }
+.row-day span { white-space: nowrap; font-size: 14px; color: var(--dim); margin-top: 4px; }
+.row-words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 17px; line-height: 1.5; padding-top: 1px; }
+
+/* ---- one dream; the ways in ---- */
+.one.write { flex: none; }
+.one, .middle { width: 100%; max-width: 680px; margin: 0 auto; padding-top: 24px; display: flex; flex-direction: column; gap: 20px; }
+.one h1, .middle h1 { font-size: 44px; }
+.dream { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 21px; line-height: 1.6; }
+.ways { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 28px; }
+.way { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 16px; align-items: center; }
+.way .ico { width: 32px; height: 32px; color: var(--moon); }
+.way b { font-size: 18px; font-weight: 650; }
+.way p { margin: 0; color: var(--dim); font-size: 15px; }
+.middle > .main, .middle > .second { align-self: flex-start; }
+
+.toast { position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 32px); width: max-content;
+  min-height: 48px; padding: 8px 20px; border-radius: 24px; background: #232a35; color: var(--text); font-size: 15px; }
+.toast .quiet { color: var(--accent); margin-right: -12px; }
+
+@media (max-width: 860px) {
+  main { padding: 0 20px 24px; }
+  h1, .one h1, .middle h1 { font-size: 34px; }
+  .write h1 { font-size: 38px; }
+  body[data-view="tonight"] main, body[data-view="saved"] main, body[data-view="unlock"] main, body[data-view="face"] main, .with-moon main { flex-direction: column; align-items: stretch; gap: 20px; padding-bottom: 24px; }
+  body[data-view="tonight"] .moon, body[data-view="saved"] .moon, body[data-view="unlock"] .moon, body[data-view="face"] .moon, .with-moon .moon { width: 208px; height: 208px; margin: 4px auto 8px; }
+  .with-moon .moon { display: none; }
+  .with-moon main { padding-top: 4px !important; }
+  .with-moon .one, .with-moon .middle { flex: none; }
+  .narrow { max-width: none; }
+  body.finding .turn { display: none; }
+  main > .narrow:only-child { margin-top: 12px; }
+  .write { gap: 16px; }
+  .foot .main { width: 100%; }
+  .foot .second { flex: 1; }
+  .foot .link { margin: 0 auto; }
+  /* The keyboard is up: the page is what is left to see, the box fills it and scrolls inside, Save under it. */
+  body.typing { position: fixed; top: var(--off); left: 0; right: 0; height: var(--seen); min-height: 0; padding-bottom: 0; }
+  body.typing .moon, body.typing .foot .small { display: none; }
+  body.typing main { min-height: 0; padding-bottom: 10px !important; }
+  body.typing .write { flex: 1; min-height: 0; gap: 10px; padding-top: 0; }
+  body.typing .write h1 { font-size: 26px; }
+  body.typing .words { flex: 1; min-height: 0; height: auto !important; overflow-y: auto; overscroll-behavior: contain; }
+  body.typing .foot { flex-wrap: nowrap; }
+  /* Finding on a phone: the month steps aside so that what is found is seen above the keyboard. */
+  body.finding .nights { display: none; }
+  body[data-view="mine"] main { padding-top: 8px; }
+  .opened { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .cal { position: static; gap: 14px; }
+  .cal h1 { font-size: 44px; }
+  .nights { gap: 5px; }
+  .one, .middle { padding-top: 4px; }
+  .key { font-size: 21px; padding: 18px; gap: 4px 10px; }
+  .bar .main { padding: 0 18px; }
+}
+@media (max-width: 350px) { .bar { flex-wrap: wrap; } .bar .main { width: 100%; } }
+@media (prefers-reduced-motion: no-preference) {
+  main > .moon { animation: rise .6s ease-out; }
+  @keyframes rise { from { transform: translateY(14px); } }
+}
+
+.paper { display: none; }
+@media print {
+  body > :not(.paper) { display: none !important; }
+  html { background: #fff; }
+  .paper { display: block; color: #000; padding: 24mm; }
+  .paper .key { display: block; background: none; color: #000; padding: 0; margin: 12mm 0; font-size: 20pt; }
+}
+
+textarea.off { position: fixed; top: 0; left: -200vw; }

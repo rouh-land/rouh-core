@@ -71,7 +71,7 @@ from rouh.web import call_detail as call_detail_web
 from rouh.web import reply_timeline as reply_timeline_web
 from rouh.web import (apple, assets, auth, boxes, brief, changes as changes_web, clock, cloudflare, comments, control,
                       decisions, defaults,
-                      definitions,
+                      definitions, dream_journal as dream_journal_web,
                       chief_of_staff,
                       draftedits,
                       evolution as evolution_web, incubator as incubator_web, robotchat as robotchat_web, nightly_run as nightly_run_web, builtforyou as builtforyou_web, trials as trials_web, feedback as feedback_web, everychange as everychange_web, genelog as genelog_web, genepool as genepool_web, genes as genes_web,
@@ -965,6 +965,17 @@ urlpatterns = [
     path("api/box/new", boxes.add),
     path("api/box/<int:ident>", boxes.one),
     path("api/box/<int:ident>/delete", boxes.delete),
+    # The dream journal: a page of its own, and sealed text nothing here can open (`rouh/web/dream_journal.py`).
+    path("dream-journal", dream_journal_web.page),
+    path("api/dream-journal/state", dream_journal_web.state),
+    path("api/dream-journal/start", dream_journal_web.start),
+    path("api/dream-journal/add", dream_journal_web.add),
+    path("api/dream-journal/dreams", dream_journal_web.dreams),
+    path("api/dream-journal/change", dream_journal_web.change),
+    path("api/dream-journal/delete", dream_journal_web.delete),
+    path("api/dream-journal/ways/add", dream_journal_web.ways_add),
+    path("api/dream-journal/ways/remove", dream_journal_web.ways_remove),
+    path("api/dream-journal/erase", dream_journal_web.erase),
     # The watch list: the films and shows the person keeps (`rouh/web/watchlist.py`).
     path("api/watch", watchlist_web.listing),
     path("api/watch/search", watchlist_web.search),

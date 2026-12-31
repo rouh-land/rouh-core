@@ -1,0 +1,42 @@
+{
+  "id": "dream-journal",
+  "name": "Dream journal",
+  "title": "Dream journal: the dreams you had at night, locked with your face, fingerprint or a passphrase, which not even Rouh can read",
+  "aliases": [
+    "dream journal",
+    "dream diary",
+    "my dreams at night",
+    "write down a dream",
+    "nightmares",
+    "sleep dreams",
+    "locked",
+    "vault",
+    "face id"
+  ],
+  "group": "memory",
+  "route": "/dream-journal",
+  "icon": "<path d=\"M19.5 14.2A8 8 0 0 1 9.800 4.500a8 8 0 1 0 9.700 9.700z\"/><path d=\"M15.500 8.500h.01M19 6h.01\"/>",
+  "attaches_to": [],
+  "maturity": "lab",
+  "origin": "requested",
+  "nav": {
+    "place": "list",
+    "order": 65,
+    "opens": "page"
+  },
+  "touches": {
+    "permissions": [
+      "keeps the dreams you write sealed on your own device; Rouh, its memory, its jobs and its models never see their words or their dates",
+      "asks your device for Face ID, Touch ID, a fingerprint or Windows Hello to open them, or for your passphrase or recovery key",
+      "erases a journal nobody can open any more, seven days after you ask, unless it is opened before then"
+    ],
+    "accounts": [],
+    "tables": [
+      "dream_journal",
+      "dream_way",
+      "dream"
+    ],
+    "jobs": [],
+    "remove": "Delete rouh/dream_journal.py, rouh/web/dream_journal.py, rouh/models/dream_journal.py, rouh/templates/rouh/dream_journal.html, dreamcrypt.js, dreamjournal.js and dreamjournal.css, rouh/selfcheck/own_dreams.py and its lines in own.py, the routes in urls.py and this manifest; drop the tables dream, dream_way and dream_journal with a migration. The dreams go with them: nobody but their owner can open them, so offer the owner to copy them out first."
+  }
+}

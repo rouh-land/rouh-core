@@ -4597,6 +4597,34 @@
      "glyph": "box"
     },
     {
+     "id": "dream-journal",
+     "title": "Write down a dream only you can read",
+     "minutes": 2,
+     "cover": {
+      "src": "handholding/dream-journal.webp",
+      "alt": "The dream journal: tonight's moon and a box that asks what you dreamt.",
+      "w": 1000,
+      "h": 562
+     },
+     "summary": [
+      "The dream journal keeps the dreams you had at night. They are locked on your own device before they are saved, so neither Rouh nor the AI can read them."
+     ],
+     "how": [
+      "Open Dream journal, in the menu under Memory. The first time, choose a passphrase and save the recovery key it shows you.",
+      "Write the dream and press Save. Nothing needs unlocking for that.",
+      "To read them, press Open my dreams. It asks for your face, your fingerprint or the passphrase. It locks itself again after three quiet minutes, or when you leave.",
+      "Lost a phone? Open the journal on another device, press Lock settings and remove it. Your dreams stay.",
+      "Forgot the passphrase? Use the recovery key. If you lose every way in, nobody can open the journal, not even Rouh."
+     ],
+     "open": {
+      "label": "Dream journal",
+      "href": "/dream-journal"
+     },
+     "detect": "dream-journal",
+     "talk": false,
+     "glyph": "lock"
+    },
+    {
      "id": "pro-boxes",
      "title": "Secrets go in a box",
      "minutes": 1,

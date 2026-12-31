@@ -5,6 +5,7 @@ module of its subject; its name, what it proves and whether it needs the databas
 
 - `own_base.py`: the code runs on this base, and passes the checks every change passes.
 - `own_chats.py`: what a chat is told, and what of it is sent.
+- `own_dreams.py`: the dream journal's lock.
 - `own_jobs.py`: handing work to a job, and the tool catalogue.
 - `own_tasks.py`: tasks and goals.
 - `own_notices.py`: notifications, the counts of what waits, and the Beats page.
@@ -29,6 +30,7 @@ from .own_chats import (
     all_off_tells_nothing_personal, chat_window_and_short_calls, fork_drops_carried_stops, new_rouh_routes_work,
     recall_and_save_apart, simple_chat_is_plain,
 )
+from .own_dreams import dream_page_talks_only_to_itself, dreams_are_only_ever_kept_sealed
 from .own_jobs import codex_only_on_their_words, hand_over_at_once, tools_have_short_lines
 from .own_mail import (  # noqa: F401 - kept under their old names here
     _LOCAL_SAMPLES, contacts_read_only_shared_comments, no_local_addresses_in_mail)
@@ -260,3 +262,10 @@ _own(urgent_reaches_a_stuck_rouh, "a stuck Rouh gets the repair by itself",
 
 _own(left_out_comes_back, "what an update left out of this Rouh's own code is put back",
      "a change that Unstuck left out whole is laid where its code now is, once, through the protected core")
+
+_own(dream_page_talks_only_to_itself, "the dream journal's page can hand a dream to nobody",
+     "the page runs its own two scripts and nothing else, and may send only to its own addresses")
+
+_own(dreams_are_only_ever_kept_sealed, "dreams are only ever kept sealed",
+     "words that are not sealed are refused, a journal that is not opened gives and changes nothing, and one person's "
+     "journal never answers another", needs_db=True)

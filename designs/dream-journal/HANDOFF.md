@@ -1,0 +1,24 @@
+# Handoff: the dream journal (direction "a-tonight")
+
+Built into `rouh/static/dreamjournal.js`, `dreamjournal.css` and `dreamcrypt.js`, which are the prototype's own files; the prototype adds only a stand-in server with made-up dreams.
+
+## The look
+- The picture: tonight's real moon. Opened, it becomes a month of moons: each night with a dream is lit, in that night's own phase.
+- The colour: moonlight (#d8d1bd) for the moon and the nights with a dream, on near-black. Rouh's blue is only for the one thing to press.
+- The headline: "What did you dream?", then "9 dreams in December 2026".
+
+## Journeys and targets
+The eight in `journeys.md`. Most frequent: write (box, Save; nothing unlocked). Read: one press with Face ID.
+
+## Views
+Tonight, Kept, Open your dreams, My dreams, One dream, Change this dream, Lock settings, setup in three steps, Nobody can open it for you. None is in the address: leaving the page locks it.
+
+## Data
+`/api/dream-journal/` (`rouh/web/dream_journal.py`), sealed text only.
+
+## Tokens
+One theme, dark, on purpose: it is read in bed at night. bg #07090d, panel #10141a, panel-2 #171c24, line #2a323d, text #dfe4ec (while writing #c4cbd5), dim #9aa6b7, accent #5ec2ff (while writing #4a94c2) on ink #04121c, moon #d8d1bd, moon's shaded side #a59d89 on ink #16150f, bad #ff8f86.
+Type 14, 15, 17, 20, 44 and 56 px (phone: 38 and 44); radius 14 to 18 (fields), pills round; targets 44 px and up.
+
+## Open
+- Face ID inside Rouh's own iPhone and Mac apps needs an update of those apps; there the passphrase opens it. An app that can says ` passkeys/1` in its user agent and the page offers it by itself.

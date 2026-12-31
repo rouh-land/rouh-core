@@ -65,6 +65,7 @@ from .notices import Notice
 from .offline import OfflineAction
 from .thoughts import Thought
 from .boxes import Box, BoxHandover
+from .dream_journal import Dream, DreamJournal, DreamWay
 from .silos import Silo, SiloRule
 from .relations import ContactRelation, RelationType
 from .demo import DemoApproval, DemoEvent, DemoState

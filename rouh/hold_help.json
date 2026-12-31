@@ -43,6 +43,14 @@
    "area": "menu",
    "where": "in the menu's list of pages"
   },
+  "nav:dream-journal": {
+   "name": "Dream journal",
+   "say": "Opens a page of its own to write down the dreams you had at night. Writing one needs nothing unlocked. Reading them takes your face, your fingerprint or a passphrase, and not even Rouh can read them.",
+   "guide": [
+    "dream-journal"
+   ],
+   "area": "menu"
+  },
   "nav:box": {
    "name": "Secrets",
    "say": "Opens a page with an empty box to type or paste a secret or idea into, sealed so the AI never reads it, and your saved boxes by number with Show, Copy and Give to Rouh. Say \"open box 3\" to hand one over.",
