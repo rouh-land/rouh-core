@@ -604,6 +604,7 @@
     "rouh/general_summary.py",
     "rouh/chat_window.py",
     "rouh/reading.py",
+    "rouh/reading_*.py",
     "rouh/toolsides.py",
     "rouh/tokencount.py",
     "rouh/incognito.py",
@@ -659,6 +660,7 @@
     "rouh/people.py",
     "rouh/models/memory.py",
     "rouh/web/synapse.py",
+    "rouh/web/synapse_*.py",
     "rouh/memory_lab.py",
     "rouh/web/people.py",
     "rouh/static/synapse.*",
@@ -943,6 +945,7 @@
     "rouh/objecttree.py",
     "rouh/objecttree_*.py",
     "rouh/owning.py",
+    "rouh/owning_*.py",
     "rouh/moving.py",
     "rouh/archiving.py",
     "rouh/pinning.py",
@@ -1332,6 +1335,7 @@
   "watch-list": {
    "files": [
     "rouh/watchlist.py",
+    "rouh/watchlist_*.py",
     "rouh/web/watchlist.py",
     "rouh/models/watchlist.py",
     "rouh/migrations/0283_watch_items.py",
@@ -3620,6 +3624,7 @@
   "lean": {
    "files": [
     "rouh/lean.py",
+    "rouh/lean_*.py",
     "rouh/disk_cleanup.py",
     "rouh/management/commands/disk_cleanup.py",
     "one/disk_cleanup.py",
