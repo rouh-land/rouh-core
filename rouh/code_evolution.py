@@ -51,6 +51,7 @@ import ast
 import asyncio
 import builtins
 import contextlib
+import fcntl
 import hashlib
 import json
 import os
@@ -175,8 +176,27 @@ def _in_code(commit: str, head: str) -> bool | None:
     return False if u._git("cat-file", "-e", commit, cwd=u.code_dir()).returncode == 1 else None
 
 
+@contextlib.contextmanager
+def _recording():
+    """The ledger read, changed and saved by one at a time. The update's run asks how it stands every few
+    seconds, and each asking may save the ledger (`reconcile_ledger`); one that had read it just before a release
+    was written down as live (`finish`) saved its older copy over that, so the release was fitted a second time
+    and lost its undo point (31 December 2026; most likely what failed the stack test three times that day). A file's lock, because the
+    Rouh that stops and the one that starts on the release both write it. Never taken inside itself."""
+    with open(u.folder() / "ledger.lock", "w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        yield
+
+
 def reconcile_ledger() -> None:
     """An undo point put back by its person or doctor is no longer a taken master change."""
+    if not ledger():
+        return
+    with _recording():
+        _reconcile_ledger()
+
+
+def _reconcile_ledger() -> None:
     doc = ledger()
     if not doc:
         return
@@ -2978,24 +2998,25 @@ def finish(pending: dict, point: dict, start: str = "") -> None:
     again on it; without it (`code_update.reconcile`) `pending` says which start that was. Until 25
     December 2026 the start that found the change already live, having been started again on it, wrote
     itself down here, and so waited RESTART_WAIT, fifteen minutes, for a restart that had already been."""
-    doc = ledger()
-    unit = pending.get("unit") or [pending["master_change"]]
-    for row in doc.get("changes", []):
-        if row["master"] in unit:
-            # A change handed over before 26 December 2026 has one status and reason for them all.
-            how = (pending.get("rows") or {}).get(row["master"]) or \
-                {"status": pending.get("change_status") or "copied", "reason": pending.get("reason") or ""}
-            row.update(**how, local=pending["commit"], point=point.get("n"), release=pending.get("release"),
-                       at=time.time(), put_back=None, blocked_by=None)
-            _forget_answer(row)
-    through = doc["installed"]
-    for row in doc["changes"]:
-        if row.get("status") not in TAKEN:
-            break
-        through = row["master"]
-    doc["through"] = through
-    doc.pop("prepared", None)
-    save(doc)
+    with _recording():
+        doc = ledger()
+        unit = pending.get("unit") or [pending["master_change"]]
+        for row in doc.get("changes", []):
+            if row["master"] in unit:
+                # A change handed over before 26 December 2026 has one status and reason for them all.
+                how = (pending.get("rows") or {}).get(row["master"]) or \
+                    {"status": pending.get("change_status") or "copied", "reason": pending.get("reason") or ""}
+                row.update(**how, local=pending["commit"], point=point.get("n"), release=pending.get("release"),
+                           at=time.time(), put_back=None, blocked_by=None)
+                _forget_answer(row)
+        through = doc["installed"]
+        for row in doc["changes"]:
+            if row.get("status") not in TAKEN:
+                break
+            through = row["master"]
+        doc["through"] = through
+        doc.pop("prepared", None)
+        save(doc)
     # Which start of Rouh took it: that start runs the code from before the change and is about to be
     # started again on it, so the walk goes on only from the next start (code_update._restarting).
     u._change(pending=None, busy=None, continue_update={"release": pending["continuation"], "by": pending["by"],

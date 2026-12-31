@@ -12,7 +12,9 @@ with changes of its own all through a large file, meets a release that splits th
   place it belongs, open to small edits, and an answer that drops it without a word is refused;
 - `long_line_keeps_both_additions`: an own line beside the release's, in a file that has one very long line, needs
   no model, while a minified library is still never merged so;
-- `left_out_comes_back`: a change that Unstuck left out whole is laid back where its code now is.
+- `left_out_comes_back`: a change that Unstuck left out whole is laid back where its code now is;
+- `record_keeps_what_went_live`: looking at the update's record the moment a release goes live never writes an older
+  copy of it back.
 """
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 from . import expect
@@ -285,3 +288,38 @@ def left_out_comes_back() -> None:
         expect(not again, "what was put back is put back again at every look")
         _git(code, "read-tree", "-u", "--reset", asked[0]["commit"])
         _runs(code, "put back after an update left it out")
+
+
+def record_keeps_what_went_live() -> None:
+    """31 December 2026: the update's run asks how it stands every few seconds, and each asking reads the record of
+    what was taken and saves it. One that read it just before a release was written down as live, and saved it just
+    after, put "waiting" back: the release was fitted a second time, by a model, and lost its undo point."""
+    with tempfile.TemporaryDirectory(prefix="rouh-check-record-") as tmp:
+        root = Path(tmp)
+        world = _worlds(root)
+        start = _own_change(world["code"])
+        with _update(world) as ev:
+            ev.save({"installed": world["base"], "through": world["base"], "last_running": "", "changes": [
+                {"master": world["split"], "status": "waiting", "local": None, "reason": "not tried"}]})
+            pending = {"unit": [world["split"]], "master_change": world["split"], "commit": start, "release": world["split"], "by": "the check",
+                       "rows": {world["split"]: {"status": "adapted", "reason": "fitted"}}, "continuation": {"commit": world["split"]}}
+            live = threading.Thread(target=ev.finish, args=(pending, {"n": 7}), daemon=True)
+            save, looking = ev.save, threading.current_thread()
+
+            def slow(doc: dict) -> None:
+                """The one who looks is held just before it saves, and the release goes live meanwhile."""
+                if threading.current_thread() is looking and live.ident is None:
+                    live.start()
+                    live.join(2)
+                save(doc)
+
+            ev.save = slow
+            try:
+                ev.reconcile_ledger()
+            finally:
+                ev.save = save
+            expect(live.ident is not None, "the check never got to the moment it is about")
+            live.join(30)
+            row = ev.ledger()["changes"][0]
+        expect(not live.is_alive() and row["status"] == "adapted" and row.get("point") == 7,
+               f"a release that went live is written down as {row['status']!r} again by a look at the record")

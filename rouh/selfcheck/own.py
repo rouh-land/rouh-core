@@ -43,7 +43,10 @@ from .own_reach import (
     others_are_told_nothing_of_the_owner, others_have_only_held_tools, others_never_reach_the_owners_session,
     others_read_only_what_is_theirs, others_remember_only_their_own, shared_page_changes_add_no_script,
 )
-from .moved_code import left_out_comes_back, long_line_keeps_both_additions, split_leaves_nothing_out_in_silence, split_takes_its_own_lines
+from .moved_code import (
+    left_out_comes_back, long_line_keeps_both_additions, record_keeps_what_went_live, split_leaves_nothing_out_in_silence,
+    split_takes_its_own_lines,
+)
 from .urgent_track import urgent_carries_only_the_repair, urgent_reaches_a_stuck_rouh, urgent_reaches_every_rouh
 from .own_telegram import telegram_key_in_every_copy, telegram_only_to_linked
 from .own_tasks import links_name_their_task, made_task_keeps_other_tasks_chats, old_goal_still_listed, one_thing_picker_reads
@@ -256,6 +259,9 @@ _own(split_leaves_nothing_out_in_silence, "an own change with no place in a spli
 
 _own(long_line_keeps_both_additions, "an own page address beside a release's new one does not stop an update",
      "both are kept with no model in a file that has a few very long lines, and a minified library is still copied whole")
+
+_own(record_keeps_what_went_live, "a release that went live stays written down so",
+     "a look at the update's record at that very moment never saves an older copy over it, so nothing is fitted twice or loses its undo point")
 
 _own(urgent_carries_only_the_repair, "an urgent release holds the repair and nothing else",
      "made from the release that is out, never from main; a feature, a database change, a library or a rework may not ask for it, and a "
