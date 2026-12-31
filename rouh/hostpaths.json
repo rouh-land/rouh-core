@@ -29,6 +29,10 @@
       "lines": 2,
       "why": "the server's background jobs (crew), off in the containers (ROUH_DELEGATE=0), where runs are the one program's"
     },
+    "rouh/deletions_commands.py": {
+      "lines": 2,
+      "why": "systemd-run is only a name here: a command that runs the one after it, which the deletion check reads through; nothing of it is run"
+    },
     "rouh/encryption.py": {
       "lines": 1,
       "why": "documentation of how it runs on a server; nothing runs it"
