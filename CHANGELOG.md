@@ -6,6 +6,73 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.44.0 - 31 December 2026
+
+Commit `40e495f893d2`. Changes the database: a Rouh saves a copy of it first.
+
+- Dream journal: his own title and day, pictures he can correct and keep, and one way back
+
+## Rouh 1.43.7 - 31 December 2026
+
+Commit `cc132e6bc69e`.
+
+- Protected core notes: when base 1.0.33 went out
+
+## Rouh 1.43.6 - 31 December 2026
+
+Commit `6041074795ed`.
+
+- Tasks and subtasks have no pin; Active is what a device keeps for offline
+
+## Rouh 1.43.5 - 31 December 2026
+
+Commit `3cf3d2edf504`.
+
+- Dream journal: an illustrated book of dreams, on every screen
+- Dream journal: guide picture, prototype and round log (work in progress)
+- Dream journal: third critic and the subtraction round (work in progress)
+- Dream journal: one dreamer, waiting paintings, clean edges (work in progress)
+- Dream journal: the critic's first round (work in progress)
+- Dream journal: an illustrated night land (work in progress)
+- The phone app comes back to the same chat, the same line and the unsent words
+
+## Rouh 1.43.4 - 31 December 2026
+
+Commit `ff3fe8949ea5`.
+
+- The old server check knows systemd-run is only a name in the deletion check
+- Deleting for good is asked for what a command does, not for the words in it
+- Rouh: the warnings in and under an answer only say what they noticed
+- Evolving names the coming feature and the chat it is from, with no block of text
+- Rouh: take out "Answer with a press" (tap_choices), rejected by the owner
+- Rouh: take out "Open a drafted email in your own mail" (mail_open), rejected by the owner
+- Rouh: take out "A recipe for as many as you are" (serves_scale), rejected by the owner
+- Rouh: take out "Answer Rouh's questions one by one" (asks_you), rejected by the owner
+- Rouh: take out "Open a drafted text in Messages" (text_open), rejected by the owner
+- Rouh: take out "Save a contact from an answer" (card_save), rejected by the owner
+- Rouh: take out "The way between the places" (route_map), rejected by the owner
+- Rouh: take out "When do I start?" (ready_by), rejected by the owner
+- And 3 smaller changes
+
+## Rouh 1.43.3 - 31 December 2026
+
+Commit `3e3c516a5373`.
+
+- Rouh base 1.0.33: protected core 1.4.0, the evolving screen, and photos sent while Rouh is away
+
+## Rouh 1.43.2 - 31 December 2026
+
+Commit `fff058000a47`.
+
+- Protected core: two changes nobody has agreed to release are taken out for one level
+- Changelog: Rouh 1.43.0 [skip ci]
+
+## Rouh 1.43.1 - 31 December 2026
+
+Commit `a48cdacb120c`.
+
+- A job is said to have started only once it was seen running, and an update no longer loses one
+
 ## Rouh 1.43.0 - 31 December 2026
 
 Commit `c4cd40bb91af`. Changes the database: a Rouh saves a copy of it first.
