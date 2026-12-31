@@ -4341,10 +4341,10 @@ def new_here(s: Stack) -> None:
 from rouh import new_here
 page = new_here.for_page(who)
 print(json.dumps({"page": sorted(page["on"]), "signin": sorted(new_here.for_signin()),
-    "counted": new_here.used(who, "tap_choices", "tapped", "A quiet start"),
+    "counted": new_here.used(who, "show_password", "shown", "on the sign-in"),
     "refused": new_here.used(who, "caps_lock", "shown", "x")}))
 """))
-    expect('"caps_lock", "key_kept", "show_password", "tap_choices"' in out
+    expect('"page": ["caps_lock", "key_kept", "show_password"]' in out
            and '"signin": ["caps_lock", "show_password"]' in out
            and '"counted": true' in out and '"refused": false' in out,
            f"the new here genes did not do what they should: {out[-600:]}")

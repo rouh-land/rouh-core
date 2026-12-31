@@ -5166,22 +5166,6 @@
     "rouh/templatetags/rouh_new_here.py"
    ]
   },
-  "n57-tap-choices": {
-   "name": "Answer with a press",
-   "what": "When Rouh's newest answer asks which of a short list you want, each choice is a button under it, and a press sends it as your answer.",
-   "switch": "tap_choices",
-   "signals": {
-    "events": {
-     "tapped": "You pressed one of the choices under Rouh's answer, and it was sent as your answer"
-    }
-   },
-   "files": [
-    "rouh/new_here.py",
-    "rouh/web/new_here.py",
-    "rouh/static/app/new_here.js",
-    "rouh/static/app/new_here_*.js"
-   ]
-  },
   "launch-room": {
    "name": "Launch room",
    "what": "rouh.land's launch room worked by the Creator Rouh: read and changed by a signed tool, looked at every minute for what cannot wait, with answers prepared for the owner to send.",

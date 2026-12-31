@@ -1,4 +1,4 @@
-/* Rouh's page, four genes for somebody new to Rouh (`rouh/new_here.py`, night 57).
+/* Rouh's page, three genes for somebody new to Rouh (`rouh/new_here.py`, night 57).
  *
  * Outside the chain, like app/easy_start.js, and imported by app.js after it, and by app/runs.js
  * for key_kept. The page is told which are on in `#rouhNewHere`.
@@ -8,8 +8,6 @@
  * - caps_lock and show_password work on the pages in front of the sign-in
  *   (rouh/static/new_here_signin.js); what they kept in this tab's session is counted here, once
  *   the person is in.
- * - tap_choices: when Rouh's newest answer asks which of a short list you want, each choice is a
- *   button under it, and a press sends it as your answer.
  *
  * And night 58's four for somebody new (`rouh/first_door.py`), told which are on in `#rouhFirstDoor`:
  * - signin_plain and email_typo work on the pages in front of the sign-in
@@ -66,119 +64,6 @@ function newHereUsed(name, event, detail) {
     if (newHereOn(pair[0])) newHereUsed(pair[0], pair[1], 'on the sign-in');
   } catch (err) { /* no storage: nothing kept */ }
 });
-
-/* ---------- tap_choices ---------- */
-
-/** The most choices that are buttons, and the longest one, in letters. */
-var MOST = 6;
-var LONGEST = 100;
-
-/** A list item's words as an answer: its bold start when it has one, else the item up to a dash or
- *  a colon when it goes on to explain itself. @param {Element} li */
-function choiceWords(li) {
-  var whole = String(li.textContent || '').replace(/\s+/g, ' ').trim();
-  var lead = li.firstElementChild;
-  if (lead && /^(STRONG|B)$/.test(lead.tagName)) {
-    var bold = String(lead.textContent || '').replace(/\s+/g, ' ').trim();
-    if (bold && whole.indexOf(bold) === 0) whole = bold;
-  }
-  if (whole.length > 40) {
-    var cut = whole.split(/\s[-–]\s|:\s/)[0];
-    if (cut && cut.length >= 2) whole = cut;
-  }
-  return whole.replace(/[.;,:]+$/, '').trim();
-}
-
-/** Everything said after a node in the answer, its own later siblings and its holders'.
- * @param {Element} node @param {Element} body */
-function textAfter(node, body) {
-  var said = '';
-  for (var at = node; at && at !== body; at = at.parentElement) {
-    for (var n = at.nextElementSibling; n; n = n.nextElementSibling) said += ' ' + (n.textContent || '');
-  }
-  return said.replace(/\s+/g, ' ').trim();
-}
-
-/** The choices the newest answer offers, or none: a short list with a question just before or after
- *  it, at the end of the answer. @param {Element} body @returns {string[]} */
-function choicesIn(body) {
-  var lists = body.querySelectorAll('ol, ul');
-  if (!lists.length) return [];
-  var list = lists[lists.length - 1];
-  if (list.querySelector('ol, ul')) return [];
-  var items = Array.prototype.filter.call(list.children, function (/** @type {Element} */ c) { return c.tagName === 'LI'; });
-  if (items.length < 2 || items.length > MOST) return [];
-  var words = items.map(choiceWords);
-  if (words.some(function (/** @type {string} */ w) { return !w || w.length > LONGEST; })) return [];
-  var after = textAfter(list, body);
-  var before = list.previousElementSibling ? String(list.previousElementSibling.textContent || '').trim() : '';
-  // Asked after the list ("Which of these?"), or just before it ("Which would you like?"), and the list
-  // the last thing said but that question.
-  var asked = after ? (after.length <= 240 && /\?$/.test(after)) : /\?\s*$|\?[^.!?]*:\s*$/.test(before);
-  if (!asked) return [];
-  // The same words twice is not a choice between them.
-  return words.filter(function (/** @type {string} */ w, /** @type {number} */ i) { return words.indexOf(w) === i; });
-}
-
-var TAP = { timer: 0 };
-
-function tapDraw() {
-  var t = $('transcript');
-  if (!t) return;
-  var turns = t.querySelectorAll(':scope > .turn');
-  var last = turns.length ? turns[turns.length - 1] : null;
-  // Only the newest answer, and only once it has stopped being written.
-  t.querySelectorAll('.tap-choices').forEach(function (row) { if (!last || row.parentNode !== last) row.remove(); });
-  if (!last || !last.classList.contains('assistant') || last.classList.contains('typing')) return;
-  if (t.querySelector('.turn.typing') || last.querySelector('.tap-choices')) return;
-  var bodies = last.querySelectorAll(':scope > .turn-body:not(.dots)');
-  var body = bodies.length ? bodies[bodies.length - 1] : null;
-  if (!body) return;
-  var choices = choicesIn(body);
-  if (choices.length < 2) return;
-  var row = el('div', 'tap-choices');
-  row.setAttribute('role', 'group');
-  row.setAttribute('aria-label', 'Answer with a press');
-  choices.forEach(function (words) {
-    var b = el('button', 'tap-choice', words);
-    b.type = 'button';
-    b.title = 'Send "' + words + '" as your answer';
-    b.addEventListener('click', function () { tapSend(words); });
-    row.appendChild(b);
-  });
-  body.parentNode.insertBefore(row, body.nextSibling);
-}
-
-/** Send the choice as the person's answer, as if typed and sent. @param {string} words */
-function tapSend(words) {
-  var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
-  var form = /** @type {HTMLFormElement | null} */ ($('composer'));
-  if (!box || !form) return;
-  box.value = words;
-  box.dispatchEvent(new Event('input', { bubbles: true }));
-  document.querySelectorAll('#transcript .tap-choices').forEach(function (row) { row.remove(); });
-  newHereUsed('tap_choices', 'tapped', words);
-  if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true }));
-}
-
-if (newHereOn('tap_choices')) {
-  var tr = $('transcript');
-  if (tr) {
-    new MutationObserver(function (changes) {
-      // Its own row coming and going is not a change of the answer.
-      var ours = changes.every(function (c) {
-        var all = Array.prototype.slice.call(c.addedNodes).concat(Array.prototype.slice.call(c.removedNodes));
-        return all.length > 0 && all.every(function (/** @type {Node} */ n) {
-          return n instanceof Element && n.classList.contains('tap-choices');
-        });
-      });
-      if (ours) return;
-      window.clearTimeout(TAP.timer);
-      TAP.timer = window.setTimeout(tapDraw, 700);
-    }).observe(tr, { childList: true, subtree: true });
-    window.setTimeout(tapDraw, 700);
-  }
-}
 
 /* ---------- night 58: rouh/first_door.py ---------- */
 
@@ -265,7 +150,7 @@ function readerOpen(turn) {
   var page = el('div', 'answer-reader-page');
   answerBodies(turn).forEach(function (b) {
     var copy = /** @type {Element} */ (b.cloneNode(true));
-    copy.querySelectorAll('button, .tap-choices, .step-tick, input').forEach(function (n) { n.remove(); });
+    copy.querySelectorAll('button, .step-tick, input').forEach(function (n) { n.remove(); });
     copy.removeAttribute('id');
     copy.querySelectorAll('[id]').forEach(function (n) { n.removeAttribute('id'); });
     page.appendChild(copy);
@@ -330,7 +215,7 @@ function ticksWrite(key, done) {
 
 var TICKED = /** @type {Record<string, boolean>} */ ({});
 
-/** Whether a list is a question's choices (Answer with a press's), not steps. @param {Element} list */
+/** Whether a list is a question's choices, not steps. @param {Element} list */
 function asksWhich(list) {
   var next = list.nextElementSibling;
   var after = next ? String(next.textContent || '').trim() : '';
@@ -443,7 +328,7 @@ function answersDone() {
 /* rouh_words */
 
 /** Where words are never marked. */
-var WORD_SKIP = 'a, code, pre, button, summary, h1, h2, h3, .rouh-word, .step-tick, .tap-choices, .cites, sup';
+var WORD_SKIP = 'a, code, pre, button, summary, h1, h2, h3, .rouh-word, .step-tick, .cites, sup';
 
 /** @param {string} w */
 function wordPattern(w) {
@@ -743,7 +628,7 @@ function buttonWords(b) {
 var MACHINE_DATE = /\b(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?(?![\d:-])/g;
 
 /** Where a date is left as it is: code, links and what other genes have marked. */
-var DATE_SKIP = 'code, pre, a, kbd, samp, textarea, .plain-date, .rouh-word, .tap-choices, .cites';
+var DATE_SKIP = 'code, pre, a, kbd, samp, textarea, .plain-date, .rouh-word, .cites';
 
 /** The date as a person says it, or '' for one that is not a real date. @param {RegExpExecArray} m */
 function datePlain(m) {
@@ -1068,7 +953,7 @@ function calmUsed(name, event, detail) {
 var REACH = /([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})|((?:\+\d{1,3}[\s.-]?)(?:\(?\d{1,4}\)?[\s.-]?){2,5}\d{2,4}|\(\d{3}\)\s?\d{3}[\s.-]\d{4})(?![\d@])/g;
 
 /** Where a number or an address is left as it is. */
-var REACH_SKIP = 'code, pre, a, kbd, samp, button, textarea, .calm-link, .plain-date, .rouh-word, .tap-choices, .cites, sup';
+var REACH_SKIP = 'code, pre, a, kbd, samp, button, textarea, .calm-link, .plain-date, .rouh-word, .cites, sup';
 
 /** @param {Element} turn @returns {number} how many were made pressable */
 function reachIn(turn) {
@@ -1363,7 +1248,7 @@ function gladUsed(name, event, detail) {
 var WEB = /\b(?:https?:\/\/|www\.)[^\s<>"'`]+/gi;
 
 /** Where an address is left as it is. */
-var WEB_SKIP = 'code, pre, a, kbd, samp, button, textarea, .calm-link, .plain-date, .rouh-word, .tap-choices, .cites, sup';
+var WEB_SKIP = 'code, pre, a, kbd, samp, button, textarea, .calm-link, .plain-date, .rouh-word, .cites, sup';
 
 /** @param {Element} body @returns {number} how many were made links */
 function webIn(body) {
@@ -9171,7 +9056,7 @@ function smoTexts(body, skip, like) {
   return out;
 }
 
-var SMO_SKIP = 'code, pre, a, button, kbd, samp, textarea, .smo-yours, .smo-colour, .tap-choices, .cites, sup, .card-head, .tool';
+var SMO_SKIP = 'code, pre, a, button, kbd, samp, textarea, .smo-yours, .smo-colour, .cites, sup, .card-head, .tool';
 
 /* your_time */
 
@@ -9637,7 +9522,7 @@ function smoHtml(turn) {
     // A formula goes as it was written, which any document takes; a filled blank as its words.
     copy.querySelectorAll('.exa-math').forEach(function (n) { n.replaceWith(/** @type {HTMLElement} */ (n).dataset.tex || ''); });
     copy.querySelectorAll('.exa-check, .exa-back, .tru-where').forEach(function (n) { n.remove(); });
-    copy.querySelectorAll('.act, .ctl, .smo-saved, .kind-copy, .kn-table-open, .hd-code-save, .step-tick, .smo-colour, .task-ref-icon, .tap-choices, svg, script, style, img').forEach(function (n) { n.remove(); });
+    copy.querySelectorAll('.act, .ctl, .smo-saved, .kind-copy, .kn-table-open, .hd-code-save, .step-tick, .smo-colour, .task-ref-icon, svg, script, style, img').forEach(function (n) { n.remove(); });
     copy.querySelectorAll('.smo-tick').forEach(function (n) { n.replaceWith(n.classList.contains('done') ? '☑ ' : '☐ '); });
     out.append.apply(out, Array.prototype.slice.call(copy.childNodes));
   });
@@ -10326,7 +10211,7 @@ function exaColumns(rule, rows) {
 
 /* --- an answer dressed once it is whole --- */
 
-var EXA_SKIP = 'code, pre, a, button, input, kbd, samp, textarea, sup, .exa-check, .exa-math, .tap-choices, .cites, .card-head, .tool, .smo-yours';
+var EXA_SKIP = 'code, pre, a, button, input, kbd, samp, textarea, sup, .exa-check, .exa-math, .cites, .card-head, .tool, .smo-yours';
 
 /** The words the person asked this answer with. @param {Element} turn */
 function exaAsked(turn) {
@@ -10648,7 +10533,7 @@ function exaFilled(body, words) {
 /** @param {Element} body @param {Element} at */
 function exaBlanks(body, at) {
   // In a box of words too, such as a letter; never in real code.
-  smoTexts(at, 'a, button, input, kbd, samp, textarea, sup, .exa-check, .exa-math, .tap-choices, .cites, code:not(.smo-words code), pre:not(.smo-words > pre)', /\[/).forEach(function (text) {
+  smoTexts(at, 'a, button, input, kbd, samp, textarea, sup, .exa-check, .exa-math, .cites, code:not(.smo-words code), pre:not(.smo-words > pre)', /\[/).forEach(function (text) {
     var data = text.data, last = 0, m, frag = document.createDocumentFragment();
     EXA_BLANK.lastIndex = 0;
     while ((m = EXA_BLANK.exec(data))) {
@@ -11281,7 +11166,7 @@ function truKeyCaps(body) {
     var m = TRU_CHORD.exec(said);
     if (TRU_ONE.test(said) || (m && m[0] === said)) c.replaceWith(truKeys(said));
   });
-  smoTexts(body, 'code, pre, a, button, kbd, samp, textarea, .exa-math, .tap-choices, .card-head, .tool', /<kbd>|\+/i).forEach(function (text) {
+  smoTexts(body, 'code, pre, a, button, kbd, samp, textarea, .exa-math, .card-head, .tool', /<kbd>|\+/i).forEach(function (text) {
     var data = text.data, last = 0, m, frag = document.createDocumentFragment();
     var both = new RegExp('<kbd>([^<>]{1,24})</kbd>|' + TRU_CHORD.source, 'giu'), sure = new RegExp('^' + TRU_CHORD.source, 'u');
     while ((m = both.exec(data))) {
@@ -13933,7 +13818,7 @@ function aptLines(bodies) {
   var out = [];
   bodies.forEach(function (body) {
     var c = /** @type {Element} */ (body.cloneNode(true));
-    c.querySelectorAll('pre, code, .code-box, button, .act, .ctl, .smo-yours, .smo-saved, .exa-check, .fai-line, .tap-choices, .cites, sup, svg, .sources-list, .card-head, .tool').forEach(function (x) { x.remove(); });
+    c.querySelectorAll('pre, code, .code-box, button, .act, .ctl, .smo-yours, .smo-saved, .exa-check, .fai-line, .cites, sup, svg, .sources-list, .card-head, .tool').forEach(function (x) { x.remove(); });
     c.querySelectorAll('br').forEach(function (b) { b.replaceWith('\n'); });
     c.querySelectorAll('td, th').forEach(function (b) { b.append(' \u2002 '); });
     c.querySelectorAll('p, li, tr, h1, h2, h3, h4, h5, h6, ul, ol, table, blockquote, div').forEach(function (b) { b.before('\n'); b.append('\n'); });

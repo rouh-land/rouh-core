@@ -1,4 +1,4 @@
-"""Four genes for somebody new to Rouh (night 57 of the ledger, 28 November 2026).
+"""Three genes for somebody new to Rouh (night 57 of the ledger, 28 November 2026).
 
 Built by the nightly feature run, task 94, for the person's guidance that half of what is built
 makes Rouh easier for a first-time user, technical or not. Each has its own switch:
@@ -13,9 +13,8 @@ makes Rouh easier for a first-time user, technical or not. Each has its own swit
   "Caps Lock is on" under it while it is.
 - **Show the password** (`show_password`, you ask for it). Each of those password boxes has Show,
   which shows what was typed, and Hide again, so a newcomer on a phone can see a mistyped letter.
-- **Answer with a press** (`tap_choices`, changes how you work). When Rouh's newest answer asks
-  which of a short list you want, each choice is a button under it, and a press sends it as your
-  answer, so a newcomer does not have to know they can type "the second one".
+
+A fourth, Answer with a press (`tap_choices`), was rejected by the person and taken out on 31 December 2026.
 
 The main page is told which are on in `#rouhNewHere` (`for_page`); the pages in front of the
 sign-in by `{% new_here_signin %}` (`rouh/templatetags/rouh_new_here.py`), which reads the
@@ -34,7 +33,6 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     "key_kept": ("A refused key stays in its box, with the reason beside it", ("kept", "saved")),
     "caps_lock": ("Caps Lock is on", ("warned",)),
     "show_password": ("Show the password", ("shown",)),
-    "tap_choices": ("Answer with a press", ("tapped",)),
 }
 
 #: The two that work on the pages in front of the sign-in.
@@ -46,16 +44,12 @@ def _org(who) -> str | None:
 
 
 def on_for(who) -> list[str]:
-    """The switches of the four that are on for this person's organisation, for the page."""
+    """The switches of the three that are on for this person's organisation, for the page."""
     from . import switches
 
     if who is None:
         return []
-    # Mini Me is the one thing that suggests an answer where it is on (‹owner›, 26 December 2026).
-    from . import chief_of_staff
-
-    return [name for name in GENES if switches.on(name, _org(who))
-            and not (name == "tap_choices" and chief_of_staff.in_charge())]
+    return [name for name in GENES if switches.on(name, _org(who))]
 
 
 def for_page(who) -> dict:
@@ -78,7 +72,7 @@ def for_signin() -> list[str]:
 
 
 def used(who, switch: str, event: str, detail: str = "") -> bool:
-    """One of the four used, as the page saw it: counted, nothing else. False for one not known, an
+    """One of the three used, as the page saw it: counted, nothing else. False for one not known, an
     event the page does not report, or a switch that is off."""
     from . import evolution, switches
 
@@ -93,10 +87,8 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("key_kept", "saved", who=who, detail=detail)
     elif switch == "caps_lock":
         evolution.used("caps_lock", "warned", who=who, detail=detail)
-    elif switch == "show_password":
-        evolution.used("show_password", "shown", who=who, detail=detail)
     else:
-        evolution.used("tap_choices", "tapped", who=who, detail=detail)
+        evolution.used("show_password", "shown", who=who, detail=detail)
     return True
 
 

@@ -10848,24 +10848,6 @@
     "say": "Opens this question as it was asked in the run on the Retrieve tab, with its answer, the items it was given and its walk."
    }
   },
-  "b1-tap-choice": {
-   "name": "A choice to answer with",
-   "say": "One of the choices Rouh's newest answer offered. Pressing it sends these exact words as your reply, just as if you had typed them in the box and pressed Send.",
-   "guide": [
-    "chat-actions"
-   ],
-   "area": "chat",
-   "at": [
-    "#transcript .tap-choices .tap-choice"
-   ],
-   "line": "Sends this choice as your answer",
-   "where": "under an answer that offers choices",
-   "own_name": true,
-   "first": {
-    "say": "One of the choices Rouh's newest answer offered. Pressing it sends these exact words as your reply, just as if you had typed them in the box and pressed Send.",
-    "line": "Sends this choice as your answer"
-   }
-  },
   "b1-rouh-word": {
    "name": "One of Rouh's own words",
    "say": "A word that names a part of Rouh, marked the first time an answer uses it. Press it for a short note on what it means, with a link to open that part when there is one.",
