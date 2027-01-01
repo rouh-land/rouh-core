@@ -1,9 +1,9 @@
 """Import from Notion (/notion): one private place to upload an export, see what arrived, and sort it.
 
 ‹owner›, 1 January 2027: "Previously, my entire life was in Notion", and "Set up the import. I'm going to do the export
-and upload it." This is the first step and only that: the file is kept, gone through and sorted into four groups for
-its owner to correct. Nothing goes into contacts, tasks, goals or apps, and nothing into Rouh's memory (`rouh/synapse/`),
-its search, a chat, a job or a model: what should, is decided later, a group at a time.
+and upload it." This file is the keeping: the export comes in, is gone through and locked. Nothing of it goes anywhere else
+by itself. What its owner wants done with it, a group at a time, is `rouh/notion_plan.py`, and doing that is
+`rouh/notion_doing.py`.
 
 **How it goes.** `begin` a file, `put` its parts (any order, again after a break), `finish`: a thread then goes through
 it (`_work`) and the upload is ready. A restart of Rouh takes over where the work was begun, from the start of it.
@@ -37,7 +37,6 @@ import time
 from types import SimpleNamespace
 
 from . import notion_reading as reading
-from . import notion_sorting as sorting
 from . import notion_store as store
 from .dream_journal import Clash, Gone, Locked, Wrong  # noqa: F401 - what the web layer answers with
 
@@ -94,8 +93,6 @@ def _name(imp) -> str:
 
 def begin(who, name, size) -> dict:
     """A file is about to come. The same file, by name and size, goes on where it was left."""
-    from .models import NotionImport
-
     name = re.sub(r"[\x00-\x1f]", " ", str(name or "")).strip()[:200] or "export.zip"
     if not isinstance(size, int) or size < 22:
         raise ValueError("This file is empty.")
@@ -220,19 +217,14 @@ def said(imp, lock: str = "") -> dict:
 
 
 def _sums(imp) -> dict:
-    """How many pages are in each group, and behind the lock; and the files."""
+    """How many pages there are, and behind the lock; and the files."""
     from django.db.models import Count, Q
 
     pages = Q(kind__in=PAGE_KINDS)
-    groups = {g: 0 for g in sorting.GROUPS}
-    for row in imp.items.filter(pages, apart=False).values("grp").annotate(c=Count("id")):
-        groups[row["grp"]] = row["c"]
-    more = imp.items.aggregate(
+    return imp.items.aggregate(
         locked=Count("id", filter=pages & Q(apart=True)), locked_files=Count("id", filter=Q(apart=True, kind__in=("image", "file"))),
         pages=Count("id", filter=pages), databases=Count("id", filter=Q(kind="database")),
-        images=Count("id", filter=Q(kind="image")), files=Count("id", filter=Q(kind="file")),
-        moved=Count("id", filter=Q(moved=True, apart=False)))
-    return {"groups": groups, **more}
+        images=Count("id", filter=Q(kind="image")), files=Count("id", filter=Q(kind="file")))
 
 
 def _about(imp, item, key: bytes) -> dict:
@@ -241,22 +233,6 @@ def _about(imp, item, key: bytes) -> dict:
 
 def _open_key(imp, item, upload_key: bytes) -> bytes:
     return store.unshut(upload_key, f"{imp.uid}:{item.n} key", store.unb64(item.key))
-
-
-def items(who, uid, under=-1, grp: str = "", after=-1) -> dict:
-    """Open things, a page of them: what is inside one (`under`, or -1 for the top), or the first of each `grp`."""
-    from django.db.models import Exists, OuterRef, Q
-
-    imp = _ready(who, uid)
-    inside, others = imp.items.filter(apart=False), _others(imp)
-    parent = others.filter(n=OuterRef("up"))
-    if grp:
-        rows = inside.filter(grp=grp).exclude(kind="table").filter(Q(up=-1) | ~Exists(parent.filter(apart=False, grp=grp)))
-    elif under < 0:
-        rows = inside.exclude(kind="table").filter(Q(up=-1) | Exists(parent.filter(apart=True)))
-    else:
-        rows = inside.filter(up=under).exclude(kind="table")
-    return _listed(imp, rows, after, where=bool(grp) or under < 0)
 
 
 def _others(imp):
@@ -269,18 +245,18 @@ def _listed(imp, rows, after: int, *, where: bool) -> dict:
     """One page of open things, with what is inside each counted by the database."""
     from django.db.models import Count, Exists, OuterRef, Q, Subquery
 
-    within = _others(imp).filter(apart=False, n__gt=OuterRef("n"), n__lte=OuterRef("last")).order_by().values("made_from")
+    within = _others(imp).filter(apart=False, topic=OuterRef("topic"), n__gt=OuterRef("n"), n__lte=OuterRef("last")).order_by().values("made_from")
     counted = lambda q: Subquery(within.filter(q).annotate(c=Count("id")).values("c"))   # noqa: E731
     got = list(rows.filter(n__gt=after).order_by("n").annotate(
         pages=counted(Q(kind__in=PAGE_KINDS)), files=counted(Q(kind__in=("image", "file"))),
-        opens=Exists(_others(imp).filter(up=OuterRef("n"), apart=False).exclude(kind="table")))[:PAGE + 1])
+        opens=Exists(_others(imp).filter(up=OuterRef("n"), apart=False, topic=OuterRef("topic")).exclude(kind="table")))[:PAGE + 1])
     key = store.Store(imp.uid).key()
     above = {p.n: _about(imp, p, _open_key(imp, p, key))["t"]
              for p in _others(imp).filter(apart=False, n__in=[r.up for r in got if r.up >= 0])[:PAGE + 1]} if where else {}
     out = []
     for r in got[:PAGE]:
         about = _about(imp, r, _open_key(imp, r, key))
-        out.append({"n": r.n, "title": about["t"], "why": about["w"], "kind": r.kind, "grp": r.grp, "moved": r.moved, "size": r.size,
+        out.append({"n": r.n, "title": about["t"], "why": about["w"], "kind": r.kind, "want": r.want, "ran": bool(r.ran), "size": r.size,
                     "pages": r.pages or 0, "files": r.files or 0, "opens": r.opens, "where": above.get(r.up, ""), "problem": r.problem})
     return {"items": out, "next": got[PAGE - 1].n if len(got) > PAGE else None, "total": rows.count() if after < 0 else None}
 
@@ -297,45 +273,6 @@ def problems(who, uid, after=-1) -> dict:
         about = _about(imp, r, _open_key(imp, r, key))
         out.append({"n": r.n, "title": about["t"], "kind": r.kind, "problem": r.problem, "said": about.get("d", [])})
     return {"items": out, "next": got[PAGE - 1].n if len(got) > PAGE else None, "total": open_.count(), "locked": rows.filter(apart=True).count()}
-
-
-# ---- correcting it ----
-
-def move(who, uid, n: int, grp: str) -> dict:
-    """Put one thing, and everything inside it that is not locked, in another group. Gives back what undoes it."""
-    from django.db import transaction
-
-    if grp not in sorting.GROUPS:
-        raise ValueError("There is no such group.")
-    imp = _ready(who, uid)
-    with transaction.atomic():
-        item = imp.items.select_for_update().filter(n=n, apart=False).first()
-        if item is None:
-            raise Gone("That page is not in this list any more.")
-        rows = imp.items.filter(n__gte=item.n, n__lte=item.last, apart=False)
-        runs: list[list] = []
-        for at, was, by_hand in rows.order_by("n").values_list("n", "grp", "moved").iterator():   # bounded: three small values each, folded into runs
-            if runs and runs[-1][2:] == [was, by_hand]:
-                runs[-1][1] = at
-            else:
-                runs.append([at, at, was, by_hand])
-        rows.update(grp=grp, moved=True)
-    return {"sums": _sums(imp), "undo": runs if len(runs) <= 2000 else None}
-
-
-def undo(who, uid, runs) -> dict:
-    """Put back what `move` changed."""
-    from django.db import transaction
-
-    imp = _ready(who, uid)
-    if not isinstance(runs, list) or len(runs) > 2000:
-        raise ValueError("That cannot be undone.")
-    with transaction.atomic():
-        for run in runs:
-            if not (isinstance(run, list) and len(run) == 4 and type(run[0]) is type(run[1]) is int and run[2] in sorting.GROUPS and type(run[3]) is bool):
-                raise ValueError("That cannot be undone.")
-            imp.items.filter(n__gte=run[0], n__lte=run[1], apart=False).update(grp=run[2], moved=run[3])
-    return {"sums": _sums(imp)}
 
 
 # ---- the lock ----
@@ -364,12 +301,12 @@ def lock(who, uid, n: int) -> dict:
             which |= Q(up=item.up, kind="table")   # its database's table names it
         batch = []
         for row in imp.items.filter(which, apart=False).order_by("n").iterator(500):   # bounded: every one of them has to be sealed, 500 at a time
-            row.key, row.apart = _seal(imp, row.n, _open_key(imp, row, upload_key)), True
+            row.key, row.apart, row.topic, row.want = _seal(imp, row.n, _open_key(imp, row, upload_key)), True, "", ""
             batch.append(row)
             if len(batch) == 500:
-                imp.items.bulk_update(batch, ["key", "apart"])
+                imp.items.bulk_update(batch, ["key", "apart", "topic", "want"])
                 batch = []
-        imp.items.bulk_update(batch, ["key", "apart"])
+        imp.items.bulk_update(batch, ["key", "apart", "topic", "want"])
     return {"sums": _sums(imp)}
 
 
@@ -402,11 +339,11 @@ def keys(who, proof: str, uid, n: int, after=-1) -> dict:
     return {"keys": [list(k) for k in got[:KEYS]], "next": got[KEYS - 1][0] if len(got) > KEYS else None}
 
 
-def free(who, proof: str, uid, grp: str, given) -> dict:
+def free(who, proof: str, uid, given) -> dict:
     """Take things out of the lock: their keys, opened by their owner's device, are kept under the upload's again."""
     from cryptography.exceptions import InvalidTag
 
-    if grp not in sorting.GROUPS or not isinstance(given, dict) or len(given) > KEYS:
+    if not isinstance(given, dict) or len(given) > KEYS:
         raise ValueError("That did not arrive whole. Try again.")
     imp = _opened(who, proof, uid)
     upload_key = store.Store(imp.uid).key()
@@ -416,10 +353,10 @@ def free(who, proof: str, uid, grp: str, given) -> dict:
         for row in rows:
             _about(imp, row, mine[row.n])   # the right key, or nothing is changed
             row.key = store.b64(store.shut(upload_key, f"{imp.uid}:{row.n} key", mine[row.n]))
-            row.apart, row.grp, row.moved = False, grp, True
+            row.apart, row.topic, row.want = False, "freed", ""
     except (ValueError, InvalidTag):
         raise ValueError("That did not arrive whole. Try again.") from None
-    imp.items.bulk_update(rows, ["key", "apart", "grp", "moved"])
+    imp.items.bulk_update(rows, ["key", "apart", "topic", "want"])
     return {"sums": _sums(imp)}
 
 

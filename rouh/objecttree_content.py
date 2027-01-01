@@ -115,7 +115,7 @@ def files_of(root: Path, node: Node, others: set[str]) -> list[Path]:
 
 
 def reindex(root: str | Path, store: objects.ObjectStore,
-            only: str | list[str] | set[str] = "") -> dict:
+            only: str | list[str] | set[str] = "", under: str = "") -> dict:
     """Rebuild the content index from the files on disk.
 
     Every object's rows are written afresh, so a file that was deleted leaves
@@ -123,11 +123,12 @@ def reindex(root: str | Path, store: objects.ObjectStore,
     same write. `only` narrows it to one object id, or to several: a check of
     somebody's own wants one, and a move that carried a task and its twenty-six
     steps to a different path wants all twenty-seven, because every one of them
-    has a different path against every one of its files now.
+    has a different path against every one of its files now. `under` is the
+    folder all of those are in, where that is known: only it is read then.
     """
     root = Path(root)
     wanted = {only} if isinstance(only, str) and only else set(only or ())
-    tree = read_tree(root)
+    tree = read_tree(root, under)
     others = {node.rel for node in tree}
     files = 0
     objects_done = 0
@@ -154,7 +155,7 @@ def reindex(root: str | Path, store: objects.ObjectStore,
 
 
 def refresh(root: str | Path, store: objects.ObjectStore,
-            which: list[str] | None = None) -> dict:
+            which: list[str] | None = None, under: str = "") -> dict:
     """Rebuild the content index for the objects that have just changed.
 
     The index is derived and throwaway, and it is also the thing that goes
@@ -169,7 +170,7 @@ def refresh(root: str | Path, store: objects.ObjectStore,
     """
     if not which:
         return {"objects": 0, "files": 0}
-    return reindex(root, store, only=which)
+    return reindex(root, store, only=which, under=under)
 
 
 def ensure_indexed(root: str | Path, store: objects.ObjectStore) -> dict | None:

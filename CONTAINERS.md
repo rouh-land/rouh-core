@@ -274,7 +274,7 @@ Every gene in `rouh/genes/owners.json` and every page Rouh serves that no row ab
 | `page.thoughts` | The Thoughts page | untested | works | a thought typed there is listed | not checked |
 | `page.box` | The Boxes page | untested | works | a sealed box made there opens again with what was put in | not checked |
 | `page.dream-journal` | The dream journal | untested | works | its page opens; an open dream is kept and read back; words said to be locked but not sealed are refused, and no locked dream is given without opening the journal | not checked |
-| `page.notion-import` | Import from Notion | untested | works | its page opens; what is no zip is refused; an export arrives whole and waits for a lock before anything of it is opened; deleted, it is gone | not checked |
+| `page.notion-import` | Import from Notion | untested | works | its page opens; what is no zip is refused; an export arrives whole and waits for a lock before anything of it is opened or planned; deleted, it is gone | not checked |
 | `page.rules` | The Rules page | untested | works | the defaults are on it and none is locked, every rule says when it is told; a rule added there is listed, with its Agent switch on is in what an agent starts with, and deleted is gone from both | not checked |
 | `page.agent-instructions` | The Agent instructions page | untested | works | an instruction added there is in what a run is handed | not checked |
 | `page.anatomy` | Anatomy, with its six groups | untested | works | `/anatomy`, each group's page and `/api/anatomy`; every old address of a moved section, You, Profile among them, is not found | not checked |

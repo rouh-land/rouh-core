@@ -62,7 +62,7 @@ from .switches import FeatureSwitch
 from .genes_shared import GeneRegistry, SharedGene, GeneLabEvent
 from .decisions import Decision, DecisionEvent, DecisionGate
 from .notices import Notice
-from .notion_import import NotionImport, NotionItem
+from .notion_import import NotionImport, NotionItem, NotionRun
 from .offline import OfflineAction
 from .thoughts import Thought
 from .boxes import Box, BoxHandover
@@ -137,7 +137,7 @@ __all__ = [
     "BrowserLogins", "CloudflareZone",
     "CrewEvent", "Crewmate", "CrewTreeEvent", "FeatureRequest", "Feedback",
     "FeedbackBoard", "FeedbackFile", "GmailPush", "GoogleClient",
-    "CardCharge", "DraftEdit", "FeatureSwitch", "GeneLabEvent", "GeneRegistry", "SharedGene", "NightlyFeatureNight", "NightlyFeatureService", "NightlyRefactorNight", "Decision", "DecisionEvent", "DecisionGate", "Notice", "NotionImport", "NotionItem", "HeartbeatApproval", "JobRequest", "RunWords", "HeartbeatBeat", "HeartbeatState", "HeartbeatSubject", "LongWork",
+    "CardCharge", "DraftEdit", "FeatureSwitch", "GeneLabEvent", "GeneRegistry", "SharedGene", "NightlyFeatureNight", "NightlyFeatureService", "NightlyRefactorNight", "Decision", "DecisionEvent", "DecisionGate", "Notice", "NotionImport", "NotionItem", "NotionRun", "HeartbeatApproval", "JobRequest", "RunWords", "HeartbeatBeat", "HeartbeatState", "HeartbeatSubject", "LongWork",
     "LongWorkLedger", "BillingEntity", "PaidService", "PaymentCard", "PaymentSettings", "SignupGrant", "StripeLink",
     "ShippingOption", "ShippingSituation",
     "GoogleConnection", "GoogleOAuthState",

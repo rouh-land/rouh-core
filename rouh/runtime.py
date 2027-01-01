@@ -907,6 +907,38 @@ def _pagework_hooks() -> None:
 _pagework_hooks()
 
 
+async def _notion_remove(kind: str, obj_id: str) -> None:
+    """A task an import from Notion made, deleted the way its own Delete does it: the jobs in it are stopped first."""
+    plan = await asyncio.to_thread(owning.plan, kind, obj_id)
+    if not plan.get("ok"):
+        return
+    for row in plan.get("runs") or []:
+        await Session._stop_and_forget_run(None, row)   # it asks the crew or the one program, and nothing of a session
+    await asyncio.to_thread(owning.remove, kind, obj_id)
+    for chat_id in plan.get("chats") or []:
+        with contextlib.suppress(Exception):
+            await asyncio.to_thread(memory.forget_chat, chat_id)
+
+
+async def _notion_changed() -> None:
+    await announce_objects()
+    await _announce_workspace()
+
+
+def _notion_hooks() -> None:
+    """What carrying out the plan of an import from Notion borrows from here (`rouh/notion_doing.py`)."""
+    from . import notion_doing, starting
+
+    notion_doing.hooks.start = lambda **fields: starting.start(
+        cfg=config, crew=crew, one=one, emit=Hub.broadcast, **fields)
+    notion_doing.hooks.remove = _notion_remove
+    notion_doing.hooks.changed = _notion_changed
+    notion_doing.hooks.contacts = contacts
+
+
+_notion_hooks()
+
+
 def _name_checks_hooks() -> None:
     """What a page's Check trademark borrows from here to start its screening run (`rouh/name_checks.py`)."""
     from . import name_checks, starting
@@ -4223,6 +4255,9 @@ async def startup() -> None:
     # Every open tab is told what each move changed, so a page of the workspace open on the
     # canvas shows its new files by itself (`workspace_follow.moved`, app/runs.js `pageMoved`).
     home_loop = asyncio.get_running_loop()
+    from . import notion_doing
+
+    notion_doing.after_start(home_loop)
 
     def _tell_tabs(said: dict) -> None:
         message = {"type": "workspace_moved", **said}

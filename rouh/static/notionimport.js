@@ -16,16 +16,13 @@
   const API = '/api/notion-import/', LOCK = '/api/dream-journal/';
   const AWAY = 60 * 1000, IDLE = 3 * 60 * 1000, AT_ONCE = 3, PIN_LEAST = 4;
   const S = {
-    state: null, uid: '', grp: '', asking: false, touched: Date.now(), hiddenAt: 0,
+    state: null, uid: '', asking: false, touched: Date.now(), hiddenAt: 0,
     /** Files on their way: uid -> {name, sent, parts, why}; and the ones that wait their turn. */
     up: new Map(), queue: [], working: false, bad: '',
     /** The lock's ways in (`dream_journal.state`), and once opened {key, pub, proof}. */
-    lock: null, open: null
-  };
-  const GROUPS = {
-    app: ['Becomes an app', 'You keep coming back to it', 'App'], joins: ['Joins what Rouh has', 'Contacts, tasks or goals', 'Joins Rouh'],
-    page: ['Stays a page', 'You look it up now and then', 'Page'], archive: ['Archive', 'Kept, for when you look for something', 'Archive'],
-    locked: ['Locked', 'Opens only with your PIN', 'Locked']
+    lock: null, open: null,
+    /** The plan (`notion_plan.plan`); the group in hand, the tab and the page opened in it, the ticked pages, and the look over. */
+    plan: null, group: '', tab: 'what', page: null, ticked: new Map(), what: '', over: null, wide: true
   };
 
   // Opened by itself, not on Rouh's page: go to its own address there.
@@ -98,7 +95,7 @@
     TOAST.replaceChildren(h('span', { text: words }), undo ? button('', 'Undo', () => { TOAST.hidden = true; undo(); }) : '');
     TOAST.hidden = false;
     clearTimeout(toastGone);
-    toastGone = setTimeout(() => { TOAST.hidden = true; }, undo ? 9000 : 5000);
+    toastGone = setTimeout(() => { TOAST.hidden = true; }, undo ? 9000 : 2600);
   }
 
   /* ---- Rouh's side ---- */
@@ -137,6 +134,8 @@
       if (e.name !== 'NotAllowedError') { if (line) line.textContent = e.message; else toast(e.message); }
     } finally { btn.disabled = false; btn.replaceChildren(...was); }
   }
+  /** Into a node, without the gaps: append() writes a null out as the word. */
+  const put = (into, ...all) => { into.append(...all.filter((c) => c != null && c !== false && c !== '')); return into; };
   const errorLine = () => h('p', { class: 'wrong', role: 'alert' });
 
   const current = () => (S.state.imports.find((i) => i.uid === S.uid) || S.state.imports[0]);
@@ -180,7 +179,7 @@
     const parts = Math.ceil(file.size / b.part), have = new Set(b.have), left = [];
     for (let n = 0; n < parts; n++) if (!have.has(n)) left.push(n);
     const u = { name: file.name, sent: parts - left.length, parts: parts, why: '' };
-    S.up.set(b.uid, u); S.uid = b.uid; S.grp = '';
+    S.up.set(b.uid, u); S.uid = b.uid;
     await read(); draw();
     const one = async () => {
       while (left.length) {
@@ -248,7 +247,7 @@
   function shut() {
     if (!S.open) return;
     S.open = null;
-    if (S.grp === 'locked') draw();
+    if (S.group === 'locked') { S.page = null; draw(); }
   }
   setInterval(() => { if (S.open && (Date.now() - S.touched > IDLE || (document.hidden && Date.now() - S.hiddenAt > AWAY))) { shut(); toast('Locked again.'); } }, 5000);
   ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach((ev) => window.addEventListener(ev, () => { S.touched = Date.now(); }, { passive: true, capture: true }));
@@ -283,11 +282,11 @@
   const fold = (name, body) => h('details', null, h('summary', null, name, icon('down', 'fold')), h('div', null, body));
   const limits = () => h('ul', null, [
     'While Rouh goes through the file, its server reads all of it once, and sorts it by titles alone. No AI model sees any of it.',
-    'Locked pages are then sealed: their titles, text and pictures, and the original zip with them. Only your PIN, or your face or fingerprint if you use it in the dream journal, opens them. It is the same lock.',
+    'Locked pages are then encrypted: their titles, text and pictures, and the original zip with them. Only your PIN, or your face or fingerprint if you use it in the dream journal, opens them. It is the same lock.',
     'The other pages are encrypted on the server’s disk, but not locked: anybody at a screen where you are signed in can see their titles here.',
     'An open page can still mention a locked one, for example in a link.',
     'Somebody who took over the whole server could read the open pages, and work out a short PIN. More digits are safer.',
-    'None of it is in Rouh’s backups. Keep the zip on your computer.'].map((t) => h('li', { text: t })));
+    'None of it is in Rouh’s backups, but for what you put into Rouh. Keep the zip on your computer.'].map((t) => h('li', { text: t })));
 
   function empty() {
     const more = S.state.imports.length > 0;
@@ -298,7 +297,7 @@
       if (!url.value.trim()) { line.textContent = 'Paste the link first.'; return; }
       work(fetch_, 'Starting', line, async () => {
         S.uid = (await say('link', { url: url.value })).uid; url.value = '';
-        S.bad = ''; S.grp = ''; S.asking = false;
+        S.bad = ''; S.asking = false;
         await read(); draw();
       });
     } } }, h('label', { for: 'link', text: 'Or paste the download link from Notion’s email' }), h('div', null, url, fetch_), h('p', { class: 'small', text: 'Now Notion gives the file only to a browser signed in to Notion, so the zip is the surer way.' }), line);
@@ -320,7 +319,7 @@
 
   function which() {
     if (S.state.imports.length < 2) return null;
-    return h('div', { class: 'which', role: 'group', 'aria-label': 'Your uploads' }, S.state.imports.map((i) => button('', i.state === 'ready' ? many(i.pages, 'page') + ', ' + day(i.made_at) : i.name, () => { S.uid = i.uid; S.grp = ''; draw(); }, { 'aria-pressed': String(i.uid === S.uid) })));
+    return h('div', { class: 'which', role: 'group', 'aria-label': 'Your uploads' }, S.state.imports.map((i) => button('', i.state === 'ready' ? many(i.pages, 'page') + ', ' + day(i.made_at) : i.name, () => { S.uid = i.uid; fresh(); draw(); }, { 'aria-pressed': String(i.uid === S.uid) })));
   }
   function dots(imp) {
     const menu = h('div', { class: 'menu', hidden: true }, button('', 'Add another export', () => { S.asking = true; draw(); }),
@@ -369,33 +368,403 @@
     return [which(), h('h1', { tabindex: '-1', text: imp.parts ? 'This file could not be used' : 'Notion did not give Rouh the file' }), h('p', { class: 'lede', text: imp.error }),
       h('div', { class: 'acts' }, button('main', imp.parts ? 'Delete it and choose another' : 'Upload the file', (e) => work(e.currentTarget, 'Deleting', null, () => gone(imp)))) ];
   }
-  async function gone(imp) { await say('delete', { uid: imp.uid }); S.deleting = ''; S.uid = ''; S.grp = ''; await read(); draw(); }
+  async function gone(imp) { await say('delete', { uid: imp.uid }); S.deleting = ''; S.uid = ''; await read(); draw(); }
   function deleting(imp) {
     const line = errorLine(), go = button('main ends', 'Delete it all', () => work(go, 'Deleting', line, () => gone(imp).then(() => toast('The upload is deleted.'))));
-    return [h('h1', { tabindex: '-1', text: 'Delete this upload?' }), h('p', { class: 'lede', text: imp.name + ', every page and file out of it, the locked ones too, and your sorting. It cannot be brought back. Your Notion and the file on your computer stay as they are.' }), line,
+    return [h('h1', { tabindex: '-1', text: 'Delete this upload?' }), h('p', { class: 'lede', text: imp.name + ', every page and file out of it, the locked ones too, and your choices. It cannot be brought back. What you have put into Rouh stays there, without its Undo here. Your Notion and the file on your computer stay as they are.' }), line,
       h('div', { class: 'acts' }, go, button('second', 'Keep it', () => { S.deleting = ''; draw(); }))];
   }
 
-  /* ---- here: the band, the check, the list ---- */
+  /* ---- here: the plan ---- */
+
+  const ROUH = ['app', 'copy', 'task', 'people', 'memory'], HERE = ['keep', 'out'];
+  const fresh = () => { S.plan = null; S.group = ''; S.page = null; S.over = null; S.ticked.clear(); };
+  const pagesOf = (n) => n === 1 ? 'the page' : 'all ' + many(n, 'page');
+  const c0 = (c) => c.name + ' from Notion';
+  /** What can happen to some pages: its name, in a line, what it makes, where that ends up, what undoes it, which AI reads them.
+      `c` is {pages, name}. Everything said here is what `notion_doing.py` does. */
+  const WAYS = {
+    app: { icon: 'app', name: 'Turn into an app', line: 'One app you can use, out of all of it', past: 'Turned into an app', chosen: 'to become an app',
+      makes: (c) => 'The pages are copied into a new task, and Rouh builds one app from them. It takes a while, and goes on without you.', ends: (c) => 'The app in Apps, and the pages in the task “' + c0(c) + '”.',
+      undo: 'Deletes the task with the copies and stops the building. An app that is already running is deleted in Apps. The copies are then only in Rouh’s backups.', ai: 'The one that builds the app reads every page, and so does Rouh’s memory.' },
+    copy: { icon: 'copy', name: 'Copy into Rouh', line: 'The pages as they are, where you and Rouh can use them', past: 'Copied into Rouh', chosen: 'to be copied into Rouh',
+      makes: (c) => 'Copies ' + pagesOf(c.pages) + ' with the pictures. Nothing is rewritten.', ends: (c) => 'One new task, “' + c0(c) + '”, in the project From Notion.',
+      undo: 'Deletes the task and the copies in it. They are then only in Rouh’s backups.', ai: 'Rouh’s memory reads each copy, so that you can ask about it in a chat.' },
+    task: { icon: 'task', name: 'Make tasks of them', line: 'A task for each thing that is not done', past: 'Made into tasks', chosen: 'to become tasks',
+      makes: () => 'One task for each row of a table, each box not ticked, and each page that has neither. What is done in Notion is left out.', ends: 'Your task list, in the project From Notion.',
+      undo: 'Deletes the tasks it made, with anything you added to them. They are then only in Rouh’s backups.', ai: 'Rouh’s memory reads each task, as it reads all your tasks.' },
+    people: { icon: 'people', name: 'Add to contacts', line: 'Everybody with a phone, an email or a birthday', past: 'Added to contacts', chosen: 'for your contacts',
+      makes: () => 'One contact for each page or row with a phone number, an email address or a birthday. The rest of the page does not go along.', ends: 'Your iCloud contacts, so your phone too. Whoever is there already is left alone.',
+      undo: 'Takes out the contacts it added.', ai: 'It can look up the contacts. It does not read the rest of the pages.' },
+    memory: { icon: 'memory', name: 'Add to Rouh’s memory', line: 'So that Rouh knows it when you ask', past: 'Added to memory', chosen: 'for Rouh’s memory',
+      makes: (c) => 'One note in Rouh’s memory from each page with words on it, without the pictures.', ends: 'Rouh’s memory. There is no page or task for it.',
+      undo: 'Takes the notes out of its memory again. They are then only in Rouh’s backups, for a while.', ai: 'Rouh’s memory reads each page, and every chat can use it.' },
+    keep: { icon: 'keep', name: 'Keep here', line: 'They stay on this page', past: 'Stays here', chosen: 'stays here',
+      makes: () => 'Nothing. You read them here whenever you want.', ends: 'This page.', undo: 'Choose something else at any time.', ai: 'None.' },
+    out: { icon: 'out', name: 'Leave out', line: 'Out of your way, and not deleted', past: 'Left out', chosen: 'left out',
+      makes: () => 'Puts it at the end of the list, under Left out.', ends: 'This page, under Left out.', undo: 'Choose something else at any time.', ai: 'None.' }
+  };
+
+  Object.assign(ICONS, {
+    back: 'M14.500 5L8 12l6.500 7', undo: 'M8.500 5L4.500 9l4 4M4.500 9h9a5.500 5.500 0 0 1 0 11H9', check: 'M5 12.500l4.500 4.500L19 7.500', app: 'M4.500 4.500h6v6h-6zM13.500 4.500h6v6h-6zM4.500 13.500h6v6h-6zM13.500 16.500h6M16.500 13.500v6',
+    copy: 'M8.500 8.500h11v11h-11zM5 15.500h-.500v-11h11V5', task: 'M4.500 4.500h15v15h-15zM8.500 12l2.500 2.500 4.500-5', people: 'M12 11.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM5 20c.500-3.500 3-5.500 7-5.500s6.500 2 7 5.500',
+    memory: 'M12 4v16M12 6.500C10 3.500 5.500 5 6.500 8.500 3.500 9.500 3.500 14 6.500 15c-.500 4 4 5.500 5.500 3M12 6.500c2-3 6.500-1.500 5.500 2 3 1 3 5.500 0 6.500.500 4-4 5.500-5.500 3',
+    keep: 'M4 5h16v5H4zM5.500 10v9h13v-9M10 13.500h4', out: 'M4.500 12h15M4.500 6.500h15M4.500 17.500h7'
+  });
+
+  /** Each group's own picture: in colour where Rouh has something to suggest, quiet where the pages just stay. */
+  const TILES = {
+    travel: ['#6fd3c7', 'M5 8.500h14v11H5zM9 8.500V5h6v3.500M9 8.500v11M15 8.500v11'], habits: ['#ffd166', 'M19.700 10.500A8 8 0 1 1 15 4.600M8.500 11l3 3L20 5.500'],
+    training: ['#ff9f6b', 'M7 7v10M4 9.500v5M17 7v10M20 9.500v5M7 12h10'], cooking: ['#ff8f86', 'M5 10.500h14V16a3.500 3.500 0 0 1-3.500 3.500h-7A3.500 3.500 0 0 1 5 16zM2.500 10.500h19M8.500 7V5M12 7V4M15.500 7V5'],
+    watch: ['#c3a6ff', 'M3.500 5.500h17v13h-17zM10 9l5 3-5 3z'], goals: ['#8fd694', 'M6 20.500v-16M6 5h12.500l-3 4 3 4H6'], people: ['#ffb3d1', ICONS.people], tasks: ['#9db8ff', ICONS.task],
+    meetings: ['#f0c79a', 'M4 5h16v11h-8l-4.500 4v-4H4zM8 9h8M8 12h5'], lookup: ['#b9e36c', 'M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM15.300 15.300L20 20'],
+    freed: ['', 'M6 11h12v9H6zM9 11V8a3.500 3.500 0 0 1 6.800-1'], research: ['', 'M12 7c-2-1.500-5-2-8-1.500v12c3-.500 6 0 8 1.500 2-1.500 5-2 8-1.500v-12c-3-.500-6 0-8 1.500zM12 7v12'],
+    few: ['', 'M7 3.500h7l4 4v13H7zM14 3.500v4h4'], locked: ['', ICONS.lock], other: ['', 'M3.500 6h6l2 2.500h9V19h-17z']
+  };
+  Object.keys(TILES).forEach((k) => { ICONS['t-' + k] = TILES[k][1]; });
+  function tile(id) {
+    const k = TILES[id] ? id : 'other', box = h('span', { class: 'tile' }, icon('t-' + k));
+    if (TILES[k][0]) { box.style.background = TILES[k][0]; box.style.color = 'var(--ink)'; }
+    return box;
+  }
+
+  /** Where a group stands: what its place in the list, its line and the band are made from. */
+  function standing(g) {
+    if (g.runs.some((r) => r.state === 'waiting' || r.state === 'doing' || r.state === 'undoing')) return 'doing';
+    if (g.runs.some((r) => r.state === 'failed')) return 'failed';
+    if (g.undecided) return 'decide';
+    if (g.ready) return 'ready';
+    if (g.runs.length) return 'done';
+    return g.want === 'out' ? 'out' : 'stays';
+  }
+  const groupOf = (id) => S.plan && S.plan.groups.find((g) => g.id === id);
+  const toDecide = () => S.plan.groups.filter((g) => standing(g) === 'decide');
+  const cOf = (g, pages) => ({ pages: pages == null ? g.left : pages, name: g.name });
+
+  /** A page or a group that was just opened is read from its top. */
+  const toTop = () => { const d = S.wide && M.querySelector('.detail'); if (!d) return scrollTo(0, 0); d.scrollTop = 0; if (d.getBoundingClientRect().top < 0) d.scrollIntoView({ block: 'start' }); };
+  let planning = 0, held = false;
+  addEventListener('pointerdown', () => { held = true; }, true);
+  ['pointerup', 'pointercancel', 'blur'].forEach((k) => addEventListener(k, () => { setTimeout(() => { held = false; }, 60); }, true));
+  async function planRead(uid) {
+    clearTimeout(planning);
+    const was = S.plan, now = await get('plan', { uid: uid });
+    if (S.uid !== uid) return;
+    while (held) await new Promise((ok) => setTimeout(ok, 120));   // a button under a finger is not drawn again before it is let go
+    if (S.uid !== uid || S.plan !== was) return;
+    S.plan = now;
+    if (was && S.reshow && JSON.stringify(was) !== JSON.stringify(now)) S.reshow(was);
+    const back = was && was.groups.find((g) => g.runs.some((r) => r.state === 'undoing' && !now.groups.some((x) => x.runs.some((y) => y.id === r.id))));
+    if (back) toast(back.name + ': undone. You decide on it again.');
+    if (now.groups.some((g) => standing(g) === 'doing')) planning = setTimeout(() => planRead(uid).catch(() => { planning = setTimeout(() => planRead(uid).catch(() => {}), 5000); }), 1200);
+  }
+  /** After a choice: the answer is the whole plan again, so nothing on the page has to be worked out twice. */
+  async function told(path, body) {
+    const now = await say(path, Object.assign({ uid: S.uid }, body));
+    S.plan = now;
+    if (now.groups.some((g) => standing(g) === 'doing')) { clearTimeout(planning); planning = setTimeout(() => planRead(S.uid).catch(() => {}), 1000); }
+  }
 
   function here(imp) {
-    const c = imp.counts, look = c.faults + c.parts_gone;
-    const band = h('div', { class: 'band' }), list = h('section', { class: 'list', 'aria-live': 'off' });
-    const bands = () => {
-      const now = current(), all = Object.assign({}, now.groups, { locked: now.locked });
-      band.classList.toggle('picked', !!S.grp);
-      band.replaceChildren(...Object.keys(GROUPS).map((g) => button('g-' + g, [g === 'locked' ? icon('lock') : '', h('b', { text: all[g].toLocaleString('en-GB') }), h('span', { text: GROUPS[g][0] })],
-        () => {
-          S.grp = S.grp === g ? '' : g; bands(); show();
-          if (S.grp && list.getBoundingClientRect().top > innerHeight * .7) band.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });   // on a phone the list begins under the screen
-        }, { 'aria-pressed': String(S.grp === g), share: Math.max(all[g], .001), 'aria-label': GROUPS[g][0] + ', ' + many(all[g], 'page') })));
+    const box = h('div', { class: 'desk' });
+    const show = () => {
+      if (!S.plan) return;
+      if (S.over) { box.replaceChildren(...over(show).filter(Boolean)); return; }
+      if (!S.group || (S.group !== 'locked' && !groupOf(S.group))) { const first = S.plan.groups.find((g) => standing(g) === 'failed') || toDecide()[0] || S.plan.groups[0]; S.group = first && S.wide ? first.id : ''; }
+      box.replaceChildren(...plan(imp, show).filter(Boolean));
     };
-    const show = () => listed(imp, list, (sums) => { Object.assign(current(), sums); bands(); }, () => { bands(); show(); });
-    bands(); show();
-    return [...head(imp, look ? many(imp.pages, 'page') + ' arrived, and ' + (look === 1 ? '1 thing needs' : look.toLocaleString('en-GB') + ' things need') + ' a look' : many(imp.pages, 'page') + ' arrived, and nothing is missing',
-      'Rouh sorted them by their titles, as a first guess. Press a group to see what is in it, and move what is wrong.'),
-    imp.lock_gone && h('p', { class: 'wrong lede', text: 'The lock these pages were put behind was erased in the dream journal, so the locked ones cannot be opened any more. Delete this upload and upload the file again.' }),
-    band, check(imp, look), list, h('div', { class: 'foot' }, fold('What the lock does, and what it does not', limits()))];
+    S.reshow = (was) => {
+      // While Rouh works, only what it says changes: what is being read or typed stays.
+      const on = groupOf(S.group), before = was.groups.find((g) => g.id === S.group);
+      if (!S.group || S.over || S.page || S.what || S.tab === 'pages' || (on && before && standing(on) === standing(before) && standing(on) !== 'doing')) { const l = box.querySelector('.groups'); if (l) l.replaceWith(groups(show)); const t = box.querySelector('.plan-top'); if (t) { const open = t.querySelector('details[open]'), top = planTop(imp); if (open && top.querySelector('details')) top.querySelector('details').open = true; t.replaceWith(top); } return; }
+      show();
+    };
+    const wide = matchMedia('(min-width: 860px)');
+    S.wide = wide.matches;
+    wide.onchange = () => { S.wide = wide.matches; if (M.contains(box)) show(); };
+    if (S.plan) show(); else {
+      box.replaceChildren(h('div', { class: 'plan-top' }, h('h1', { tabindex: '-1', text: many(imp.pages, 'page') + ' from Notion' })));
+      planRead(imp.uid).then(show).catch((e) => box.append(h('p', { class: 'wrong', role: 'alert', text: e.message })));
+    }
+    return box;
+  }
+
+  function planTop(imp) {
+    const gs = S.plan.groups, left = toDecide().length, by = { done: 0, stopped: 0, going: 0, ready: 0, decide: 0, stays: 0 };
+    gs.forEach((g) => { by.done += g.there; by.stopped += g.stopped; by.going += g.ran - g.there - g.stopped; by.ready += g.ready; by.decide += g.undecided; by.stays += g.pages - g.ran - g.ready - g.undecided; });
+    const broke = gs.filter((g) => standing(g) === 'failed').length, busy = gs.some((g) => standing(g) === 'doing'), look = imp.counts.faults + imp.counts.parts_gone;
+    const title = broke ? many(broke, 'group') + ' stopped half way' : left ? (gs.some((g) => g.chosen || g.ran) ? many(left, 'group') + ' left to decide' : 'Decide what happens to ' + many(left, 'group'))
+      : busy ? 'Rouh is at work on it' : by.ready ? 'All decided. Look it over, then start' : 'Every group has its place';
+    const words = many(imp.pages, 'page') + ' from Notion. ' + (broke ? 'Open it below: what is done is kept, and it can go on from there.' : busy && !left ? 'You can leave this page, it goes on by itself.' : left || by.ready ? (left ? 'Nothing ' + (by.done || by.going ? 'more ' : '') + 'goes into Rouh until you choose for a group and press Start. What you leave stays on this page.' : 'Nothing ' + (by.done || by.going ? 'more ' : '') + 'goes into Rouh until you press Start.') : 'You can still choose again for anything that stayed here.');
+    const PARTS = [['done', 'Done'], ['stopped', 'Stopped'], ['going', 'On the way'], ['ready', 'Ready'], ['decide', 'To decide'], ['stays', 'Only on this page'], ['locked', 'Private']];
+    by.locked = S.plan.locked;
+    const band = h('div', { class: 'band', role: 'img', 'aria-label': 'Your pages: ' + PARTS.filter(([k]) => by[k]).map(([k, n]) => many(by[k], 'page') + ' ' + n.toLowerCase()).join(', ') },
+      PARTS.filter(([k]) => by[k]).map(([k, name]) => h('div', { class: 'b-' + k, share: by[k] }, h('b', { text: by[k].toLocaleString('en-GB') }), h('span', { text: name }))));
+    return h('div', { class: 'plan-top' }, which(), h('div', { class: 'top' }, h('div', null, h('h1', { tabindex: '-1', text: title }), h('p', { class: 'lede', text: words })), dots(imp)),
+      imp.lock_gone && h('p', { class: 'wrong lede', text: 'The lock these pages were put behind was erased in the dream journal, so the locked ones cannot be opened any more. Delete this upload and upload the file again.' }), band, look ? check(imp, look) : null);
+  }
+
+  function plan(imp, show) {
+    const narrow = !S.wide && (S.group || S.what);
+    const side = S.group || S.what ? detail(imp, show) : null;
+    if (narrow) return [side, foot(show)];
+    return [planTop(imp), h('div', { class: 'two' }, groups(show), side), h('div', { class: 'foot' }, !(imp.counts.faults + imp.counts.parts_gone) && fold('Everything arrived', check(imp, 0)), fold('What the lock does, and what it does not', limits())), !S.wide || S.ticked.size ? foot(show) : null];
+  }
+
+  const SECTIONS = [['failed', 'Stopped half way'], ['doing', 'Rouh is at work'], ['decide', 'To decide'], ['ready', 'Ready to start'], ['done', 'Done'], ['stays', 'Only on this page'], ['out', 'Left out']];
+  function groups(show) {
+    const pick = (id) => { S.group = id; S.page = null; S.what = ''; S.ticked.clear(); S.tab = 'what'; show(); toTop(); };
+    const line = (g, at) => {
+      const now = g.runs.find((r) => r.state !== 'done') || g.runs[0], few = g.own ? ', ' + g.own.toLocaleString('en-GB') + ' of them another way' : '';
+      if (at === 'doing') return now.state === 'undoing' ? 'Undoing it' : now.total ? now.done.toLocaleString('en-GB') + ' of ' + now.total.toLocaleString('en-GB') : 'Starting';
+      if (at === 'failed') return now.total ? now.done.toLocaleString('en-GB') + ' of ' + now.total.toLocaleString('en-GB') + ' done' : 'Not begun';
+      const could = { app: 'Rouh could build an app', copy: 'Could be copied into Rouh, as one task', task: 'Could become tasks', people: 'Could go to contacts', memory: 'Could go to memory' };
+      if (at === 'decide') return S.plan.can[g.suggest] ? could[g.suggest] : S.plan.can.copy ? could.copy : 'To decide';
+      if (at === 'ready') return (ROUH.includes(g.want) ? WAYS[g.want].chosen.replace(/^./, (c) => c.toUpperCase()) : g.want ? 'Stays on this page' : 'Some to decide') + few;
+      if (at === 'done') return g.runs.map((r) => r.title || WAYS[r.want].past).filter((w, i, all) => all.indexOf(w) === i).join(', ') + (g.left ? ', ' + g.left.toLocaleString('en-GB') + ' of them another way' : '');
+      return few.slice(2);
+    };
+    const row = (id, name, sub, count) => h('li', null, button('group', [tile(id), h('span', { class: 'words' }, h('b', { text: name }), sub && h('i', { text: sub })), count ? h('span', { class: 'many', 'aria-label': many(count, 'page'), text: count.toLocaleString('en-GB') }) : '', icon('next')], () => pick(id), { 'aria-current': S.group === id && S.wide ? 'true' : null }));
+    const blocks = SECTIONS.map(([at, name]) => {
+      const some = S.plan.groups.filter((g) => standing(g) === at);
+      const lock = at === 'stays' && row('locked', 'Locked pages', S.plan.locked ? 'Private ones, opened with your PIN' : 'Nothing is locked', S.plan.locked);
+      return some.length || lock ? [h('h2', { text: name }), h('ul', null, some.map((g) => row(g.id, g.name, line(g, at), at === 'doing' || at === 'failed' ? 0 : g.pages)), lock)] : null;
+    });
+    return h('nav', { class: 'groups', 'aria-label': 'Your groups' }, S.wide && !S.ticked.size ? foot(show) : null, blocks.filter(Boolean).flat());
+  }
+
+  /** What waits at the foot: the ticked pages, or what is ready to be looked over. */
+  function foot(show) {
+    const n = S.ticked.size, ready = S.plan.groups.filter((g) => g.ready);
+    if (S.what) return null;
+    if (n) return h('div', { class: 'bar' }, h('span', null, h('b', { text: n.toLocaleString('en-GB') + ' ticked' })), button('second', 'Clear', () => { S.ticked.clear(); show(); }), button('main', 'Choose for ' + (n === 1 ? 'it' : 'these'), () => { S.what = 'ticked'; show(); toTop(); }));
+    if (!ready.length) return null;
+    const asks = toDecide().length > 0;   // one loud button at a time: the next choice, until there is none
+    return h('div', { class: 'bar' }, h('span', null, h('b', { text: many(ready.reduce((a, g) => a + g.ready, 0), 'page') + ' ready' })),
+      button(asks ? 'second' : 'main', 'Look it over', (e) => work(e.currentTarget, 'Counting', null, async () => { S.over = await get('look', { uid: S.uid }); show(); scrollTo(0, 0); })));
+  }
+
+  /* ---- one group ---- */
+
+  function detail(imp, show) {
+    const g = groupOf(S.group), back = (words, run) => button('back', [icon('back'), words], run);
+    const box = h('section', { class: 'detail', 'aria-label': g ? g.name : 'Locked pages' });
+    const away = S.page ? back(g ? g.name : 'Locked pages', () => { S.page = null; show(); }) : S.what ? back(g.name, () => { S.what = ''; show(); }) : !S.wide && back('All groups', () => { S.group = ''; S.ticked.clear(); show(); });
+    if (away) box.append(away);
+    if (S.page) { box.append(reader(imp, g, show)); return box; }
+    if (S.group === 'locked') { box.append(lockedList(imp, show)); return box; }
+    if (S.what) {
+      const ns = [...S.ticked.keys()], all = [...S.ticked.values()], pages = all.reduce((a, r) => a + 1 + r.pages, 0);
+      box.append(h('h2', { class: 'name', text: ns.length === 1 ? all[0].title : many(ns.length, 'page') }), h('p', { class: 'small', text: 'Only ' + (ns.length === 1 ? 'this one' : 'these') + (pages > ns.length ? ', with the ' + many(pages - ns.length, 'page') + ' inside' : '') + '. The rest of ' + g.name + ' does not change.' }),
+        waysOf(g, cOf(g, pages), all.length === 1 ? all[0].want : '', '', async (want) => { await told('choose', { ns: ns, want: want }); S.ticked.clear(); S.what = ''; show(); toast(want ? many(pages, 'page') + ' ' + (pages === 1 ? WAYS[want].chosen : WAYS[want].chosen.replace('stays', 'stay')) + '.' : 'Back with the group.'); }, all.some((r) => r.want)));
+      return box;
+    }
+    box.append(h('div', { class: 'head' }, tile(g.id), h('div', null, h('h2', { class: 'name', text: g.name }), h('p', { class: 'small', text: [many(g.pages, 'page'), g.files && many(g.files, 'picture or file', 'pictures and files')].filter(Boolean).join(', ') + (g.why ? '. ' + g.why : '') }))));
+    g.runs.forEach((r) => box.append(result(g, r, show)));
+    if (!g.left) { box.append(h('h3', { text: 'The pages' }), pageList(imp, g, show)); return box; }
+    const tab = (id, words) => button('', words, () => { S.tab = id; show(); }, { 'aria-pressed': String(S.tab === id) });
+    box.append(h('div', { class: 'tabs', role: 'group', 'aria-label': g.name }, tab('what', 'What happens'), tab('pages', 'Page by page')));
+    if (S.tab === 'pages') { if (g.left) box.append(h('p', { class: 'small hint', text: 'Tick the ones that should go another way than the rest.' })); box.append(pageList(imp, g, show)); return box; }
+    if (g.runs.length) box.append(h('p', { class: 'small hint', text: 'For the ' + many(g.left, 'page') + ' of it that are still only here:' }));
+    else if (g.own) box.append(h('p', { class: 'small hint', text: many(g.own, 'page') + ' of it ' + (g.own === 1 ? 'goes' : 'go') + ' another way, as you chose. This is for the rest.' }));
+    box.append(waysOf(g, cOf(g), g.runs.length && g.left === g.own ? '' : g.want, g.runs.length ? '' : g.suggest, async (want) => { await told('choose', { topic: g.id, want: want }); show(); const next = M.querySelector('.way-go'); if (next) next.scrollIntoView({ block: 'nearest' }); }));
+    return box;
+  }
+
+  /** The ways, one of them open with everything it means, and the button that chooses it. */
+  function waysOf(g, c, want, suggest, choose, own) {
+    const box = h('div', { class: 'ways' }), next = !S.what && want && !g.auto && toDecide().filter((x) => x.id !== g.id)[0];
+    let open = want || suggest || '';
+    const draw_ = () => {
+      const one = (w) => {
+        const t = WAYS[w], is = open === w, line = errorLine();
+        const headed = button('way-head', [icon(t.icon), h('span', null, h('b', { text: t.name }), (!is || (w === suggest && !want)) && h('i', { text: w === suggest && !want ? 'Rouh suggests this' : t.line })), want === w ? icon('check', 'ticked') : icon('down', 'fold')], () => { open = is ? '' : w; draw_(); }, { 'aria-expanded': String(is), 'aria-label': t.name + (want === w ? ', chosen' : '') });
+        if (!is) return h('li', null, headed);
+        const list = (cls, some) => h('dl', { class: cls }, some.filter(Boolean).map(([k, v]) => h('div', null, h('dt', { text: k }), h('dd', { text: v }))));
+        const facts = [['What happens', t.makes(c)], ['Where it ends up', typeof t.ends === 'string' ? t.ends : t.ends(c)]], more = [HERE.includes(w) ? null : ['What stays', 'Your pages here, as they are.'], ['To undo it', t.undo], ['Which AI reads it', t.ai]];
+        const go = want === w ? w === 'keep' && !g.chosen && !S.what ? '' : button('second', 'Take this choice back', () => work(go, 'Changing', line, () => choose('')))
+          : button('main', HERE.includes(w) ? t.name : 'Choose this, and let AI ' + (w === 'people' ? 'look them up' : c.pages === 1 ? 'read it' : 'read them'), () => work(go, 'Choosing', line, () => choose(w)));
+        const on = want === w && next && button('main', ['Next: ' + next.name, icon('next')], () => { S.group = next.id; show(); toTop(); });
+        return h('li', { class: 'on' }, headed, list('', facts), line, h('div', { class: 'way-go' }, on, go), list('quiet', more));
+      };
+      box.replaceChildren(h('h3', { text: 'Into Rouh, where its AI can read them' }), h('ul', null, ROUH.filter((w) => S.plan.can[w]).map(one)), h('h3', { text: 'Only on this page, where no AI reads them' }), h('ul', null, HERE.map(one)),
+        own ? button('link', 'Do the same as the rest of the group', (e) => work(e.currentTarget, 'Changing', null, () => choose(''))) : '');
+    };
+    draw_();
+    return box;
+  }
+
+  /** What came of a run, or how far it is. */
+  function result(g, r, show) {
+    const t = WAYS[r.want], line = errorLine(), box = h('div', { class: 'result r-' + r.state });
+    if (r.state === 'waiting' || r.state === 'doing' || r.state === 'undoing') {
+      const part = r.total ? r.done / r.total : 0;
+      box.append(h('div', { class: 'fill', share: String(part) }), h('b', { class: 'num', text: r.state === 'undoing' ? 'Undoing' : Math.floor(part * 100) + '%' }), h('p', { role: 'status', text: r.state === 'undoing' ? t.undo : (r.total && r.done ? r.done.toLocaleString('en-GB') + ' of ' + r.total.toLocaleString('en-GB') + '.' : 'Starting.') }));
+      return box;
+    }
+    const undo = button('second', 'Undo', () => {
+      const go = button('main ends', 'Undo it', () => work(go, 'Undoing', line, async () => { await told('undo', { run: r.id }); show(); }));
+      box.replaceChildren(h('b', { text: 'Undo this?' }), h('p', { text: r.undo + ' Your pages here stay, and you decide on them again.' }), line, h('div', { class: 'acts' }, go, button('second', 'Leave it', show)));
+    });
+    put(box, h('b', { text: r.state === 'failed' ? 'It stopped before the end' : r.title || t.past }), h('p', { text: r.state === 'failed' ? r.error : r.said }), r.note && h('p', { class: 'small', text: r.note }), line,
+      h('div', { class: 'acts' }, r.state === 'failed' && button('main', 'Go on with it', (e) => work(e.currentTarget, 'Starting', line, async () => { await told('again', { run: r.id }); show(); })),
+        r.link && h('a', { class: 'second', href: r.link, target: '_top' }, r.link_name), undo));
+    return box;
+  }
+
+  /* ---- its pages ---- */
+
+  function pageList(imp, g, show) {
+    const ul = h('ul', { class: 'rows' });
+    fillPages(imp, g, show, ul, { topic: g.id, under: '' }).then(() => { const one = ul.querySelectorAll('.turn'); if (ul.childNodes.length === 1 && one.length === 1) one[0].click(); }).catch((e) => ul.replaceChildren(h('li', { class: 'none wrong', text: e.message })));
+    return ul;
+  }
+  async function fillPages(imp, g, show, ul, q, after) {
+    const got = await get('pages', { uid: imp.uid, topic: q.topic, under: q.under, after: after == null ? '' : after });
+    if (!got.items.length && after == null) ul.append(h('li', { class: 'none', text: 'No open pages in it.' }));
+    got.items.forEach((r) => ul.append(pageRow(imp, g, show, r, q)));
+    if (got.next != null) { const li = h('li'), b = button('again', 'Show more', () => work(b, 'Reading', null, () => fillPages(imp, g, show, ul, q, got.next).then(() => li.remove()))); li.append(b); ul.append(li); }
+  }
+  function insideOf(r) { return [r.pages && many(r.pages, 'page'), r.files && many(r.files, 'file')].filter(Boolean).join(' and '); }
+  function pageRow(imp, g, show, r, q) {
+    const li = h('li'), inside = h('ul', { hidden: true }), way = r.want && r.want !== g.want ? WAYS[r.want].chosen : '';
+    const sub = [r.where && 'in ' + r.where, insideOf(r) && insideOf(r) + ' inside', way && 'this one ' + way].filter(Boolean).join(', ');
+    const tick = h('input', { type: 'checkbox', 'aria-label': 'Tick ' + r.title, on: { change: () => { if (tick.checked) S.ticked.set(r.n, r); else S.ticked.delete(r.n); const f = M.querySelector('.bar'), now = foot(show); if (f) f.remove(); if (!now) return; const nav = S.wide && !S.ticked.size && M.querySelector('.groups'); if (nav) nav.prepend(now); else M.querySelector('.desk').append(now); } } });
+    tick.checked = S.ticked.has(r.n);
+    const turn = r.opens && button('turn', icon('down', 'fold'), () => work(turn, icon('down', 'fold'), null, async () => {
+      if (inside.hidden && !inside.childNodes.length) await fillPages(imp, g, show, inside, { topic: g.id, under: r.n });
+      inside.hidden = !inside.hidden; turn.setAttribute('aria-expanded', String(!inside.hidden));
+    }), { 'aria-expanded': 'false', 'aria-label': 'What is inside ' + r.title });
+    const words = [r.kind === 'page' || r.kind === 'row' ? '' : icon(r.kind, 'kind'), h('span', null, h('b', { text: r.title }), sub && h('i', { text: sub }))];
+    li.append(h('div', { class: 'row' }, g.left && !r.ran ? h('label', { class: 'tick' }, tick) : '', r.kind === 'folder' || r.kind === 'file' ? h('div', { class: 'name_' }, words) : button('name_', words, () => { S.page = { n: r.n, row: r }; show(); toTop(); }), turn), inside);
+    return li;
+  }
+
+  /* ---- reading one ---- */
+
+  function reader(imp, g, show) {
+    const at = S.page, box = h('article', { class: 'read' }), body = h('div', { class: 'text' }, h('p', { class: 'small', text: 'Opening it' }));
+    const go = (n) => { S.page = { n: n, locked: at.locked }; show(); toTop(); };
+    const open = async () => {
+      const p = at.locked ? await readLocked(imp, at) : await get('read', { uid: imp.uid, n: at.n });
+      if (S.page !== at) return;
+      const line = errorLine(), acts = h('div', { class: 'acts' });
+      if (at.locked) acts.append(button('second', 'Take it out of the lock', (e) => { const b = e.currentTarget; b.replaceWith(h('div', { class: 'sure' }, h('p', { text: 'It and everything inside it come out of the lock. Anybody at a screen where you are signed in can then read them here. Still no AI does, until you choose so.' }), h('div', { class: 'acts' }, sure(), button('second', 'Leave it locked', () => show())))); }));
+      else if (!p.ran) acts.append(button('second', 'Choose for this page alone', () => { S.ticked.clear(); S.ticked.set(p.n, p); S.page = null; S.what = 'ticked'; show(); }), rowDots(p));
+      function sure() { const b = button('main', 'Take it out', () => work(b, 'Opening it', line, async () => { await outOfLock(imp, at.n); S.page = null; await planRead(imp.uid); show(); toast('Out of the lock. It is in the group Out of the lock.'); })); return b; }
+      function rowDots(r) {
+        const menu = h('div', { class: 'menu', hidden: true }, button('', 'Lock it behind your PIN', (e) => work(e.currentTarget, 'Locking', line, async () => { await say('lock', { uid: imp.uid, n: r.n }); S.page = null; await planRead(imp.uid); show(); toast('Locked' + (r.pages ? ', with all inside it' : '') + '.'); })));
+        const b = button('dots', icon('dots'), () => { menu.hidden = !menu.hidden; b.setAttribute('aria-expanded', String(!menu.hidden)); }, { 'aria-label': 'More for this page', 'aria-expanded': 'false' });
+        return h('div', { class: 'more' }, b, menu);
+      }
+      box.replaceChildren(h('h2', { class: 'name', text: p.title }), p.where && p.where !== (g && g.name) ? h('p', { class: 'small', text: 'In ' + p.where }) : '', acts, line,
+        h('div', { class: 'text' }, p.kind === 'image' ? h('img', { src: picture(imp, p.n), alt: p.title }) : p.table ? sheetOf(p.table) : p.text ? marked(p.text, imp, at.locked ? null : go) : h('p', { class: 'small', text: p.pages ? 'Only other pages are inside it.' : 'There are no words on it.' }),
+          p.more && h('p', { class: 'small', text: 'The rest of it is too long to show here. Nothing of it is lost.' })));
+    };
+    open().catch((e) => body.replaceChildren(h('p', { class: 'wrong', text: e.message })));
+    box.append(body);
+    return box;
+  }
+  const picture = (imp, n) => API + 'picture?' + new URLSearchParams({ uid: imp.uid, n: String(n) });
+  const sheetOf = (rows) => h('div', { class: 'wide' }, h('table', null, h('thead', null, h('tr', null, rows[0].map((c) => h('th', { text: c })))), h('tbody', null, rows.slice(1).map((r) => h('tr', null, r.map((c) => h('td', { text: c })))))));
+
+  /** Notion's Markdown as nodes, never as HTML: what is not one of these few things stays the words it is. */
+  function marked(text, imp, go) {
+    const out = h('div'), lines = text.split('\n');
+    const inline = (into, s) => {
+      const re = /!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|`([^`]+)`|\*([^*\s][^*]*)\*/g;
+      let at = 0, m;
+      while ((m = re.exec(s))) {
+        into.append(s.slice(at, m.index)); at = re.lastIndex;
+        if (m[2] != null) { const pic = /^pic:(\d+)$/.exec(m[2]); into.append(pic && go ? h('img', { src: picture(imp, pic[1]), alt: m[1], loading: 'lazy' }) : h('em', { text: m[1] || 'A picture' })); }
+        else if (m[4] != null) { const pg = /^page:(\d+)$/.exec(m[4]); into.append(pg && go ? button('link', m[3], () => go(Number(pg[1]))) : /^(https?:|mailto:)/i.test(m[4]) ? h('a', { href: m[4], target: '_blank', rel: 'noopener noreferrer', text: m[3] }) : m[3]); }
+        else if (m[5] != null) inline(into.appendChild(h('b')), m[5]);
+        else if (m[6] != null) into.append(h('code', { text: m[6] })); else inline(into.appendChild(h('em')), m[7]);
+      }
+      into.append(s.slice(at));
+      return into;
+    };
+    for (let i = 0; i < lines.length; i++) {
+      const s = lines[i], t = s.trim();
+      let m;
+      if (!t) continue;
+      if (/^```/.test(t)) { const code = []; while (++i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i]); out.append(h('pre', { text: code.join('\n') })); }
+      else if ((m = /^(#{1,6})\s+(.*)$/.exec(t))) out.append(inline(h(m[1].length < 3 ? 'h3' : 'h4'), m[2]));
+      else if (/^(-{3,}|\*{3,})$/.test(t)) out.append(h('hr'));
+      else if (/^\|.*\|$/.test(t)) { const rows = []; for (; i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i]); i++) if (!/^\s*\|[\s:|-]+\|\s*$/.test(lines[i])) rows.push(lines[i].trim().slice(1, -1).split('|').map((c) => c.trim())); i--; if (rows.length) out.append(sheetOf(rows)); }
+      else if ((m = /^(\s*)(?:[-*+]|(\d+)[.)])\s+(?:\[([ xX])\]\s*)?(.*)$/.exec(s))) out.append(inline(h('p', { class: 'li in' + Math.min(4, Math.floor(m[1].replace(/\t/g, '    ').length / 2 / 2)) }, h('span', { class: m[3] == null ? 'dot' : m[3] === ' ' ? 'box' : 'box full', 'aria-hidden': 'true' }, m[2] ? m[2] + '.' : m[3] && m[3] !== ' ' ? icon('check') : ''), m[3] && m[3] !== ' ' ? h('span', { class: 'offscreen', text: 'Done: ' }) : ''), m[4]));
+      else if ((m = /^>\s?(.*)$/.exec(t))) out.append(inline(h('blockquote'), m[1]));
+      else if (/^<\/?(aside|details|summary|br|div)[^>]*>$/i.test(t)) continue;
+      else out.append(inline(h('p'), t));
+    }
+    return out;
+  }
+
+  /* ---- the locked ones ---- */
+
+  function lockedList(imp, show) {
+    const box = h('div', null, h('h2', { class: 'name', text: 'Locked pages' }), h('p', { class: 'small', text: 'They read like therapy, health, relationships, diaries or passwords. No AI reads them. To decide on one, take it out of the lock.' }));
+    if (!S.plan.locked && !imp.locked_files) return box;
+    if (!S.open) { box.append(unlock(show)); return box; }
+    const ul = h('ul', { class: 'rows' });
+    box.append(ul);
+    fillLocked(imp, show, ul, '').catch((e) => ul.replaceChildren(h('li', { class: 'none wrong', text: e.message })));
+    return box;
+  }
+  const aboutOf = async (uid, r) => { const key = await keyOf(uid, r.n, r.key); return Object.assign(r, { raw: key, title: JSON.parse(await openSealed(key, uid + ':' + r.n, r.about)).t }); };
+  async function fillLocked(imp, show, ul, under, after) {
+    const got = await get('locked', { uid: imp.uid, under: under, after: after == null ? '' : after });
+    (await Promise.all(got.items.map((r) => aboutOf(imp.uid, r)))).forEach((r) => {
+      const li = h('li'), inside = h('ul', { hidden: true });
+      const turn = r.opens && button('turn', icon('down', 'fold'), () => work(turn, icon('down', 'fold'), null, async () => {
+        if (inside.hidden && !inside.childNodes.length) await fillLocked(imp, show, inside, r.n);
+        inside.hidden = !inside.hidden; turn.setAttribute('aria-expanded', String(!inside.hidden));
+      }), { 'aria-expanded': 'false', 'aria-label': 'What is inside ' + r.title });
+      li.append(h('div', { class: 'row' }, button('name_', [r.kind === 'page' || r.kind === 'row' ? '' : icon(r.kind, 'kind'), h('span', null, h('b', { text: r.title }))], () => { S.page = { n: r.n, locked: r }; show(); toTop(); }), turn), inside);
+      ul.append(li);
+    });
+    if (got.next != null) { const li = h('li'), b = button('again', 'Show more', () => work(b, 'Reading', null, () => fillLocked(imp, show, ul, under, got.next).then(() => li.remove()))); li.append(b); ul.append(li); }
+  }
+  /** A locked page's words, which come sealed and are opened here. */
+  async function readLocked(imp, at) {
+    const r = at.locked;
+    if (!['page', 'row'].includes(r.kind)) return { n: r.n, title: r.title, kind: r.kind === 'image' ? 'file' : r.kind, pages: r.opens };
+    const got = await get('sealed', { uid: imp.uid, n: r.n }), all = [];
+    for (let i = 0; i < got.pieces.length; i++) all.push(await openSealed(r.raw, imp.uid + ':' + r.n + ':' + i + ':' + (i === got.pieces.length - 1 && !got.more ? 1 : 0), got.pieces[i]));
+    return { n: r.n, title: r.title, kind: r.kind, text: all.join('').replace(/^\s*# .*\n/, ''), pages: r.opens, more: got.more };
+  }
+  async function outOfLock(imp, n) {
+    const uid = imp.uid;
+    for (let after = null; ;) {
+      const got = await get('keys', { uid: uid, n: n, after: after == null ? '' : after }), keys = {};
+      for (const [k, sealed] of got.keys) keys[k] = await keyOf(uid, k, sealed);
+      await say('free', { uid: uid, keys: keys });
+      if (got.next == null) break;
+      after = got.next;
+    }
+  }
+
+  /* ---- looking it over ---- */
+
+  function over(show) {
+    const o = S.over, line = errorLine(), on = new Set(o.parts.filter((p) => p.makes).map((p) => p.topic + ' ' + p.want)), go = button('main', '', () => work(go, 'Starting', line, async () => {
+      await told('start', { parts: o.parts.filter((p) => on.has(p.topic + ' ' + p.want)).map((p) => [p.topic, p.want]) });
+      S.over = null; S.group = (S.plan.groups.find((g) => standing(g) === 'doing') || {}).id || S.group; S.tab = 'what'; if (!S.wide) S.group = ''; show(); scrollTo(0, 0);
+    }));
+    const band = h('div', { class: 'band', role: 'status' });
+    const says = () => {
+      const into = o.parts.filter((p) => on.has(p.topic + ' ' + p.want)).reduce((n, p) => n + p.pages, 0), all = S.plan.groups.reduce((n, g) => n + g.pages - g.ran, 0) + S.plan.locked;
+      band.replaceChildren(...[['b-done', into, 'Chosen'], ['b-stays', all - into, 'Only here, as now']].filter((x) => x[1] > 0).map(([c, n, t]) => h('div', { class: c, share: n }, h('b', { text: n.toLocaleString('en-GB') }), h('span', { text: t }))));
+      go.replaceChildren(on.size ? 'Start' : 'Nothing is ticked'); go.disabled = !on.size; };
+    says();
+    const rows = o.parts.map((p) => {
+      const g = groupOf(p.topic), but = g && g.own && g.want === p.want ? many(g.own, 'page') + ' of this group ' + (g.own === 1 ? 'goes' : 'go') + ' another way, as you chose.' : '';
+      const id = p.topic + ' ' + p.want, box = h('input', { type: 'checkbox', 'aria-label': p.name, on: { change: () => { if (box.checked) on.add(id); else on.delete(id); says(); } } });
+      box.checked = on.has(id); box.disabled = !p.makes;
+      return h('li', null, h('label', { class: 'part' }, box, h('span', null, h('b', { text: p.name }), h('span', { text: p.said }), (but || p.note) && h('i', { text: [p.note, but].filter(Boolean).join(' ') }))));
+    });
+    return [h('div', { class: 'over' }, button('back', [icon('back'), 'Back to the groups'], () => { S.over = null; show(); }), h('h1', { tabindex: '-1', text: 'This happens when you press Start' }), band, h('div', { class: 'sides' }, h('ul', { class: 'parts' }, rows), h('div', null, h('ul', { class: 'truths' }, [[icon('memory'), 'Rouh’s AI can read what goes in, from then on.'], [icon('keep'), 'Every page also stays here, as it is.'], [icon('undo'), 'Each one has its own Undo afterwards.'], S.plan.locked && [icon('lock'), 'The ' + many(S.plan.locked, 'locked page') + ' ' + (S.plan.locked === 1 ? 'is' : 'are') + ' not touched.']].filter(Boolean).map(([i, t]) => h('li', null, i, t))),
+      line, h('div', { class: 'acts' }, go))))];
   }
 
   const WRONG = { damaged: 'Damaged in the zip, so it could not be read.', password: 'Behind a password, so it could not be read.', unknown: 'Packed in a way Rouh cannot open.',
@@ -405,7 +774,7 @@
     const c = imp.counts, same = c.twice ? ' ' + many(c.twice, 'file') + ' came twice and ' + (c.twice === 1 ? 'is' : 'are') + ' kept once.' : '';
     const whole = 'All ' + many(c.files, 'file') + ' in the zip came whole.' + same;
     if (!look) return h('div', { class: 'check' }, h('p', null, whole));
-    const rows = h('ul'), body = h('div', null, rows), d = h('details', null, h('summary', null, look === 1 ? 'See the 1 thing' : 'See the ' + many(look, 'thing'), icon('down', 'fold')), body);
+    const rows = h('ul'), body = h('div', null, rows), d = h('details', null, h('summary', null, look === 1 ? 'See the 1 thing that did not arrive whole' : 'See the ' + many(look, 'thing') + ' that did not arrive whole', icon('down', 'fold')), body);
     const fill = async (after) => {
       const got = await get('problems', { uid: imp.uid, after: after });
       if (after < 0) {
@@ -417,92 +786,6 @@
     };
     d.addEventListener('toggle', () => { if (d.open && !d.dataset.read) { d.dataset.read = '1'; fill(-1).then(() => body.append(h('p', { class: 'small', text: 'Every other file in the zip came whole, ' + Math.max(0, c.files - c.faults).toLocaleString('en-GB') + ' of them.' + same }))).catch((e) => { delete d.dataset.read; rows.replaceChildren(h('li', { class: 'wrong', text: e.message })); }); } });
     return h('div', { class: 'check' }, d);
-  }
-
-  const INTRO = { joins: 'These could go into your contacts, tasks and goals. Nothing has been added to them yet.' };
-  function listed(imp, list, sums, redraw) {
-    const g = S.grp, rows = h('ul', { class: 'rows' });
-    const count = h('span', { class: 'small' });
-    const all = g && button('link', 'Show all groups', () => { S.grp = ''; redraw(); });
-    list.replaceChildren(h('div', { class: 'list-head' }, h('h2', { text: g ? GROUPS[g][0] : 'Everything, as it was in Notion' }), all, count, INTRO[g] && h('p', { text: INTRO[g] })));
-    if (g === 'locked' && !S.open && imp.locked + imp.locked_files) { list.append(unlock(redraw)); return; }
-    list.append(rows);
-    const ctx = { count: count, imp: imp, sums: sums, redraw: redraw };
-    fill(ctx, rows, g === 'locked' ? { locked: true, under: '' } : { grp: g, under: '' }, 0).catch((e) => rows.replaceChildren(h('li', { class: 'none wrong', text: e.message })));
-  }
-
-  /** A page of rows into `ul`: what is inside one, the first of a group, or the locked ones, opened here. */
-  async function fill(ctx, ul, q, deep, after) {
-    const uid = ctx.imp.uid, ask_ = { uid: uid, under: q.under, after: after == null ? '' : after };
-    let got;
-    if (q.locked) {
-      got = await get('locked', ask_);
-      got.items = await Promise.all(got.items.map(async (r) => {
-        const about = JSON.parse(await openSealed(await keyOf(uid, r.n, r.key), uid + ':' + r.n, r.about));
-        return Object.assign(r, { title: about.t, why: about.w, said: about.d || [], grp: 'locked' });
-      }));
-    } else got = await get('items', Object.assign(ask_, { grp: q.grp || '' }));
-    if (!got.items.length && after == null) ul.append(h('li', { class: 'none', text: q.locked ? 'Nothing is locked. To lock a page, press its group and choose Locked.' : 'Nothing is in this group.' }));
-    got.items.forEach((r) => { if (r.kind === 'table') r.title += ', the whole table'; ul.append(row(ctx, r, q, deep)); });
-    if (q.grp && ctx.count) { const sum = current().groups[q.grp]; ctx.count.textContent = sum > got.total && after == null ? many(got.total, 'place') + ', ' + many(sum, 'page') + ' in all' : ctx.count.textContent; }
-    if (got.next != null) { const li = h('li'), b = button('again', 'Show more', () => work(b, 'Reading', null, () => fill(ctx, ul, q, deep, got.next).then(() => li.remove()))); li.append(b); ul.append(li); }
-  }
-
-  function row(ctx, r, q, deep) {
-    const inside = h('ul', { hidden: true }), li = h('li'), choose = h('div', { class: 'choose', hidden: true });
-    const counts = [r.pages && many(r.pages, 'page'), r.files && many(r.files, 'file')].filter(Boolean).join(' and ');
-    const about = [r.where && 'In ' + r.where, counts && counts + ' inside'].filter(Boolean).join(', ');
-    const words = h('span', null, h('b', { text: r.title }), about && h('i', { text: about }));
-    const kind = r.kind === 'page' || r.kind === 'row' ? '' : icon(r.kind, 'kind');   // nearly everything is a page
-    const name = r.opens ? button('name', [icon('next', 'turn'), kind, words], async () => {
-      const open = inside.hidden;
-      if (open && !inside.childNodes.length) {
-        try { await fill(ctx, inside, q.locked ? { locked: true, under: r.n } : { under: r.n, of: r.grp }, deep + 1); } catch (e) { inside.replaceChildren(); toast(e.message); return; }
-      }
-      inside.hidden = !open;
-      name.setAttribute('aria-expanded', String(open));
-    }, { 'aria-expanded': 'false' }) : h('div', { class: 'name' }, icon('next', 'turn none'), kind, words);
-    const put = button('put', q.grp || q.locked || r.grp === q.of ? 'Move' : [GROUPS[r.grp][2], icon('down')], () => {
-      const open = choose.hidden;
-      ROOT.querySelectorAll('.choose').forEach((c) => { c.hidden = true; });
-      if (open) choose.replaceChildren(...choices(ctx, r, (g) => {
-        // It leaves this list, or stays with its new group; nothing else on the page moves.
-        if (q.grp || q.locked || g === 'locked') { const ul = li.parentElement; li.remove(); if (!ul.childNodes.length) ctx.redraw(); } else li.replaceWith(row(ctx, Object.assign({}, r, { grp: g }), q, deep));
-      }));
-      choose.hidden = !open;
-    }, { 'aria-label': r.title + ': ' + GROUPS[r.grp][0] + '. Change' });
-    li.append(h('div', { class: 'row' }, name, put), choose, inside);
-    return li;
-  }
-  function choices(ctx, r, done_) {
-    const line = errorLine(), uid = ctx.imp.uid, from = r.grp === 'locked', hint = r.opens ? ', with all inside it' : '';
-    return Object.keys(GROUPS).map((g) => {
-      const b = button('', [h('b', null, GROUPS[g][0]), h('span', { text: GROUPS[g][1] })], () => {
-        if (g === r.grp) { b.parentElement.hidden = true; return; }
-        work(b, from ? 'Opening it' : g === 'locked' ? 'Locking' : 'Moving', line, async () => {
-          if (from) await outOfLock(ctx, r, g);
-          else if (g === 'locked') { ctx.sums((await say('lock', { uid: uid, n: r.n })).sums); toast('Locked' + hint + '.'); }
-          else {
-            const done = await say('move', { uid: uid, n: r.n, grp: g });
-            ctx.sums(done.sums);
-            toast('Moved to ' + GROUPS[g][0] + hint + '.', done.undo && (() => say('undo', { uid: uid, runs: done.undo }).then((u) => { ctx.sums(u.sums); ctx.redraw(); }).catch((e) => toast(e.message))));
-          }
-          done_(g);
-        });
-      }, { 'aria-pressed': String(g === r.grp) });
-      return b;
-    }).concat(line, r.why ? h('p', { class: 'small', text: /^the /.test(r.why) ? 'It is ' + r.why + '.' : 'Its title suggests ' + r.why + '.' }) : []);
-  }
-  async function outOfLock(ctx, r, g) {
-    const uid = ctx.imp.uid;
-    for (let after = null; ;) {
-      const got = await get('keys', { uid: uid, n: r.n, after: after == null ? '' : after }), keys = {};
-      for (const [n, sealed] of got.keys) keys[n] = await keyOf(uid, n, sealed);
-      ctx.sums((await say('free', { uid: uid, grp: g, keys: keys })).sums);
-      if (got.next == null) break;
-      after = got.next;
-    }
-    toast('Out of the lock, and in ' + GROUPS[g][0] + '.');
   }
 
   function unlock(redraw) {
@@ -518,7 +801,7 @@
     lockRead().then(() => {
       if (name() !== 'PIN') { field.inputMode = 'text'; label.textContent = 'The passphrase of your dream journal'; }
       if (passkeysHere().length) { const b = button('link', mac ? 'Use Touch ID' : 'Use your face or fingerprint', () => work(b, 'Asking', line, () => byPasskey().then(redraw))); links.append(b); }
-      links.append(button('link', 'Forgot it?', () => tell('journal')));
+      put(links, button('link', 'Forgot it?', () => tell('journal')));
     }).catch((e) => { line.textContent = e.message; });
     return box;
   }

@@ -324,6 +324,8 @@ def notion_import_page(s: Stack) -> None:
     expect([i["uid"] for i in now["imports"]] == [uid], f"the upload is not there: {json.dumps(now)[:300]}")
     if not now["lock"]:
         expect(now["imports"][0]["state"] == "waiting", f"an export was opened before there was a lock: {json.dumps(now)[:300]}")
+        code, said, _ = s.get(f"/api/notion-import/plan?uid={uid}")
+        expect(code == 409, f"there is a plan for an export nobody has opened yet: {code} {said[:200]}")
     post(s, "/api/notion-import/delete", {"uid": uid})
     expect(api(s, "/api/notion-import/state")["imports"] == [], "a deleted upload is still there")
 

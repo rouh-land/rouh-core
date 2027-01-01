@@ -71,6 +71,52 @@ def notion_link_goes_only_to_notion() -> None:
     expect(not re.search(r"\blog\.\w|logging|import httpx|print\(", text), "the link from Notion's email could be written in a log")
 
 
+def _plan_of_an_import(me, uid: str, np, doing) -> None:
+    """Choosing does nothing, only what was looked over starts, what is locked is in none of it, and Undo takes away what was made."""
+    import time
+    from unittest import mock
+
+    from rouh.models import NotionImport, NotionRun
+
+    plan = np.plan(me, uid)
+    expect([(g["id"], g["pages"], g["want"]) for g in plan["groups"]] == [("cooking", 1, "")] and plan["locked"] == 1,
+           f"the groups of an import are wrong: {[(g['id'], g['pages'], g['want']) for g in plan['groups']]}")
+    page = np.read(me, uid, next(i["n"] for i in np.pages(me, uid, "cooking")["items"]))
+    expect("basalt" in page["text"] and "Therapy" not in page["text"], "an open page says the name of a locked one it points at")
+    for n in (-1, 10 ** 6, *(r.n for r in NotionImport.objects.get(uid=uid).items.filter(apart=True))):
+        try:
+            np.read(me, uid, n)
+        except LookupError:
+            continue
+        expect(False, "a locked page is read with the lock shut")
+    kept: dict = {}
+    with (mock.patch.object(doing, "can", return_value={w: True for w in np.ROUH}), mock.patch.object(doing, "_memory_of", return_value={"id": 0}),
+          mock.patch("rouh.synapse.datasets.me", return_value="me"), mock.patch.object(doing, "_empty_project"),
+          mock.patch("rouh.synapse.ingest.store", side_effect=lambda ds, said, **_: kept.update({said["source_key"]: said}) or {"ok": True, "item": said["source_key"]}),
+          mock.patch("rouh.synapse.ingest.delete", side_effect=lambda ds, item, **_: kept.pop(item) and {"ok": True})):
+        np.choose(me, uid, "cooking", want="memory")
+        np.choose(me, uid, "cooking", want="keep")
+        doing.start(me, uid, [["cooking", "memory"]])
+        expect(not NotionRun.objects.filter(made_from__uid=uid).exists() and not kept, "something was done that is not what is chosen")
+        np.choose(me, uid, "cooking", want="memory")
+        expect([p["makes"] for p in doing.look(me, uid)["parts"]] == [1] and not kept, "looking an import's plan over is wrong, or does something")
+
+        def until(state: str) -> None:
+            end = time.time() + 30
+            while time.time() < end and NotionRun.objects.filter(made_from__uid=uid).latest("id").state != state:
+                time.sleep(.05)
+            expect(NotionRun.objects.filter(made_from__uid=uid).latest("id").state == state, f"a group of an import did not get to {state}")
+
+        doing.start(me, uid, [["cooking", "memory"]])
+        until("done")
+        said = repr(kept)
+        expect(len(kept) == 1 and "basalt" in said and "Therapy" not in said and "obsidian" not in said, "what went into memory is not the open page alone")
+        run = np.plan(me, uid)["groups"][0]["runs"][0]["id"]
+        doing.undo(me, uid, run)
+        until("undone")
+        expect(not kept and np.plan(me, uid)["groups"][0]["undecided"] == 1, "Undo left something, or its pages are not to be decided on again")
+
+
 def notion_import_is_kept_sealed() -> None:
     import io
     import time
@@ -83,7 +129,9 @@ def notion_import_is_kept_sealed() -> None:
 
     from rouh import bundle, notion_store, uploads
     from rouh import dream_journal as dj
+    from rouh import notion_doing as doing
     from rouh import notion_import as ni
+    from rouh import notion_plan as np
     from rouh.models import DreamJournal, NotionImport, NotionItem
 
     expect(uploads.words_in("/nowhere/Export-01234567-89ab-cdef-0123-456789abcdef.zip") == ""
@@ -94,7 +142,7 @@ def notion_import_is_kept_sealed() -> None:
     other = SimpleNamespace(user_id="check-notion-2", org_id="check-org", name="Other")
     zipped = io.BytesIO()
     with zipfile.ZipFile(zipped, "w") as z:
-        z.writestr("Recipes 0123456789abcdef0123456789abcdef.md", "# Recipes\n\nbasalt soup\n")
+        z.writestr("Recipes 0123456789abcdef0123456789abcdef.md", "# Recipes\n\nbasalt soup, see [Therapy](Therapy%201123456789abcdef0123456789abcdef.md)\n")
         z.writestr("Therapy 1123456789abcdef0123456789abcdef.md", "# Therapy\n\nobsidian words\n")
     data = zipped.getvalue()
     pub = dj._b64(ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
@@ -122,18 +170,20 @@ def notion_import_is_kept_sealed() -> None:
             time.sleep(.1)
         row = NotionImport.objects.get(uid=uid)
         expect(row.state == "ready", f"a small export was not gone through: {row.state} {row.error}")
-        expect([i["title"] for i in ni.items(me, uid)["items"]] == ["Recipes"], "a page named for therapy is listed with the open ones")
+        np.plan(me, uid)   # which puts each thing in its group, the first time
+        expect([i["title"] for i in np.pages(me, uid, "cooking")["items"]] == ["Recipes"], "a page named for therapy is listed with the open ones")
         kept = repr(list(NotionItem.objects.filter(made_from=row).values())) + repr(NotionImport.objects.filter(uid=uid).values()[0])
         files = b"".join(p.read_bytes() for p in Path(notion_store.root()).rglob("*") if p.is_file())
         for word in ("Therapy", "Recipes", "basalt", "obsidian"):
             expect(word not in kept and word.encode() not in files, f"something of an upload is kept in plain: {word}")
+        _plan_of_an_import(me, uid, np, doing)
         for ask in (lambda: ni.locked(me, "", uid), lambda: ni.locked(me, "wrong", uid)):
             try:
                 ask()
             except dj.Locked:
                 continue
             expect(False, "the locked pages were given with the lock shut")
-        for ask in (lambda: ni.items(other, uid), lambda: ni.delete(other, uid)):
+        for ask in (lambda: np.plan(other, uid), lambda: np.pages(other, uid, "cooking"), lambda: np.read(other, uid, 0), lambda: doing.look(other, uid), lambda: ni.delete(other, uid)):
             try:
                 ask()
             except (ValueError, LookupError):

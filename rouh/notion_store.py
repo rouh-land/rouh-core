@@ -195,6 +195,17 @@ class Store:
                 yield unshut(key, f"{self.uid}:{n}:{k}:{0 if head else 1}", kept)
                 k += 1
 
+    def pieces(self, n: int, most: int) -> tuple[list[bytes], bool]:
+        """The first `most` pieces of one thing as they are kept, and whether there are more."""
+        out = []
+        try:
+            with open(self._item(n), "rb") as fh:
+                while (head := fh.read(4)) and len(out) < most:
+                    out.append(fh.read(struct.unpack(">I", head)[0]))
+        except FileNotFoundError:
+            head = b""
+        return out, bool(head)
+
     def no_item(self, n: int) -> None:
         if os.path.exists(self._item(n)):
             os.unlink(self._item(n))

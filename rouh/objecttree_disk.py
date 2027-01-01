@@ -317,12 +317,15 @@ def ensure_sidecars(root: str | Path, *, titles: dict[str, str] | None = None,
 # ---------------------------------------------------------------------------
 
 
-def read_tree(root: str | Path) -> list[Node]:
+def read_tree(root: str | Path, under: str = "") -> list[Node]:
     """Every object folder under the root, parents before children.
 
     The sidecars are the whole of what is read: a folder with one is an object,
     a folder without one is not, and the owner is the nearest folder above it
     that has one. Nothing here reads a folder's name to decide anything.
+
+    `under` reads one folder and what is inside it, and nothing beside it: a
+    workspace of 3,000 folders takes six seconds to read whole.
     """
     root = Path(root)
     out: list[Node] = []
@@ -352,6 +355,10 @@ def read_tree(root: str | Path) -> list[Node]:
             if child.is_dir() and not child.is_symlink() and not _skip(child.name):
                 walk(child, here, deeper)
 
+    if under:
+        if (root / under).is_dir():
+            walk(root / under, None, False)
+        return out
     for top in sorted(root.iterdir()):
         if top.is_dir() and not _skip(top.name):
             walk(top, None, False)

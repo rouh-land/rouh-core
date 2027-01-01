@@ -280,7 +280,8 @@ def create(root: str | Path, store: objects.ObjectStore, *, type: str, title: st
             raise
         # The owner changed too where it keeps a list of its steps, so it is
         # indexed again beside the new object rather than left a step behind.
-        refresh(root, store, [ident] + ([owner] if owner else []))
+        refresh(root, store, [ident] + ([owner] if owner else []),
+                under=owner_row["folder"] if owner_row else rel)
     log.info("made the %s %s at %s", type, ident, rel)
     _written()
     return {"id": ident, "type": type, "title": title, "rel": rel, "name": name,

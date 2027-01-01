@@ -1343,14 +1343,18 @@
     "rouh/notion_store.py",
     "rouh/notion_reading.py",
     "rouh/notion_sorting.py",
+    "rouh/notion_plan.py",
+    "rouh/notion_doing.py",
     "rouh/web/notion_import.py",
     "rouh/models/notion_import.py",
     "rouh/migrations/0353_notion_import.py",
+    "rouh/migrations/0357_notion_plan.py",
     "rouh/templates/rouh/notion_import.html",
     "rouh/static/notionimport.*",
     "rouh/selfcheck/own_notion.py",
     "rouh/genes/manifests/notion-import.json",
-    "designs/notion-import/**"
+    "designs/notion-import/**",
+    "designs/notion-plan/**"
    ]
   },
   "dream-journal": {

@@ -30,6 +30,8 @@ class NotionImport(models.Model):
     public_key = models.TextField(blank=True, default="")
     #: Counts of the check after opening it, and nothing else.
     counts = models.JSONField(default=dict)
+    #: What its owner wants done with each group (`notion_plan.py`): {group: keep, out, copy, app, task, people or memory}.
+    plan = models.JSONField(default=dict, db_default={})
     made_at = models.FloatField()
     ready_at = models.FloatField(default=0)
 
@@ -55,10 +57,14 @@ class NotionItem(models.Model):
     key = models.TextField()
     #: Its title, why it was sorted so, and what was wrong with it, sealed with its own key.
     about = models.TextField()
-    #: app, joins, page or archive.
+    #: app, joins, page or archive, and whether its owner changed that: how the first page sorted, until 1 January 2027.
+    #: Nothing reads them any more; `topic` and `want` are what the page goes by.
     grp = models.TextField(default="archive")
-    #: The person moved it.
     moved = models.BooleanField(default=False)
+    #: Its group (`notion_plan.TOPICS`), what is wanted for it alone ("" is what its group says), and the run that took it along.
+    topic = models.TextField(blank=True, default="", db_default="")
+    want = models.TextField(blank=True, default="", db_default="")
+    ran = models.BigIntegerField(default=0, db_default=0)
     size = models.BigIntegerField(default=0)
     #: What was wrong with it: damaged, password, unknown, part, words, empty, missing, or "".
     problem = models.TextField(blank=True, default="")
@@ -67,4 +73,31 @@ class NotionItem(models.Model):
         db_table = "notion_item"
         constraints = [models.UniqueConstraint(fields=["made_from", "n"], name="notion_item_once")]
         indexes = [models.Index(fields=["made_from", "up", "n"], name="notion_item_inside"),
-                   models.Index(fields=["made_from", "problem", "n"], name="notion_item_problem")]
+                   models.Index(fields=["made_from", "problem", "n"], name="notion_item_problem"),
+                   models.Index(fields=["made_from", "topic", "n"], name="notion_item_topic")]
+
+
+class NotionRun(models.Model):
+    """One group, or part of one, on its way into Rouh or there (`notion_doing.py`)."""
+
+    id = models.BigAutoField(primary_key=True)
+    made_from = models.ForeignKey(NotionImport, on_delete=models.CASCADE, related_name="runs")
+    topic = models.TextField()
+    #: copy, app, task, people or memory.
+    want = models.TextField()
+    #: waiting, doing, done, failed, undoing or undone.
+    state = models.TextField(default="waiting")
+    done = models.IntegerField(default=0)
+    total = models.IntegerField(default=0)
+    #: What it made, which is what Undo takes away again; names are in it, so it is sealed with the upload's key.
+    made = models.TextField(blank=True, default="")
+    counts = models.JSONField(default=dict)
+    #: Why it stopped, in words that name nothing that was in it.
+    error = models.TextField(blank=True, default="")
+    claim = models.TextField(blank=True, default="")
+    beat = models.FloatField(default=0)
+    made_at = models.FloatField()
+
+    class Meta:
+        db_table = "notion_run"
+        indexes = [models.Index(fields=["made_from", "-id"], name="notion_run_of")]
