@@ -6,6 +6,39 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.44.4 - 1 January 2027
+
+Commit `b0cc5ff4688a`.
+
+- Refactor: one/transcripts.py, the reader of a run's transcript apart from what follows the live file
+- Refactor: what each event changes in the picture of a run is in a file for each subject
+- Refactor: the Heartbeat class by subject, one part each
+- Refactor: runtime_feeds.py split by subject into seven modules
+- Refactor: the log of every request made of a model, one file for each part of it
+- Refactor: the Google Drive tools apart by subject
+
+## Rouh 1.44.3 - 1 January 2027
+
+Commit `240bf23cdec6`.
+
+- Refactor: the calendar tools' code in a module for each subject
+- Refactor: rouh/slack.py split by subject into five modules beside it
+- Refactor: the Gmail client split by subject into the parts it inherits
+
+## Rouh 1.44.2 - 1 January 2027
+
+Commit `9f1b302f065d`.
+
+- Refactor: Trusted contacts' page script is one module a subject, out of app/trusted_contacts.js
+
+## Rouh 1.44.1 - 1 January 2027
+
+Commit `0a2cecc0ac17`.
+
+- Files Rouh makes: a letter reads like one, and a share is a percentage
+- Files in a newcomer's first hour: read, asked for and close at hand
+- Changelog: Rouh 1.44.0 [skip ci]
+
 ## Rouh 1.44.0 - 31 December 2026
 
 Commit `40e495f893d2`. Changes the database: a Rouh saves a copy of it first.
