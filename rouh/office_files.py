@@ -140,8 +140,10 @@ def blocks(text: str) -> list[dict]:
 
     def flush() -> None:
         if para:
-            out.append({"kind": "para", "text": " ".join(p.strip() if not p.endswith("  ") else p.strip() + "<br>" for p in para)
-                        .replace("<br> ", "<br>")})
+            # A line ended early is meant, as in an address; one that runs to the margin was only wrapped.
+            out.append({"kind": "para", "text": "".join(
+                p.strip() + ("" if i == len(para) - 1 else " " if len(p) >= 60 and not p.endswith("  ") else "<br>")
+                for i, p in enumerate(para))})
             para.clear()
 
     while at < len(lines):
@@ -204,6 +206,16 @@ def blocks(text: str) -> list[dict]:
         at += 1
     flush()
     return [b for b in out if b["kind"] != "quote" or b["text"].strip()]
+
+
+#: How a letter begins. A letter has no title over it: the file is named with it only.
+_DEAR = re.compile(r"(?:dear|hi|hello|to whom it may|sehr geehrte[rs]?|liebe[rs]?|car[oa]|chère?|cher|bonjour|madame|monsieur|gentile|"
+                   r"geachte|beste)\b|уважаем|здравей|скъп|estimad|querid", re.I)
+
+
+def is_letter(read: list[dict]) -> bool:
+    return (not any(b["kind"] == "heading" for b in read)
+            and any(b["kind"] == "para" and len(b["text"]) < 80 and _DEAR.match(plain(b["text"]).strip()) for b in read[:8]))
 
 
 # --- Word ----------------------------------------------------------------------------------------
@@ -300,7 +312,9 @@ def word(title: str, content: str, paper: str = "A4") -> bytes:
     read = blocks(content)
     title = clean(title).strip()
     body = []
-    if title and not (read and read[0]["kind"] == "heading" and plain(read[0]["text"]).strip().lower() == title.lower()):
+    if is_letter(read):
+        pass
+    elif title and not (read and read[0]["kind"] == "heading" and plain(read[0]["text"]).strip().lower() == title.lower()):
         body.append(para(title.replace("*", "\\*").replace("_", "\\_"), "Title"))
     elif read and title:
         body.append(para(read.pop(0)["text"], "Title"))
@@ -732,6 +746,10 @@ def _cents(fmt: str) -> str:
     return fmt if ".00" in fmt or "#,##0" not in fmt else fmt.replace("#,##0", "#,##0.00")
 
 
+#: The heading of a column of shares.
+_SHARE = re.compile(r"%|share|percent|\bpart\b|margin|дял|процент", re.I)
+
+
 class _Shown:
     """How each cell's number is shown: as it was given, or as what its formula is worked out from."""
 
@@ -782,11 +800,12 @@ class _Shown:
             seen.append(fmt)
         used = [f for f in seen if f]
         if not used:
-            return ""
+            head = str(self.data[sheet][0][c] if self.heads[sheet] and c < len(self.data[sheet][0]) else "")
+            return "0.0%" if "/" in text and "100" not in text and _SHARE.search(head) else ""
         if "/" in text and len(used) > 1 and _cents(used[0]) == _cents(used[-1]):
             # One amount out of another is a share, not an amount.
             head = str(self.data[sheet][0][c] if self.heads[sheet] and c < len(self.data[sheet][0]) else "")
-            return "0.0%" if re.search(r"%|share|percent|part|margin|дял|процент", head, re.I) else ""
+            return "0.0%" if "100" not in text and _SHARE.search(head) else ""
         money = next((f for f in used if '"' in f), "")
         if used[0].startswith("yyyy") and "-" in text and len(used) > 1:
             return ""
@@ -1004,8 +1023,8 @@ def _points(value) -> list[tuple[int, str]]:
 
 
 def _size(points: list[tuple[int, str]], high: float, wide: float = 840) -> int:
-    """The largest size of words that fits the box, in points, from 26 down."""
-    for size in range(26, 11, -1):
+    """The largest size of words that fits the box, in points, from 26 down, or from 32 for a few."""
+    for size in range(32 if len(points) < 5 else 26, 11, -1):
         lines = sum(max(1, math.ceil(len(plain(t)) * size * .5 / (wide - 24 - 22 * d))) + .35 for d, t in points)
         if lines * size * 1.15 <= high:
             return size

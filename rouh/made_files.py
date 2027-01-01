@@ -50,7 +50,7 @@ TOOLS: list[dict] = [
          "finished, and do not write it out again in your answer: say in a few words that it is there. To change one "
          "you made, make it again whole with the change."),
      "schema": {"type": "object", "properties": {
-         "title": _s("The document's title, at its top and as the file's name."),
+         "title": _s("The document's title, at its top and as the file's name. A letter shows none: it is the file's name only."),
          "content": _s("The whole document as Markdown, without the title again."),
          "paper": _s("A4 unless the person is where Letter is used.", enum=["A4", "Letter"])},
          "required": ["title", "content"]}},
