@@ -302,6 +302,7 @@ def dreams_are_only_ever_kept_sealed() -> None:
 
 def dreams_in_memory_are_the_open_ones() -> None:
     """`rouh/synapse/sleepdreams.py`: in when open, out whole when locked or deleted, and never met by another question."""
+    import json
     from types import SimpleNamespace
     from unittest import mock
 
@@ -310,7 +311,7 @@ def dreams_in_memory_are_the_open_ones() -> None:
 
     from rouh import dream_journal as dj
     from rouh import dream_stories as ds
-    from rouh.models import DreamJournal, LLMRequest
+    from rouh.models import Dream, DreamJournal, LLMRequest
     from rouh.synapse import ai, datasets, db, search, sleepdreams
 
     def traces() -> list[str]:
@@ -322,12 +323,13 @@ def dreams_in_memory_are_the_open_ones() -> None:
             if db.value(f"SELECT EXISTS (SELECT 1 FROM {c['t']} WHERE \"{c['c']}\"::text ILIKE %s)", ("%zyxkestrel%",))]
 
     def reads(**k) -> dict:
+        told.append(k["text"])
         if during:
             during.pop()()
         return {"gist": "In a dream, a zyxkestrel read letters.", "claims": [{"c": "A zyxkestrel read.", "q": "zyxkestrel", "part": "dream"}],
                 "_model": "check", "_usage": {}, "_ms": 1, "_cost": 0.0}
 
-    me, during = SimpleNamespace(org_id="check-org", user_id="903"), []
+    me, during, told = SimpleNamespace(org_id="check-org", user_id="903"), [], []
     memory = datasets.create(me, "check dreams", owner_name="Alex Example")
     key = ec.generate_private_key(ec.SECP256R1())
     public = dj._b64(key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
@@ -337,9 +339,13 @@ def dreams_in_memory_are_the_open_ones() -> None:
             write = lambda uid: ds.write(me, uid, {"date": "2026-12-30", "words": "A zyxkestrel read my letters.", "title": ""})   # noqa: E731
             item = lambda: db.row("SELECT xray, can_read FROM synapse.item WHERE dataset_id = %s AND kind = 'dream'", (memory["id"],))   # noqa: E731
             write("M" * 22)
+            ds._put(Dream.objects.get(uid="M" * 22), "talk", json.dumps({"turns": [{"by": "me", "said": "My quenchfern."}], "conclusions": [{"said": "quenchfern"}]}))
             DreamJournal.objects.filter(user_id=me.user_id).update(public_key=public, proof_hash=dj._hashed("p"))
             expect(sleepdreams.sync(memory)["stored"] == 1 and item()["xray"]["claims"][0]["c"].startswith("In a dream: "),
                    "an open dream is not in memory, or is kept there as something that happened")
+            expect("quenchfern" not in told[0] and not db.value("SELECT EXISTS (SELECT 1 FROM synapse.item i WHERE i::text ILIKE %s) OR "
+                   "EXISTS (SELECT 1 FROM synapse.passage p WHERE p::text ILIKE %s)", ("%quenchfern%", "%quenchfern%")),
+                   "what was said about a dream in a conversation is in the ordinary memory")
             expect(item()["can_read"] == [sleepdreams.reader(memory)] and not search.containing(memory["id"], ["zyxkestrel"])
                    and not set(search.readers_for(datasets.me(memory))) & {sleepdreams.reader(memory)},
                    "a dream in memory is met by a question that is not about dreams")
