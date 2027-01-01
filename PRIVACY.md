@@ -38,6 +38,7 @@ Only to a service the owner set up, on the owner's own account or key (`rouh/ser
 | ElevenLabs | speech to be written down, answers to be spoken; a dream said aloud in the dream journal | `rouh/speech.py`, `rouh/web/dream_journal.py` |
 | Voyage AI | memory text to be embedded for search by meaning, open dreams included (nothing goes there while the vectors are made on the machine, voyage-4-nano) | `rouh/service_keys.py` (`voyage`) |
 | Philips Hue cloud, Dreame and Xiaomi clouds | light and vacuum commands | `rouh/hue.py`, `rouh/dreame.py`, `rouh/dreame_mi.py` |
+| Notion | the download link of an export, when the owner pastes it, to fetch the file | `rouh/notion_link.py` |
 | iCloud | contacts, synced both ways | `rouh/apple_contacts.py` |
 | Apify, YouTube, Reddit | the names and words looked up | `rouh/linkedin.py`, `rouh/service_keys.py` |
 | Open-Meteo, OpenStreetMap Nominatim | a location, for the weather and the place's name | `rouh/location.py`, `rouh/morning_brief.py` |

@@ -155,9 +155,9 @@
     if (now) {
       S.state = now;
       if (was == null || was !== now.imports.map((i) => i.uid + i.state).join()) draw();
-      else if (S.showing && current() && current().state === 'opening') S.showing();
+      else if (S.showing && current() && (current().state === 'opening' || current().state === 'fetching')) S.showing();
     }
-    if (S.state.imports.some((i) => i.state === 'opening')) looking = setTimeout(read, 1000);
+    if (S.state.imports.some((i) => i.state === 'opening' || i.state === 'fetching')) looking = setTimeout(read, 1000);
   }
 
   /* ---- sending a file, in pieces, for as long as it takes ---- */
@@ -288,12 +288,22 @@
   function empty() {
     const more = S.state.imports.length > 0;
     const drop = h('div', { class: 'drop' }, h('div', null, picker('Choose the zip file'), h('p', null, h('span', { class: 'mouse', text: 'or drop it here. ' }), 'Up to 60 GB.'), S.bad && h('p', { class: 'wrong', role: 'alert', text: S.bad })), sheets());
+    const url = h('input', { type: 'text', id: 'link', class: 'field', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', inputmode: 'url' }), line = errorLine(), fetch_ = h('button', { class: 'second', type: 'submit' }, 'Fetch it');
+    const byLink = h('form', { class: 'by-link', on: { submit: (e) => {
+      e.preventDefault();
+      if (!url.value.trim()) { line.textContent = 'Paste the link first.'; return; }
+      work(fetch_, 'Starting', line, async () => {
+        S.uid = (await say('link', { url: url.value })).uid; url.value = '';
+        S.bad = ''; S.grp = ''; S.asking = false;
+        await read(); draw();
+      });
+    } } }, h('label', { for: 'link', text: 'Or paste the download link from Notion’s email' }), h('div', null, url, fetch_), h('p', { class: 'small', text: 'Now Notion gives the file only to a browser signed in to Notion, so the zip is the surer way.' }), line);
     return [h('h1', { tabindex: '-1', text: more ? 'Add another export' : 'Bring your Notion here' }),
       h('p', { class: 'lede', text: more ? 'For a second workspace. Each export is kept and sorted on its own.' : 'Upload the export, see that all of it came, and correct how Rouh sorted it. Nothing goes anywhere else yet.' }),
-      drop,
+      drop, byLink,
       !S.bad && h('div', { class: 'keeps' }, h('p', null, h('b', { text: 'Only in your account' }), 'Not in a chat, in Rouh’s memory or in its search.'),
         h('p', null, h('b', { text: 'Therapy is locked from the start' }), 'So are health, relationships, diaries and passwords, going by their titles.')),
-      fold('How to get the file from Notion', h('ol', null, ['On a computer, open Notion, then Settings, then General.', 'Press Export all workspace content.', 'Choose Markdown & CSV, and turn on Include private pages.', 'Notion emails you a link. Download the zip, and do not open it.'].map((t) => h('li', { text: t })))),
+      fold('How to get the file from Notion', h('ol', null, ['On a computer, open Notion, then Settings, then General.', 'Press Export all workspace content.', 'Choose Markdown & CSV, and turn on Include private pages. Notion shows that only when nobody else is active in the workspace.', 'Notion emails you a link. Open it in a browser signed in to Notion, and do not unpack the zip.'].map((t) => h('li', { text: t })))),
       fold('What the lock does, and what it does not', limits()),
       more && h('div', { class: 'acts' }, button('second', 'Back', () => { S.asking = false; S.bad = ''; draw(); }))];
   }
@@ -321,18 +331,18 @@
 
   function going(imp) {
     const fill = h('div', { class: 'fill' }), num = h('div', { class: 'big' }), line = h('p', { role: 'status' });
-    const opening = imp.state === 'opening', waiting = imp.state === 'waiting', up = S.up.get(imp.uid), left = imp.state === 'uploading' && !up;
+    const opening = imp.state === 'opening', waiting = imp.state === 'waiting', up = S.up.get(imp.uid), left = imp.state === 'uploading' && !up, fetching = imp.state === 'fetching';
     S.showing = () => {
       const now = current(), u = S.up.get(now.uid);
-      const part = now.state === 'opening' ? (now.total ? now.done / now.total : 0) : now.state === 'waiting' ? 1 : u ? u.sent / u.parts : now.have / now.parts;
+      const part = now.state === 'opening' ? (now.total ? now.done / now.total : 0) : now.state === 'waiting' ? 1 : u ? u.sent / u.parts : now.parts ? now.have / now.parts : 0;
       const pc = Math.floor(part * 100) + '%';
       fill.style.width = pc; num.textContent = pc;
       line.textContent = now.state === 'opening' ? (now.total ? now.done.toLocaleString('en-GB') + ' of ' + many(now.total, 'file') : 'Looking inside the zip')
-        : now.state === 'waiting' ? big(now.size) + ', all uploaded' : u && u.why ? u.why : 'of ' + big(now.size);
+        : now.state === 'waiting' ? big(now.size) + ', all uploaded' : u && u.why ? u.why : now.size ? 'of ' + big(now.size) : 'Asking Notion for the file';
     };
     S.showing();
-    const title = opening ? 'Going through it' : waiting ? 'One thing left: a PIN' : left ? 'This upload stopped half way' : 'Uploading your Notion';
-    const words = opening ? 'This takes a few minutes for a large export. You can leave, it goes on by itself.' : waiting ? 'Rouh goes through the file once your private pages have a lock to go behind.'
+    const title = fetching ? 'Fetching it from Notion' : opening ? 'Going through it' : waiting ? 'One thing left: a PIN' : left ? 'This upload stopped half way' : 'Uploading your Notion';
+    const words = fetching ? 'You can close this page, it goes on by itself.' : opening ? 'This takes a few minutes for a large export. You can leave, it goes on by itself.' : waiting ? 'Rouh goes through the file once your private pages have a lock to go behind.'
       : left ? 'Choose the same file again, ' + imp.name + ', and it goes on from here.' : up && up.why ? '' : 'You can use the rest of Rouh meanwhile. Keep this tab open and the computer awake.';
     return [...head(imp, title, words), S.bad && h('p', { class: 'wrong', role: 'alert', text: S.bad }),
       h('div', { class: 'way' }, h('div', { class: 'going' }, fill, num, line, left && h('div', { class: 'drop-in' }, h('div', { class: 'acts' }, picker('Choose the file')))), !S.state.lock && !left && pinForm())];
@@ -352,8 +362,8 @@
         h('label', { for: 'pin1', text: 'PIN' }), one, h('label', { for: 'pin2', text: 'Type it again' }), two, line, go));
   }
   function failed(imp) {
-    return [which(), h('h1', { tabindex: '-1', text: 'This file could not be used' }), h('p', { class: 'lede', text: imp.error }),
-      h('div', { class: 'acts' }, button('main', 'Delete it and choose another', (e) => work(e.currentTarget, 'Deleting', null, () => gone(imp)))) ];
+    return [which(), h('h1', { tabindex: '-1', text: imp.parts ? 'This file could not be used' : 'Notion did not give Rouh the file' }), h('p', { class: 'lede', text: imp.error }),
+      h('div', { class: 'acts' }, button('main', imp.parts ? 'Delete it and choose another' : 'Upload the file', (e) => work(e.currentTarget, 'Deleting', null, () => gone(imp)))) ];
   }
   async function gone(imp) { await say('delete', { uid: imp.uid }); S.deleting = ''; S.uid = ''; S.grp = ''; await read(); draw(); }
   function deleting(imp) {

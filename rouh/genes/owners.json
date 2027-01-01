@@ -1339,6 +1339,7 @@
   "notion-import": {
    "files": [
     "rouh/notion_import.py",
+    "rouh/notion_link.py",
     "rouh/notion_store.py",
     "rouh/notion_reading.py",
     "rouh/notion_sorting.py",

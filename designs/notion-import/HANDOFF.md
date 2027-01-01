@@ -1,7 +1,7 @@
 # Handoff
 
 - Page: `/notion`, a layer of Rouh's page holding a frame (`notionLook` in `app/runs.js`); the frame's own document is `rouh/templates/rouh/notion_import.html` with `notionimport.js` and `notionimport.css`, in a closed shadow root. Rouh's page never reads the frame.
-- The prototype is the same script and sheet over an invented export. The part after `#` picks a state: `empty`, `bad`, `nopin`, `going`, `offline`, `stopped`, `opening`, `failed`, `whole`, `two`. The PIN is 1234.
+- The prototype is the same script and sheet over an invented export. The part after `#` picks a state: `empty`, `bad`, `nopin`, `going`, `offline`, `stopped`, `fetching`, `nolink`, `opening`, `failed`, `whole`, `two`. The PIN is 1234.
 - One theme, dark, as all of Rouh.
 
 | Token | Value | Use |

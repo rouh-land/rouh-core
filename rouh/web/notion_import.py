@@ -71,6 +71,7 @@ problems = _get(lambda me, proof, q: ni.problems(me, q.get("uid"), _n(q, "after"
 locked = _get(lambda me, proof, q: ni.locked(me, proof, q.get("uid"), _n(q, "under"), _n(q, "after")))
 keys = _get(lambda me, proof, q: ni.keys(me, proof, q.get("uid"), _n(q, "n"), _n(q, "after")))
 begin = _post(lambda me, proof, b: ni.begin(me, b.get("name"), b.get("size")))
+link = _post(lambda me, proof, b: ni.begin_link(me, b.get("url")))
 finish = _post(lambda me, proof, b: ni.finish(me, b.get("uid")))
 move = _post(lambda me, proof, b: ni.move(me, b.get("uid"), _int(b, "n"), str(b.get("grp") or "")))
 undo = _post(lambda me, proof, b: ni.undo(me, b.get("uid"), b.get("runs")))

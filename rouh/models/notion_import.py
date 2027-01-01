@@ -17,7 +17,7 @@ class NotionImport(models.Model):
     name = models.TextField()
     size = models.BigIntegerField()
     parts = models.IntegerField()
-    #: uploading, waiting (for a PIN lock), opening, ready or failed.
+    #: uploading, fetching (Rouh, from Notion's link), waiting (for a PIN lock), opening, ready or failed.
     state = models.TextField(default="uploading")
     #: Why it failed, in words that name nothing that was in it.
     error = models.TextField(blank=True, default="")

@@ -43,6 +43,24 @@ def notion_page_talks_only_to_itself() -> None:
     expect("if (f.id === 'notionFrame') return;" in (STATIC / "app/address.js").read_text(), "Rouh's page listens inside the frame of an import")
 
 
+def notion_link_goes_only_to_notion() -> None:
+    from rouh import notion_link
+
+    for url in ("https://mg.mail.notion.com/c/x", "https://file.notion.com/f/t/x?signature=y", "https://www.notion.so/x"):
+        expect(notion_link.may(url), "a download link of Notion's own is refused")
+    for url in ("http://file.notion.com/x", "https://notion.com.example/", "https://x.notion.site/", "https://a:b@notion.com/",
+                "https://notion.com:8443/", "https://127.0.0.1/", "https://core:8021/", "file:///etc/passwd", ""):
+        expect(not notion_link.may(url), f"an export would be fetched from {url!r}")
+        try:
+            notion_link._ask(url, {})
+        except notion_link.Refused as exc:
+            expect(not url or url not in str(exc), "a refusal repeats the link")
+            continue
+        expect(False, f"a redirect to {url!r} is followed")
+    text = Path(notion_link.__file__).read_text()
+    expect(not re.search(r"\blog\.\w|logging|import httpx|print\(", text), "the link from Notion's email could be written in a log")
+
+
 def notion_import_is_kept_sealed() -> None:
     import io
     import time

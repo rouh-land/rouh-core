@@ -26,6 +26,7 @@ the locked pages here with it: the export is then uploaded again."""
 from __future__ import annotations
 
 import errno
+import http.client
 import json
 import logging
 import re
@@ -33,6 +34,7 @@ import secrets
 import shutil
 import threading
 import time
+from types import SimpleNamespace
 
 from . import notion_reading as reading
 from . import notion_sorting as sorting
@@ -104,20 +106,49 @@ def begin(who, name, size) -> dict:
             if imp.state != "uploading":
                 raise Clash("This file is here already.")
             return {"uid": imp.uid, "part": store.PART, "have": store.Store(imp.uid).have()}
+    _room(size)
+    return {"uid": _new(who, name, size).uid, "part": store.PART, "have": []}
+
+
+def begin_link(who, url) -> dict:
+    """The download link in Notion's email: Rouh fetches the file itself, and from there it is as if it was uploaded."""
+    from . import notion_link
+
+    url = notion_link.check(url)
+    for imp in _imports(who).filter(state="fetching")[:50]:
+        if store.Store(imp.uid).link()[0] == url:
+            return said(imp)
+    _room(0)
+    imp = _new(who, "Export from Notion", 0, link=url)
+    look(imp)
+    return said(imp)
+
+
+def _room(size: int) -> None:
+    """Whether the disk takes the file and everything out of it, which is often a little bigger."""
     import os
 
     os.makedirs(store.root(), mode=0o700, exist_ok=True)
-    # The file, and everything out of it, which is often a little bigger.
     need, free = int(size * 2.2) + SPARE, shutil.disk_usage(store.root()).free
     if free < need:
         raise ValueError(f"This Rouh's disk has {free // 1024 ** 3} GB free, and this file needs {need // 1024 ** 3 + 1} GB.")
+
+
+def _sealed_name(kept, name: str) -> str:
+    return store.b64(store.shut(kept.key(), f"{kept.uid} name", name.encode()))
+
+
+def _new(who, name: str, size: int, *, link: str = ""):
+    from .models import NotionImport
+
     uid = "".join(secrets.choice("abcdefghijklmnopqrstuvwxyz0123456789") for _ in range(20))
     kept = store.Store(uid)
     kept.make()
-    NotionImport.objects.create(
+    if link:
+        kept.keep_link(link)
+    return NotionImport.objects.create(
         org_id=str(who.org_id), user_id=str(who.user_id), uid=uid, size=size, parts=-(-size // store.PART),
-        name=store.b64(store.shut(kept.key(), f"{uid} name", name.encode())), made_at=time.time())
-    return {"uid": uid, "part": store.PART, "have": []}
+        state="fetching" if link else "uploading", name=_sealed_name(kept, name), made_at=time.time())
 
 
 def put(who, uid, n: int, body: bytes) -> dict:
@@ -174,7 +205,7 @@ def state(who) -> dict:
 def said(imp, lock: str = "") -> dict:
     out = {"uid": imp.uid, "name": _name(imp), "size": imp.size, "state": imp.state, "error": imp.error, "done": imp.done,
            "total": imp.total, "parts": imp.parts, "made_at": imp.made_at}
-    if imp.state == "uploading":
+    if imp.state in ("uploading", "fetching"):
         out["have"] = len(store.Store(imp.uid).have())
     if imp.state == "ready":
         store.Store(imp.uid).turn()   # left undone by a restart in between
@@ -393,30 +424,30 @@ class _Stopped(Exception):
 
 
 def look(imp) -> None:
-    """Start going through a file that waits for it, unless somebody is at it."""
+    """Start fetching or going through a file that waits for it, unless somebody is at it."""
     from .models import NotionImport
 
-    if imp.state != "opening" or time.time() - imp.beat < STALE:
+    if imp.state not in ("opening", "fetching") or time.time() - imp.beat < STALE:
         return
     claim = secrets.token_hex(8)
-    if NotionImport.objects.filter(pk=imp.pk, state="opening", beat=imp.beat).update(claim=claim, beat=time.time()):
-        threading.Thread(target=_work, args=(imp.pk, claim), name="notion-import", daemon=True).start()
+    if NotionImport.objects.filter(pk=imp.pk, state=imp.state, beat=imp.beat).update(claim=claim, beat=time.time()):
+        threading.Thread(target=_work, args=(imp.pk, claim, imp.state), name="notion-import", daemon=True).start()
 
 
-def _work(pk: int, claim: str) -> None:
+def _work(pk: int, claim: str, state: str) -> None:
     from django.db import close_old_connections
 
     from .models import NotionImport
 
-    mine = NotionImport.objects.filter(pk=pk, claim=claim, state="opening")
+    mine = NotionImport.objects.filter(pk=pk, claim=claim, state=state)
     try:
         imp = mine.first()
         if imp is not None:
-            _go_through(imp, mine)
+            (_fetch if state == "fetching" else _go_through)(imp, mine)
     except _Stopped:
         pass
     except reading.NotAnExport as exc:
-        mine.update(state="failed", error=str(exc))
+        mine.update(state="failed", error=str(exc), **({"parts": 0} if state == "fetching" else {}))   # no file ever came
     except Exception as exc:  # noqa: BLE001 - said to its owner; the log gets its kind and never its words
         log.error("an upload from Notion could not be gone through: %s", type(exc).__name__)
         mine.update(state="failed", error="Something went wrong while Rouh went through this file. Nothing is lost: it is still on your "
@@ -494,6 +525,78 @@ def _go_through(imp, mine) -> None:
         if not mine.update(state="ready", counts=counts, ready_at=time.time(), beat=time.time()):
             raise _Stopped
     kept.turn()
+
+
+def _fetch(imp, mine) -> None:
+    """The file, from the link in Notion's email, in the pieces an upload comes in. The link goes as soon as there is
+    nothing more to fetch with it, whichever way that ends."""
+    from . import notion_link
+
+    kept, beat = store.Store(imp.uid), _Beat(mine)
+    try:
+        (url, tag), size, n, tries = kept.link(), imp.size, 0, 0
+        if not url:
+            raise notion_link.Refused("The link is not here any more. Paste it again.")
+        have = set(kept.have())
+        while n in have:   # where the one before this, if there was one, had got to
+            n += 1
+        while True:
+            line = None
+            try:
+                line, got, name = notion_link.answer(url, n * store.PART, tag)
+                if got.status != 206:
+                    n = 0   # the whole of it again
+                    kept.drop("file")
+                    size, tag = int(got.getheader("Content-Length") or 0), (got.getheader("ETag") or "").strip()
+                    kept.keep_link(url, tag)
+                    if size > MOST:
+                        raise reading.NotAnExport("This file is bigger than 60 GB, which is more than this page takes.")
+                    _room(size)
+                    beat(0, size=size, parts=-(-size // store.PART), name=_sealed_name(kept, (name or "Export from Notion")[:200]))
+                while True:
+                    body = b""
+                    while len(body) < store.PART and (more := got.read(min(1024 * 1024, store.PART - len(body)))):
+                        body += more
+                        beat(0)
+                    if n == 0 and body[:4] not in ZIP:
+                        raise notion_link.Refused("What this link gave is not a zip file. " + notion_link.ITSELF)
+                    at = n * store.PART + len(body)
+                    if size and len(body) < store.PART and at < size:
+                        raise notion_link.Broke
+                    if at > MOST:
+                        raise reading.NotAnExport("This file is bigger than 60 GB, which is more than this page takes.")
+                    if body:
+                        kept.put_part(n, body)
+                        n, tries = n + 1, 0
+                    if len(body) < store.PART or at == size:
+                        size = at
+                        break
+                break
+            except (notion_link.Broke, TimeoutError, ConnectionError, http.client.HTTPException):
+                tries += 1
+                if tries >= notion_link.TRIES:
+                    raise notion_link.Refused(notion_link.AWAY) from None
+                for _ in range(min(60, 2 ** tries)):
+                    time.sleep(1)
+                    beat(0)
+            finally:
+                if line is not None:
+                    line.close()
+    except _Stopped:
+        raise   # deleted, or somebody else's turn now, with the same link
+    except (notion_link.Refused, reading.NotAnExport, ValueError) as exc:
+        kept.drop_link()
+        kept.drop("file")
+        raise reading.NotAnExport(str(exc)) from None
+    except BaseException:
+        kept.drop_link()
+        raise
+    lock = _lock_of(SimpleNamespace(org_id=imp.org_id, user_id=imp.user_id))
+    if not mine.update(state="opening" if lock else "waiting", public_key=lock, size=size, parts=-(-size // store.PART), beat=0, done=0):
+        raise _Stopped
+    kept.drop_link()
+    imp.refresh_from_db()
+    look(imp)
 
 
 class _Watched:

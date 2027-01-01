@@ -32,7 +32,7 @@ from .own_chats import (
     recall_and_save_apart, simple_chat_is_plain,
 )
 from .own_dreams import dream_page_talks_only_to_itself, dreams_in_memory_are_the_open_ones, dreams_are_only_ever_kept_sealed, the_way_back_needs_both_proofs
-from .own_notion import notion_import_is_kept_sealed, notion_page_talks_only_to_itself
+from .own_notion import notion_import_is_kept_sealed, notion_link_goes_only_to_notion, notion_page_talks_only_to_itself
 from .own_jobs import a_start_is_said_only_once_seen, codex_only_on_their_words, hand_over_at_once, tools_have_short_lines
 from .own_mail import (  # noqa: F401 - kept under their old names here
     _LOCAL_SAMPLES, contacts_read_only_shared_comments, no_local_addresses_in_mail)
@@ -301,6 +301,9 @@ _own(dreams_in_memory_are_the_open_ones, "open dreams are in memory and locked o
 
 _own(notion_page_talks_only_to_itself, "the page of an import from Notion can hand a title to nobody",
      "the page runs its own two scripts and nothing else, and may send only to its own addresses and the lock's")
+
+_own(notion_link_goes_only_to_notion, "an export is fetched only from Notion",
+     "a pasted link, and every redirect after it, is followed only over https on Notion's own addresses, and is never logged")
 
 _own(notion_import_is_kept_sealed, "an import from Notion is only ever kept encrypted, and its intimate pages locked",
      "no title or word of it is in plain in the database or on the disk, a page named for therapy opens only with the lock, "

@@ -1012,6 +1012,7 @@ urlpatterns = [
     path("api/notion-import/locked", notion_import_web.locked),
     path("api/notion-import/keys", notion_import_web.keys),
     path("api/notion-import/begin", notion_import_web.begin),
+    path("api/notion-import/link", notion_import_web.link),
     path("api/notion-import/part", notion_import_web.part),
     path("api/notion-import/finish", notion_import_web.finish),
     path("api/notion-import/move", notion_import_web.move),

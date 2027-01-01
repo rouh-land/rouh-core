@@ -110,6 +110,30 @@ class Store:
         except FileNotFoundError:
             pass
 
+    # ---- the link it is fetched from, for only so long ----
+
+    def keep_link(self, url: str, tag: str = "") -> None:
+        """The link, and what Notion calls the file it gave, by which a broken download goes on."""
+        from rouh import encryption
+
+        _write(self.path("link"), encryption.box().seal(f"{url}\n{tag}").encode())
+
+    def link(self) -> tuple[str, str]:
+        from rouh import encryption
+
+        try:
+            with open(self.path("link"), encoding="ascii") as fh:
+                url, tag = encryption.box().open_(fh.read()).split("\n", 1)
+        except FileNotFoundError:
+            return "", ""
+        return url, tag
+
+    def drop_link(self) -> None:
+        try:
+            os.unlink(self.path("link"))
+        except FileNotFoundError:
+            pass
+
     # ---- the file as it comes ----
 
     def have(self) -> list[int]:
@@ -177,7 +201,7 @@ class Store:
 
     def delete(self) -> None:
         """The keys first: from that moment nothing of it can be read, however long the rest takes to go."""
-        for name in ("key", "file.key", "file.key.next"):
+        for name in ("link", "key", "file.key", "file.key.next"):
             try:
                 os.unlink(self.path(name))
             except FileNotFoundError:
