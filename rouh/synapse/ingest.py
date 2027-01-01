@@ -208,7 +208,7 @@ def store(ds: dict, payload: dict, *, by: str = "page", wait: bool = False, lane
     kind = str(payload.get("kind") or "note").strip().lower()
     if kind == "contact":
         kind = "person"
-    if kind not in numbers.KINDS or kind in ("layer",):
+    if kind not in numbers.KINDS or kind in ("layer", "dream"):   # a dream comes from the journal alone (`sleepdreams`)
         kind = "note"
     if kind == "person":
         return store_person(ds, payload, by=by)

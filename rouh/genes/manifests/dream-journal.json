@@ -27,7 +27,8 @@
   },
   "touches": {
     "permissions": [
-      "keeps your dreams out of Rouh's memory, chats, jobs and search; a dream you lock is sealed on your own device with its title, picture and conversation, and only its day stays readable",
+      "puts each dream that is not locked in Rouh's memory (Synapse), as a dream and never as a fact, for you alone: a chat you ask about your dreams is told the nights, never the words, and no job, contact or guest is told anything; it is read once more for that, with the model that reads the rest of your memory",
+      "takes a dream out of Rouh's memory in the moment you lock or delete it, with everything that was made of it, and puts it back when you take the lock off for good; a dream you lock is sealed on your own device with its title, picture and conversation, and only its day stays readable",
       "asks your device for Face ID, Touch ID, a fingerprint or Windows Hello to open them, or for your PIN or passphrase",
       "reads each dream once with your Claude plan to give it a title, an emoji and a plan of its picture, and looks at the picture before you do; a locked one the same way, when you save it or next open the lock, after saying once who reads it",
    "draws the pictures on your own ChatGPT plan, or on a picture server of your own, from the plan and not from your words; with a paid model only if you pick one, and never with another than the one picked",
@@ -46,6 +47,6 @@
    "dream_picture"
     ],
     "jobs": [],
-    "remove": "Delete rouh/dream_journal.py, rouh/dream_recovery.py, rouh/dream_stories.py, rouh/dream_pictures.py, rouh/dream_talk.py, one/codex_draw.py and its message codex_draw in one/, rouh/web/dream_journal.py, rouh/models/dream_journal.py, rouh/templates/rouh/dream_journal.html, dreamcrypt.js, dreamvoice.js, dreamjournal.js, dreamjournal.css and the folder dreamart, rouh/selfcheck/own_dreams.py and its lines in own.py, the routes in urls.py, addressing.DREAM_JOURNAL, the dreamView layer in index.html, app.css, app/runs.js, app/cards.js and app/address.js, dream-pin.key and dream-spare.key in bundle.SKIP and this manifest; take its uses out of modeldefaults_uses.py and model_standard.json; drop the tables dream_part, dream_picture, dream, dream_way and dream_journal with a migration. The dreams go with them: only their owner can read the locked ones, so offer the owner to copy them out first."
+    "remove": "Delete every dream from memory first (kind dream in synapse.item), then rouh/synapse/sleepdreams.py and the lines that name it in rouh/synapse/, rouh/dream_journal.py, rouh/dream_recovery.py, rouh/dream_stories.py, rouh/dream_pictures.py, rouh/dream_talk.py, one/codex_draw.py and its message codex_draw in one/, rouh/web/dream_journal.py, rouh/models/dream_journal.py, rouh/templates/rouh/dream_journal.html, dreamcrypt.js, dreamvoice.js, dreamjournal.js, dreamjournal.css and the folder dreamart, rouh/selfcheck/own_dreams.py and its lines in own.py, the routes in urls.py, addressing.DREAM_JOURNAL, the dreamView layer in index.html, app.css, app/runs.js, app/cards.js and app/address.js, dream-pin.key and dream-spare.key in bundle.SKIP and this manifest; take its uses out of modeldefaults_uses.py and model_standard.json; drop the tables dream_part, dream_picture, dream, dream_way and dream_journal with a migration. The dreams go with them: only their owner can read the locked ones, so offer the owner to copy them out first."
   }
 }

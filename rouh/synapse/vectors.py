@@ -48,7 +48,7 @@ import threading
 import time
 from pathlib import Path
 
-from .. import clock
+from .. import clock, llmlog
 from . import ai, db
 from .db import Json
 
@@ -274,7 +274,7 @@ def _enqueue(ds_id: str, delay_s: float = 0) -> None:
 
 
 def _to_stage(ds_id: str, to: str, limit: int = 64) -> list[dict]:
-    return db.rows("SELECT p.id, p.text, p.from_xray, p.item_id, i.title FROM synapse.passage p "
+    return db.rows("SELECT p.id, p.text, p.from_xray, p.item_id, i.title, i.kind FROM synapse.passage p "
                    "JOIN synapse.item i ON i.dataset_id = p.dataset_id AND i.id = p.item_id "
                    "WHERE p.dataset_id = %s AND p.vec IS NOT NULL AND p.embed_model <> %s "
                    "AND (p.vec_next IS NULL OR p.next_model <> %s) ORDER BY p.id LIMIT %s", (ds_id, to, to, limit))
@@ -283,6 +283,11 @@ def _to_stage(ds_id: str, to: str, limit: int = 64) -> list[dict]:
 def _text_of(r: dict) -> str:
     """What a passage is embedded from: the same words `ingest.embed_item` uses."""
     return r["text"] if r["from_xray"] else ((r.get("title") or "") + "\n" + r["text"])
+
+
+def _told(rows: list[dict]):
+    """How a call about these passages is written down: with no words when a dream is among them (`sleepdreams`)."""
+    return llmlog.about(private=True) if any(r["kind"] == "dream" for r in rows) else contextlib.nullcontext()
 
 
 def work(ds: dict, *, seconds: float = JOB_SECONDS) -> dict:
@@ -306,8 +311,9 @@ def _carry_on(ds: dict, move: dict, seconds: float) -> dict:
         batch = ai._chunks([_text_of(r) for r in rows], to)[0]
         rows = rows[:len(batch)]
         try:
-            vectors = ai.embed(batch, model=to, purpose="revector", owner=_owner(ds), input_type="document",
-                               items=[r["item_id"] for r in rows])
+            with _told(rows):
+                vectors = ai.embed(batch, model=to, purpose="revector", owner=_owner(ds), input_type="document",
+                                   items=[r["item_id"] for r in rows])
         except Exception as exc:  # noqa: BLE001 - kept where it got to
             move = _move(ds["id"])
             move["fails"] = int(move.get("fails") or 0) + 1
@@ -360,7 +366,7 @@ def verify(ds: dict, to: str) -> dict:
         problems.append(f"{out['wrong_dims']} vectors are not {ai.EMBED_DIMS} numbers")
     if out["empty"]:
         problems.append(f"{out['empty']} vectors are empty")
-    staged = db.rows("SELECT p.id, p.text, p.from_xray, i.title FROM synapse.passage p "
+    staged = db.rows("SELECT p.id, p.text, p.from_xray, i.title, i.kind FROM synapse.passage p "
                      "JOIN synapse.item i ON i.dataset_id = p.dataset_id AND i.id = p.item_id "
                      "WHERE p.dataset_id = %s AND p.vec_next IS NOT NULL AND p.next_model = %s "
                      "AND length(p.text) >= 40 ORDER BY p.id", (ds_id, to))
@@ -376,7 +382,8 @@ def verify(ds: dict, to: str) -> dict:
                 # one); this check waits instead, or a move after a restart fails for nothing.
                 from . import localembed
                 localembed.prepare(wait=True)
-            qvecs = ai.embed(asks, model=to, purpose="revector_check", owner=_owner(ds), input_type="query")
+            with _told(sample):
+                qvecs = ai.embed(asks, model=to, purpose="revector_check", owner=_owner(ds), input_type="query")
         except Exception as exc:  # noqa: BLE001
             problems.append(f"the check's questions could not be embedded: {type(exc).__name__}: {exc}"[:300])
             qvecs = []
@@ -464,12 +471,13 @@ def sweep(ds: dict) -> int:
     model, made_by = maker(ds["id"], "document")
     if not ai.can_embed(made_by):
         return 0
-    rows = db.rows("SELECT p.id, p.text, p.from_xray, p.item_id, i.title FROM synapse.passage p "
+    rows = db.rows("SELECT p.id, p.text, p.from_xray, p.item_id, i.title, i.kind FROM synapse.passage p "
                    "JOIN synapse.item i ON i.dataset_id = p.dataset_id AND i.id = p.item_id "
                    "WHERE p.dataset_id = %s AND p.vec IS NOT NULL AND NOT p.embed_model = ANY(%s) "
                    "ORDER BY p.id LIMIT 200", (ds["id"], list(ai.space(model))))
     if not rows:
         return 0
-    got = store(ds, [{"id": r["id"], "text": _text_of(r)} for r in rows], purpose="revector_sweep",
-                owner=_owner(ds), items=list({r["item_id"] for r in rows}))
+    with _told(rows):
+        got = store(ds, [{"id": r["id"], "text": _text_of(r)} for r in rows], purpose="revector_sweep",
+                    owner=_owner(ds), items=list({r["item_id"] for r in rows}))
     return int(got.get("passages") or 0)

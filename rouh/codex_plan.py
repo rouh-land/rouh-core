@@ -275,21 +275,23 @@ async def ask(claude_model: str, *, system: str, messages, timeout: float | None
     effort = {"none": "low", "max": "xhigh", "": "low"}.get(effort, effort)
     wait = float(timeout or 300)
     about = {"purpose": use, **(said or {})}
+    private = bool(about.get("private"))   # then no word of it is written down, not even an error's own text
     began = time.time()
     log.info("%s%s: Codex on the ChatGPT plan is asked (%s), %s",
-             use, f" ({subject})" if subject else "", str(why)[:200], model or "its default model")
+             use, f" ({subject})" if subject else "", "its words are not kept" if private else str(why)[:200], model or "its default model")
     try:
         got = await OneClient(timeout=wait + 60).ask(
             "codex_ask", system=system, messages=messages, model=model, effort=effort, timeout=wait)
     except (OneUnavailable, OneRefused) as exc:
         await asyncio.to_thread(llmlog.plan_call, model=model, effort=effort, began=began, said=about,
-                                error=str(exc), route="codex")
+                                error=llm.PRIVATE_FAILED if private else str(exc), route="codex")
         raise llm.Cannot(f"Codex on the ChatGPT plan could not answer ({str(why)[:200]}): {exc}")
     usage = {**dict(got.get("usage") or {}), "plan": "codex", "list_usd": 0.0, "instead_of": claude_model}
     served = str(got.get("model") or model)
     text = str(got.get("text") or "")
     await asyncio.to_thread(llmlog.plan_call, model=model or served, effort=effort, began=began, said=about,
-                            usage=usage, served=served, text=text, ms=int(got.get("ms") or 0), route="codex")
+                            usage=usage, served=served, text="" if private else text, ms=int(got.get("ms") or 0),
+                            route="codex")
     log.info("%s%s: Codex on the ChatGPT plan, %s, %s ms, %s in / %s out", use, f" ({subject})" if subject else "",
              served, got.get("ms"), usage.get("input_tokens"), usage.get("output_tokens"))
     return llm.Answer(text=text, model=model or served, effort=effort, ms=int(got.get("ms") or 0), usage=usage)

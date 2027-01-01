@@ -24,6 +24,8 @@ def edit(ds: dict, item_id: str, changes: dict, *, by: str = "page", hold: bool 
     item = get_item(ds["id"], item_id)
     if item is None or item.get("deleted_at") is not None:
         return {"ok": False, "why": "There is no such item in this dataset."}
+    if item["kind"] == "dream":
+        return {"ok": False, "why": "A dream is changed, locked or deleted in the dream journal."}
     from . import feeds
 
     # Every model call of the edit said to be for the item's source (`feeds.py`).

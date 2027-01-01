@@ -1260,6 +1260,8 @@ def _rerun(ds: dict, item_id: str) -> dict:
         return {"ok": False, "why": "There is no such item."}
     if item["kind"] in ("person", "layer", "topic"):
         return {"ok": False, "why": f"A {item['kind']} has no X-ray to run again."}
+    if item["kind"] == "dream":
+        return {"ok": False, "why": "A dream is read by the dream journal's own rules."}
     job = ingest.enqueue(ds["id"], "ingest", item_id=item_id, priority=3)
     return {"ok": True, "job": job}
 

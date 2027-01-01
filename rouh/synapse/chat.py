@@ -365,12 +365,12 @@ def _find(ds: dict, ref: str) -> dict | None:
         return None
     cond, more = _readable(ds)
     got = db.row("SELECT * FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NULL AND "
-                 "(id::text = %s OR id::text LIKE %s OR source_key = %s)" + cond + " LIMIT 1",
+                 "kind <> 'dream' AND (id::text = %s OR id::text LIKE %s OR source_key = %s)" + cond + " LIMIT 1",
                  (ds["id"], ref, ref + "%", ref, *more))
     if got or people.UUID.match(ref):
         # An id that is not there is nothing, never whichever title looks most like an id.
         return got
-    return db.row("SELECT * FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NULL AND kind NOT IN ('person')"
+    return db.row("SELECT * FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NULL AND kind NOT IN ('person', 'dream')"
                   + cond + " ORDER BY similarity(title, %s) DESC LIMIT 1", (ds["id"], *more, ref))
 
 
@@ -528,6 +528,10 @@ def find(args, emit=None):
     if not ds:
         return why
     words = find_words(args)
+    if args.get("dreams") is True:
+        from . import sleepdreams
+
+        return sleepdreams.find(ds, words)
     try:
         limit = max(1, min(FIND_MOST, int(args.get("limit") or FIND_MOST)))
     except (TypeError, ValueError):
@@ -541,7 +545,7 @@ def find(args, emit=None):
         if first is None:
             return side[0]
         rows = db.rows("SELECT id, kind, title, source_key, said_at, tier, meta, silos FROM synapse.item "
-                       "WHERE dataset_id = %s AND deleted_at IS NULL AND kind NOT IN ('person', 'topic', 'layer', 'thing')"
+                       "WHERE dataset_id = %s AND deleted_at IS NULL AND kind NOT IN ('person', 'topic', 'layer', 'thing', 'dream')"
                        + cond + f" ORDER BY {first}said_at DESC NULLS LAST LIMIT %s", (ds["id"], *more, *side, limit))
         return _found_lines(rows) or "The dataset is empty."
     if len(words) == 1:
@@ -595,10 +599,10 @@ def _item_by_ref(ds: dict, ref: str) -> dict | None:
     """The item whose whole id or key this is, or None: never a guess by its title."""
     cond, more = _readable(ds)
     if people.UUID.match(ref):
-        return db.row("SELECT * FROM synapse.item WHERE dataset_id = %s AND id = %s::uuid AND deleted_at IS NULL"
+        return db.row("SELECT * FROM synapse.item WHERE dataset_id = %s AND id = %s::uuid AND deleted_at IS NULL AND kind <> 'dream'"
                       + cond, (ds["id"], ref, *more))
     if ":" in ref:
-        return db.row("SELECT * FROM synapse.item WHERE dataset_id = %s AND source_key = %s AND deleted_at IS NULL"
+        return db.row("SELECT * FROM synapse.item WHERE dataset_id = %s AND source_key = %s AND deleted_at IS NULL AND kind <> 'dream'"
                       + cond + " LIMIT 1", (ds["id"], ref, *more))
     return None
 
@@ -937,7 +941,7 @@ def learn(args, emit=None):
 
 ITEM_SCHEMA = {"type": "object", "properties": {
     "text": {"type": "string", "description": "The item's raw text, unchanged."},
-    "title": {"type": "string"}, "kind": {"type": "string", "enum": list(numbers.KINDS)},
+    "title": {"type": "string"}, "kind": {"type": "string", "enum": [k for k in numbers.KINDS if k != "dream"]},
     "from": {"type": "string", "description": "Sender, as 'Name <address>'."},
     "to": {"type": "array", "items": {"type": "string"}}, "cc": {"type": "array", "items": {"type": "string"}},
     "said_at": {"type": "string", "description": "ISO date when it was said."},
@@ -985,12 +989,16 @@ def declare(registry) -> None:
          brief=LAB_BRIEF)
     own("synapse_find", "Find items in the open Synapse dataset that hold every one of these words in their title or "
         "text, in any order, newest first; nothing when none does. One item's id or key as the words gives that item "
-        "whole, to read it further. newest: true lists the newest items instead.",
+        "whole, to read it further. newest: true lists the newest items instead. dreams: true, only when the person asks "
+        "about the dreams of their sleep, looks in their dream journal instead and gives the nights.",
         {"type": "object", "properties": {"words": {"type": "string", "description": "The words every item found "
                                                     "must hold, such as: BLUF offer."},
                                           "limit": {"type": "integer", "description": f"At most this many ({FIND_MOST})."},
                                           "newest": {"type": "boolean", "description": "List the newest items, "
                                                      "with no words."},
+                                          "dreams": {"type": "boolean", "description": "Look in the dreams the person had "
+                                                     "asleep. Only when they ask about those; never bring one up yourself, "
+                                                     "and never take one for something that happened."},
                                           "silo": SILO_FIRST, "scope": SCOPE_FIRST}}, find, area="synapse",
                                           brief=LAB_BRIEF)
     own("synapse_edit", "Edit one item of the open Synapse dataset (by title, key or id): new text, title, readers or "

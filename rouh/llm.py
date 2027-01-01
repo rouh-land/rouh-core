@@ -546,7 +546,7 @@ async def ask_claude_code(model: str, effort: str, *, system: str = "", messages
     level = effort_for(model, effort if effort not in ("", "none") else "low")
     about = {"purpose": use, **(said or {})}
     said_by = dict(said or {})
-    private = getattr(modeldefaults.BY_ID.get(use), "private", False)
+    private = getattr(modeldefaults.BY_ID.get(use), "private", False) or bool(about.get("private"))
     from . import owner
 
     system, messages = await owner.asked(system, messages, str(about.get("user_id") or ""), use)

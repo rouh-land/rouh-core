@@ -71,7 +71,7 @@ def _context_seeds(ds: dict, ctx: dict, asker: str) -> list[dict]:
     # 1. Open asks and promises between the sender and the owner.
     if them:
         for r in db.rows("SELECT id, title, xray FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NULL "
-                         "AND xray IS NOT NULL AND kind <> 'layer' AND id <> %s ORDER BY said_at DESC LIMIT 300",
+                         "AND xray IS NOT NULL AND kind NOT IN ('layer', 'dream') AND id <> %s ORDER BY said_at DESC LIMIT 300",
                          (ds["id"], ctx["id"])):
             for c in (r.get("xray") or {}).get("claims") or []:
                 named = set(c.get("who") or []) | set(c.get("to") or [])

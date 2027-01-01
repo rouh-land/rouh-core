@@ -45,7 +45,7 @@
   },
   "nav:dream-journal": {
    "name": "Dream journal",
-   "say": "Opens your dream journal. Say or type a dream you had at night, and it is kept as a story with a title and a picture. You can lock any of them with a PIN, your face or your fingerprint. None of them reach Rouh's memory or chats.",
+   "say": "Opens your dream journal. Say or type a dream you had at night, and it is kept as a story with a title and a picture. You can lock any of them with a PIN, your face or your fingerprint. The open ones are in Rouh's memory, for you alone; a locked one is not.",
    "guide": [
     "dream-journal"
    ],

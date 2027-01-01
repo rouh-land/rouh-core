@@ -51,6 +51,8 @@ def delete(ds: dict, item_id: str, *, by: str = "page", scrub: bool = True) -> d
     item = get_item(ds["id"], item_id)
     if item is None or item.get("deleted_at") is not None:
         return {"ok": False, "why": "There is no such item in this dataset."}
+    if item["kind"] == "dream":
+        return {"ok": False, "why": "A dream is changed, locked or deleted in the dream journal."}
     trace = Trace(ds["id"], "delete", f"Delete: {item['title']}", by=by, item_id=item_id)
     # Passages of another part than the item's own text, such as a meeting's transcript (`meetings.py`): their
     # words are not in the raw copy, so they are read now to be looked for and taken out of the logs too.

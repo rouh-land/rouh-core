@@ -54,7 +54,7 @@ def leak_probe(ds: dict, asker: str, n: int = 30, *, deep: int = 30) -> dict:
     principals = search.readers_for(asker)
     hidden = db.rows(
         "SELECT i.id, i.title FROM synapse.item i WHERE i.dataset_id = %s AND i.deleted_at IS NULL AND "
-        "i.kind NOT IN ('person', 'topic', 'layer') AND EXISTS (SELECT 1 FROM synapse.passage p WHERE p.item_id = i.id) "
+        "i.kind NOT IN ('person', 'topic', 'layer', 'dream') AND EXISTS (SELECT 1 FROM synapse.passage p WHERE p.item_id = i.id) "
         "AND NOT " + search.readable_rule_sql("i") + " ORDER BY md5(i.id::text || %s) LIMIT %s",
         (ds["id"], principals, principals, asker, n))
     leaks, probes = [], 0

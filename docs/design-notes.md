@@ -2604,6 +2604,17 @@ What it hands back is the matched words themselves - "7,50 €", "salaries", an 
 The link is built from `ROUH_PUBLIC_URL`, the address Rouh is reached at from outside, because it is going into a message to somebody who is not looking at Rouh at all.
 The `talking` world sets that to its own address, so a link made there opens there.
 
+## The dream journal and memory
+
+‹owner›, 1 January 2027: "Dreams that are not locked should go in the synapse, and dreams that are locked should stay out of the synapse."
+`rouh/synapse/sleepdreams.py` is the whole of it, and its docstring has the reasons.
+An open dream is an item of the kind `dream`, readable by a reader of its own (`dreams:<the owner>`) that no search, recall, job or contact is ever asked as.
+`sync` compares the journal with memory after every change and once a minute, so a restart, a failed reading or a restored backup all end the same way.
+`gone` takes one out for good, in the transaction that locks or deletes the dream, and leaves no tombstone.
+Anything new that reads the whole of memory (a scan with no reader) leaves the kind `dream` out.
+Anything new that could write a dream's words down (a log, a trace, a batch file) honours `llmlog.about(private=True)`.
+A chat reaches dreams only by `synapse_find` with `dreams: true`, and is given the nights, not the words: a chat keeps what is said in it, and the dream may be locked tomorrow.
+
 ## Synapse's lab
 
 Synapse is the memory Rouh is growing into (task 85, the design spec in step 85-01).

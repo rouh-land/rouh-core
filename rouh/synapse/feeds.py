@@ -36,6 +36,7 @@ OF_ITEM = {
     "rouh-memory": "remembered",
     "rouh-vocabulary": "vocabulary",
     "synapse": "memory",
+    "dream-journal": "dreams",
     "lab": "lab",
 }
 
@@ -57,6 +58,7 @@ NAMES = {
     "memory": "Memory's own people and topics",
     "profiles": "Profiles of people and topics",
     "dreaming": "Dreaming at night",
+    "dreams": "Dream journal",
     "questions": "Questions asked of memory",
     "map": "The map of areas",
     "selftest": "Memory self-tests",

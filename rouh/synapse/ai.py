@@ -359,7 +359,7 @@ def _about(trace, purpose: str, owner: dict | None):
                         subject=f"synapse/{trace.dataset_id}/{trace.id}" if trace else "synapse",
                         user_id=owner.get("user_id") or None, org_id=owner.get("org_id") or None,
                         source=here.get("source") or feeds.of_purpose(purpose) or None,
-                        source_key=here.get("source_key") or None)
+                        source_key=here.get("source_key") or None, private=here.get("private") or None)
 
 
 # --- embeddings ------------------------------------------------------------------------
@@ -880,7 +880,8 @@ def _on_a_plan(ways: list[str], model: str, instructions: str, text: str, schema
                            timeout + 30)
         except Exception as exc:  # noqa: BLE001 - the next plan is asked; a real failure is said over a busy plan
             why = exc if why is None or isinstance(why, PlanBusy) else why
-            log.info("memory's %s could not be read on %s: %s", use, way, exc)
+            # An error's own words can quote what was asked.
+            log.info("memory's %s could not be read on %s: %s", use, way, type(exc).__name__ if said.get("private") else exc)
     raise why or PlanBusy("no plan can be asked here now")
 
 
@@ -953,7 +954,9 @@ def _said(trace, purpose: str, owner: dict | None) -> dict:
     here = llmlog.current()
     return {"purpose": f"synapse_{purpose}", "subject": f"synapse/{trace.dataset_id}/{trace.id}" if trace else "synapse",
             "user_id": str(owner.get("user_id") or ""), "org_id": str(owner.get("org_id") or ""),
-            "source": here.get("source") or feeds.of_purpose(purpose) or "", "source_key": here.get("source_key") or ""}
+            "source": here.get("source") or feeds.of_purpose(purpose) or "", "source_key": here.get("source_key") or "",
+            # What must leave no word in the log (`sleepdreams.py`), for the plans as for the keys.
+            "private": bool(here.get("private"))}
 
 
 class PlanBusy(RuntimeError):
@@ -1082,7 +1085,8 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
     said_level, effort = effort, level(model) if effort is None else effort
     from . import openai_batch
 
-    lane = openai_batch.lane_for(purpose, model) if not ways else None
+    # A batch is a file its company holds and a row here with the words in it: nothing private goes in one.
+    lane = openai_batch.lane_for(purpose, model) if not ways and not llmlog.current().get("private") else None
     if lane is not None:
         # Work nobody waits for, gathered into a batch at half the price (`openai_batch.Lane`, task 182);
         # what the batch does not answer is asked at once below.
@@ -1127,7 +1131,8 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
             if exc.why == "cut":
                 # It thought its room away: twice the room, and little thinking.
                 max_tokens, effort = max_tokens * 2 + THINKING_ROOM, modeldefaults.reads_effort(model)
-            log.info("Synapse's %s on %s is asked once more: %s", name, model, exc)
+            log.info("Synapse's %s on %s is asked once more: %s", name, model,
+                     exc.why if llmlog.current().get("private") else exc)
     ms, cost = int((time.time() - began) * 1000), 0.0 if plan else price(usage, model)
     if trace is not None:
         trace.call(kind="generate", purpose=purpose,

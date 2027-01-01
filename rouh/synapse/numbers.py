@@ -743,7 +743,7 @@ JUDGEMENT_TYPES = ("about", "follows_up", "continues", "contradicts", "updates")
 
 #: The kinds of item (D21), a closed list.
 KINDS = ("mail", "event", "doc", "person", "place", "topic", "task", "project", "file", "chat_turn",
-         "note", "rule", "layer", "rouh_said", "card", "meeting", "thing")
+         "note", "rule", "layer", "rouh_said", "card", "meeting", "thing", "dream")
 
 
 class Settings(dict):

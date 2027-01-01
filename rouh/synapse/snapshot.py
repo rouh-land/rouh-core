@@ -36,7 +36,7 @@ def waiting(src: dict) -> dict:
     jobs = db.value("SELECT count(*) FROM synapse.job WHERE dataset_id = %s AND done_at IS NULL AND lane = 'backfill'",
                     (src["id"],)) or 0
     unread = db.value("SELECT count(*) FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NULL AND kind NOT IN "
-                      "('person', 'topic', 'layer', 'rule', 'thing') AND (xray IS NULL OR xray::text IN ('{}', 'null'))",
+                      "('person', 'topic', 'layer', 'rule', 'thing', 'dream') AND (xray IS NULL OR xray::text IN ('{}', 'null'))",
                       (src["id"],)) or 0
     return {"backfill_jobs": int(jobs), "items_without_xray": int(unread)}
 
@@ -78,7 +78,8 @@ def freeze(src: dict, *, gold_keys: list[str] = (), name: str = NAME) -> dict:
             (name, f"A frozen copy of {src['name']}, taken once for the benchmark: never synced, and never changed by "
                    "a nightly run. " + f"{people.owner_name_of(src) or 'The owner'} is its only owner.", src["id"]))
         db.run("CREATE TEMP TABLE snap_map (old uuid PRIMARY KEY, new uuid NOT NULL DEFAULT uuidv7()) ON COMMIT DROP")
-        db.run("INSERT INTO snap_map (old) SELECT id FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NULL "
+        # Never a dream: a copy nobody syncs would keep one that is locked tomorrow (`sleepdreams.py`).
+        db.run("INSERT INTO snap_map (old) SELECT id FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NULL AND kind <> 'dream' "
                "ORDER BY id", (src["id"],))
         # A principal is a person's item id or 'everyone'; the owner the same.
         remap = "coalesce((SELECT m.new::text FROM snap_map m WHERE m.old::text = {0}), {0})"

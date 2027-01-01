@@ -670,8 +670,8 @@
     const line = errorLine(), foot = footOf();
     let hearing = 'off';
     const lockIt = button('lock-it', '', () => { d = Object.assign({}, d, { locked: !d.locked }); showLock(); if (d.words.trim()) typing(d); });
-    const who = h('p', { class: 'small', hidden: true, text: whoDraws() });
-    const showLock = () => { lockIt.setAttribute('aria-pressed', String(d.locked)); lockIt.replaceChildren(icon('lock'), d.locked ? 'Locked' : 'PIN lock'); who.hidden = !d.locked || S.state.told; };
+    const who = h('p', { class: 'small', hidden: true, text: S.state.told ? 'It stays out of Rouh’s memory.' : whoDraws() });
+    const showLock = () => { lockIt.setAttribute('aria-pressed', String(d.locked)); lockIt.replaceChildren(icon('lock'), d.locked ? 'Locked' : 'PIN lock'); who.hidden = !d.locked; };
     showLock();
     const save = button('main', 'Save', () => work(save, 'Saving', line, () => keepNew(d)));
     const turn = (state) => { hearing = state; dress1(); if (state === 'off' && d.words.trim()) save.focus({ preventScroll: true }); };
@@ -735,8 +735,8 @@
   /** Who reads a locked dream for its picture: said once, where the first one is locked, and in the settings. */
   function whoDraws() {
     const by = S.state.draws;
-    return !by.draws ? 'Nobody reads a locked dream unless you ask.' : 'Claude (Anthropic) reads a locked dream once to plan its picture, and '
-      + (by.server ? 'your own server draws it' : by.name === 'ChatGPT' ? 'ChatGPT (OpenAI) draws from that plan' : by.name + ' draws from that plan') + '. Rouh keeps no readable copy.';
+    return !by.draws ? 'Nobody reads a locked dream unless you ask, and nothing of it is in Rouh’s memory.' : 'Claude (Anthropic) reads a locked dream once to plan its picture, and '
+      + (by.server ? 'your own server draws it' : by.name === 'ChatGPT' ? 'ChatGPT (OpenAI) draws from that plan' : by.name + ' draws from that plan') + '. Rouh keeps no readable copy, and nothing of it in its memory.';
   }
   function told() { if (S.state.told) return; S.state.told = true; ask('settings', { told: true }).catch(() => { S.state.told = false; }); }
 
@@ -826,8 +826,11 @@ const ABOUT = [
   function watch() {
     clearTimeout(looking);
     const now = [...S.dreams.values()].filter((d) => d.picture === 'drawing');
-    if (!now.length || S.gone) return;
+    if ((!now.length && !S.state.leaving) || S.gone) return;
     looking = setTimeout(async () => {
+      if (!document.hidden && S.state.leaving) {
+        try { S.state.leaving = (await ask('state')).leaving; if (!S.state.leaving && S.view === 'stories' && S.show) S.show(); } catch (e) { /* asked again in a moment */ }
+      }
       if (!document.hidden) for (const d of now.slice(0, 6)) {
         try {
           const got = await opened1(await ask('dream?uid=' + d.uid)), was = S.dreams.get(d.uid);
@@ -877,6 +880,7 @@ const ABOUT = [
     function paint(find1, busy) {
       opening();
       const got = S.finding && !find1 ? [] : dreamsOf((d) => !find1 || matches(d, find1)), out = [];
+      if (S.state.leaving && !S.finding) out.push(h('p', { class: 'small leaving', role: 'status', text: counted(S.state.leaving, 'dream', 'dreams') + ' you locked or deleted ' + (S.state.leaving === 1 ? 'is' : 'are') + ' still being taken out of Rouh’s memory.' }));
       if (find1 && !got.length && !busy) out.push(art('lampout', 'none'));
       if (find1) out.push(h('h1', { class: got.length ? 'offscreen' : 'found', 'aria-live': 'polite', text: got.length ? counted(got.length, 'dream', 'dreams') : busy ? 'Looking' : 'Nothing found' }));
       if (find1 && !S.open && S.state.locked) out.push(behind());
@@ -954,7 +958,7 @@ const ABOUT = [
       h('div', { class: 'night' }, moon(d.date, true), h('div', null, h('b', null, longDay(d.date)), h('span', null, d.locked && icon('lock'), (d.locked ? 'Locked, under ' : 'Under ') + phaseSaid(phase(dateOf(d.date)))))),
       h('h1', { class: faceOf(d) || sizeOf(title), lang: langOf(title), text: title }), line,
       !same(d) && !whole(d) && h('div', { class: 'dream' + (few ? ' brief' : /^\p{L}{2}/u.test(words) && words.length > 220 && d.title ? ' first' : ''), lang: langOf(words), text: words }),
-      h('div', { class: 'asides' }, now && h('p', { class: 'small told', role: 'status', text: now }))),
+      h('div', { class: 'asides' }, now && h('p', { class: 'small told', role: 'status', text: now }), can && !d.locked && L.able && h('p', { class: 'small told', text: 'Rouh remembers this dream. Lock it to take it out of its memory.' }))),
       can && chapter(d, t, last)), footOf(
       !d.broken && button('second', [icon('pen'), 'Edit'], () => go('edit', { uid: d.uid })),
       !d.locked && !d.waiting && !d.broken && L.able && button('second', [icon('lock'), 'Lock'], (e) => lockIt1(e.currentTarget, d)),
@@ -1011,9 +1015,9 @@ const ABOUT = [
     if ($('menu')) { $('menu').remove(); return; }
     const d = S.dreams.get(S.arg.uid);
     if (!d) return;
-    const item = (words, run) => button('item', words, (e) => { const b = e.currentTarget; run(b); if ($('menu') && !S.busy) $('menu').remove(); });
+    const item = (words, run, then) => button('item', [h('span', { text: words }), then && h('span', { class: 'small', text: then })], (e) => { const b = e.currentTarget; run(b); if ($('menu') && !S.busy) $('menu').remove(); });
     const m = h('div', { class: 'menu', id: 'menu' },
-      !d.waiting && !d.broken && L.able && d.locked && item('Keep it unlocked', (b) => unlockIt(b, d)),
+      !d.waiting && !d.broken && L.able && d.locked && item('Keep it unlocked', (b) => unlockIt(b, d), 'It goes into Rouh’s memory.'),
       item('Delete this dream', () => deleteIt(d)));
     m.lastElementChild.classList.add('danger');
     at.after(m);
@@ -1033,7 +1037,9 @@ const ABOUT = [
     S.state.locked++; S.talks.delete(d.uid);
     if (S.open) { PICS.clear(); Object.assign(d, { locked: true, sealed: got.sealed, rev: got.rev }); go('dream', { uid: d.uid }); }
     else { put(shutRow(d.uid, d.date, d.savedAt)); go('stories'); }
-    toast('Locked. ' + (got.copies ? 'Older backups keep a readable copy for about ' + got.copies + '.' : 'Older backups may keep a readable copy.'), null, 7000);
+    if (!got.left_memory) S.state.leaving++;
+    toast((got.left_memory ? 'Out of Rouh’s memory. ' : 'Rouh is still taking it out of its memory. ') + (got.copies ? 'Older backups keep a readable copy for about ' + got.copies + '.' : 'Older backups may keep a readable copy.'), null, 9000);
+    watch();
   }
   async function unlockIt(b, d) {
     work(b, 'Opening', null, async () => {
@@ -1048,7 +1054,7 @@ const ABOUT = [
       const got = await ask('unlock', { uid: d.uid, rev: d.rev, dream: { date: d.date, words: d.words, title: d.title, emoji: d.emoji } });
       Object.assign(d, await opened1(got)); S.state.locked--;
       go('dream', { uid: d.uid });
-      toast('It is no longer locked.');
+      toast('Rouh is reading it into its memory.', null, 7000);
     });
   }
 
@@ -1062,7 +1068,7 @@ const ABOUT = [
     const proof = S.open && S.open.proof;
     going = { d: d, timer: setTimeout(letGo, 9000), send: () => {
       keep(KEEP.out, waiting().filter((w) => w.uid !== d.uid));
-      if (!d.waiting) return ask('delete', { uid: d.uid }, { proof: proof, leaving: true });
+      if (!d.waiting) return ask('delete', { uid: d.uid }, { proof: proof, leaving: true }).then((got) => { if (got && got.left_memory === false) { S.state.leaving++; if (S.view === 'stories' && S.show) S.show(); } });
       return Promise.resolve();
     } };
     go('stories');
@@ -1531,7 +1537,7 @@ const ABOUT = [
         ['Claude, from Anthropic', 'Its words once, to plan the picture; then the picture, to see that nobody has two heads. And your answers, when you explore it.'],
         draws && (by.server ? ['Your own server', 'Draws from Claude’s plan, never from your words.'] : [by.name === 'ChatGPT' ? 'ChatGPT, from OpenAI' : by.name, 'Draws from Claude’s plan, never from your words. When you ask for a change it gets the picture and what you ask.']),
         st.hears && ['ElevenLabs', 'Hears it when you say it. The sound is not kept here.'],
-        ['The rest of Rouh', 'Nothing: not its memory, not its search, not its chats.']].filter(Boolean).map((x) => h('div', null, h('dt', { text: x[0] }), h('dd', { text: x[1] })))),
+        ['Rouh’s memory', 'Your open dreams, read once more by the model that reads the rest of your memory, and kept as dreams, never as facts. Only you can ask about them, and a chat is told the night, not the words. Locking a dream takes it out, with all that was made of it.']].filter(Boolean).map((x) => h('div', null, h('dt', { text: x[0] }), h('dd', { text: x[1] })))),
         h('p', { class: 'small', text: 'A locked dream is read the same way, once, for its picture. It is explored only when you ask.' })))];
   };
 

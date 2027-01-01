@@ -5,7 +5,8 @@ password. Or fingerprint." And the same day: "I think some dreams need to be loc
 the open. Don't force me to come up with a password before I have even started using this." So a journal begins with
 no lock, and a dream is open until it is locked. This file is the lock; open dreams, pictures, titles and chats are
 `rouh/dream_stories.py`. These are the dreams of a night's sleep. They have nothing to do with Dreams, the nightly
-pass over Rouh's memory (`rouh/synapse/`), and nothing of them goes there.
+pass over Rouh's memory (`rouh/synapse/`). An open one is in that memory; of a locked one nothing ever is
+(`rouh/synapse/sleepdreams.py`).
 
 **A locked dream is sealed before it comes here.** That is the difference from Boxes (`rouh/boxes.py`), which are
 sealed with this Rouh's own key and which Rouh opens when asked. Here:
@@ -172,9 +173,9 @@ def state(who) -> dict:
     j = _journal(who)
     more = {**dream_stories.about(who, j), "back": dream_recovery.ways(who)}
     if j is None:
-        return {"exists": False, "count": 0, "locked": 0, "public_key": "", "ways": [], "erase_at": 0, **more}
+        return {"exists": False, "count": 0, "locked": 0, "leaving": 0, "public_key": "", "ways": [], "erase_at": 0, **more}
     ways = [v for v in (_way(w) for w in j.ways.order_by("id")[:MOST_WAYS + 2]) if v]
-    return {"exists": bool(j.public_key), "count": j.dreams.count(), "locked": j.dreams.filter(open="").count(),
+    return {"exists": bool(j.public_key), "count": j.dreams.count(), "locked": j.dreams.filter(open="").count(), "leaving": dream_stories.leaving(who),
             "public_key": j.public_key, "ways": ways, "erase_at": j.erase_at or 0, **more}
 
 

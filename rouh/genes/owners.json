@@ -1341,6 +1341,7 @@
     "rouh/dream_journal.py",
     "rouh/dream_recovery.py",
     "rouh/dream_stories.py",
+    "rouh/synapse/sleepdreams.py",
     "rouh/dream_pictures.py",
     "rouh/dream_talk.py",
     "rouh/web/dream_journal.py",

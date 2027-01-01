@@ -27,8 +27,9 @@ AUTO_SETTING = {"superseded": "dream_auto_replaced", "ask_closed": "dream_auto_c
                 "duplicate": "dream_auto_duplicates", "misfiled_rule": "dream_auto_kinds",
                 "sensitivity_mismatch": "dream_auto_sensitivity"}
 STATES = ("applied", "waiting", "rejected", "undone", "shown")
-#: Never the subject of a night: people, topics and layers are made from items, rules are the owner's own.
-NOT_DREAMED = ("person", "topic", "layer", "rule", "thing")
+#: Never the subject of a night: people, topics and layers are made from items, rules are the owner's own, and a
+#: dream of the owner's sleep says nothing of what is so (`sleepdreams.py`).
+NOT_DREAMED = ("person", "topic", "layer", "rule", "thing", "dream")
 LEVEL = {"normal": 0, "private": 1, "special": 2}
 NEW_KINDS = ("fact", "decision", "caveat", "open")
 

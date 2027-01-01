@@ -298,3 +298,62 @@ def dreams_are_only_ever_kept_sealed() -> None:
     finally:
         logging.getLogger().removeHandler(ear)
         DreamJournal.objects.filter(org_id="check-org").delete()
+
+
+def dreams_in_memory_are_the_open_ones() -> None:
+    """`rouh/synapse/sleepdreams.py`: in when open, out whole when locked or deleted, and never met by another question."""
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from rouh import dream_journal as dj
+    from rouh import dream_stories as ds
+    from rouh.models import DreamJournal, LLMRequest
+    from rouh.synapse import ai, datasets, db, search, sleepdreams
+
+    def traces() -> list[str]:
+        """Every column of every table that holds the dream's one rare word."""
+        return [f"{c['t']}.{c['c']}" for c in db.rows(
+            "SELECT c.table_schema || '.' || quote_ident(c.table_name) AS t, c.column_name AS c FROM information_schema.columns c "
+            "JOIN information_schema.tables b USING (table_schema, table_name) WHERE b.table_type = 'BASE TABLE' AND "
+            "c.table_schema IN ('public', 'synapse')")   # bounded: the schema's own columns
+            if db.value(f"SELECT EXISTS (SELECT 1 FROM {c['t']} WHERE \"{c['c']}\"::text ILIKE %s)", ("%zyxkestrel%",))]
+
+    def reads(**k) -> dict:
+        if during:
+            during.pop()()
+        return {"gist": "In a dream, a zyxkestrel read letters.", "claims": [{"c": "A zyxkestrel read.", "q": "zyxkestrel", "part": "dream"}],
+                "_model": "check", "_usage": {}, "_ms": 1, "_cost": 0.0}
+
+    me, during = SimpleNamespace(org_id="check-org", user_id="903"), []
+    memory = datasets.create(me, "check dreams", owner_name="Alex Example")
+    key = ec.generate_private_key(ec.SECP256R1())
+    public = dj._b64(key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
+    asked = LLMRequest.objects.count()
+    with mock.patch.object(ai, "generate", reads), mock.patch.object(ai, "can_embed", lambda m: False), mock.patch.object(sleepdreams, "QUIET", 0):
+        try:
+            write = lambda uid: ds.write(me, uid, {"date": "2026-12-30", "words": "A zyxkestrel read my letters.", "title": ""})   # noqa: E731
+            item = lambda: db.row("SELECT xray, can_read FROM synapse.item WHERE dataset_id = %s AND kind = 'dream'", (memory["id"],))   # noqa: E731
+            write("M" * 22)
+            DreamJournal.objects.filter(user_id=me.user_id).update(public_key=public, proof_hash=dj._hashed("p"))
+            expect(sleepdreams.sync(memory)["stored"] == 1 and item()["xray"]["claims"][0]["c"].startswith("In a dream: "),
+                   "an open dream is not in memory, or is kept there as something that happened")
+            expect(item()["can_read"] == [sleepdreams.reader(memory)] and not search.containing(memory["id"], ["zyxkestrel"])
+                   and not set(search.readers_for(datasets.me(memory))) & {sleepdreams.reader(memory)},
+                   "a dream in memory is met by a question that is not about dreams")
+            expect(ds.lock(me, "M" * 22)["left_memory"] and traces() == [], f"a locked dream left something: {traces()}")
+            sleepdreams.sync(memory)
+            expect(traces() == [], "a locked dream came back")
+            write("N" * 22)
+            during.append(lambda: ds.lock(me, "N" * 22))
+            sleepdreams.sync(memory)
+            expect(not during and traces() == [], f"a dream locked while it was read was written back: {traces()}")
+            write("O" * 22)
+            sleepdreams.sync(memory)
+            expect(traces() != [] and ds.delete(me, "", "O" * 22)["left_memory"] and traces() == [], "a deleted dream left something in memory")
+            expect(LLMRequest.objects.count() == asked, "the check asked a model")
+        finally:
+            DreamJournal.objects.filter(org_id="check-org", user_id="903").delete()
+            db.run("DELETE FROM synapse.dataset WHERE id = %s", (memory["id"],))

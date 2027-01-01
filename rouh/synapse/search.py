@@ -768,7 +768,8 @@ def containing(ds_id: str, words, *, readers: list[str] | None = None, limit: in
     words = [w for w in (str(x).strip() for x in words or ()) if w][:8]
     if not words:
         return []
-    where, params = ["i.dataset_id = %s", "i.deleted_at IS NULL"], [ds_id]
+    # A dream is looked up only where its owner asks for dreams (`sleepdreams.find`).
+    where, params = ["i.dataset_id = %s", "i.deleted_at IS NULL", "i.kind <> 'dream'"], [ds_id]
     if readers is not None:
         where.append(readable_sql("i"))
         params.append(list(readers))

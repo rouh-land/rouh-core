@@ -8,14 +8,18 @@ me to come up with a password before I have even started using this."
 
 - **An open dream** needs no lock to exist. Its words, title, emoji, picture and chat are kept with this Rouh's own
   key (`encryption.box`), so a copy of the database alone says nothing, and Rouh can read them: that is how its
-  picture and title come by themselves. They go to no other part of Rouh: not to memory, search, the chats or a log.
+  picture and title come by themselves. It is also in Rouh's memory, as a dream and for its owner alone
+  (`rouh/synapse/sleepdreams.py`; ‹owner›, 1 January 2027: "Dreams that are not locked should go in the synapse, and
+  dreams that are locked should stay out of the synapse"). A chat or a log never gets its words.
 - **A locked dream** is sealed with the journal's public key, by the device that wrote it, and so is everything it
   has. Every dream gets a picture, locked or not (‹owner›, the same day), so its words come along once, when it is
   saved or when its owner opens the lock and it has none yet; they are in this process's memory while it is drawn, and
   what comes of it is sealed (`seal`) before it is kept. Its owner is told who reads it where they first lock one. A
   question about it is asked only when they ask, the same way.
 - **Its picture** is the version its owner picked of all it ever had (`models.DreamPicture`). None goes but by their hand.
-- **Locking an open dream** seals all it has in one step and writes over what could be read (`lock`). Copies of this
+- **Locking an open dream** seals all it has in one step, writes over what could be read, and takes it and all that was
+  made of it out of memory in the same step (`lock`). What could not be taken out is said (`leaving`) and tried again
+  until it is. Opening it again for good puts it back; opening the lock to read does not. Copies of this
   Rouh made before that still hold it, sealed with this Rouh's key, until they are thrown away in their turn.
 """
 from __future__ import annotations
@@ -213,28 +217,55 @@ def write(who, uid, given, rev=0) -> dict:
         row, made = Dream.objects.get_or_create(journal=j, uid=uid, defaults={"sealed": "", "open": kept, "day": d["date"], "saved_at": now, "changed_at": now})
         if not made and (not row.open or json.loads(_read(row.open))["words"] != d["words"]):
             raise Clash("Another dream has that number.")
+        _remember()
         return {**shown(row), "new": made}
     if not j.dreams.filter(uid=uid, rev=rev).exclude(open="").update(open=kept, day=d["date"], rev=rev + 1, changed_at=now):
         if j.dreams.filter(uid=uid).exists():
             raise Clash("This dream was changed on another device.")
         raise Gone("That dream is not here any more.")
+    _remember()
     return shown(j.dreams.get(uid=uid))
 
 
+def _remember() -> None:
+    """An open dream is new or changed: memory looks at the journal now (`sleepdreams.sync`)."""
+    from .synapse import sleepdreams
+
+    sleepdreams.kick()
+
+
+def leaving(who) -> int:
+    """How many dreams that are locked or deleted memory still has something of: none, but for a removal that failed."""
+    from .synapse import sleepdreams
+
+    left = sleepdreams.left(who)
+    return len(left - set(_have(who).dreams.filter(uid__in=left).exclude(open="").values_list("uid", flat=True))) if left else 0
+
+
 def delete(who, proof: str, uid) -> dict:
-    d = _dream(who, uid, proof)
-    task = _tasks.pop(_key(d), None)
-    if task is not None:
-        task.get_loop().call_soon_threadsafe(task.cancel)
-    d.delete()
-    return {"ok": True}
+    from django.db import transaction
+
+    from .synapse import sleepdreams
+
+    with transaction.atomic():
+        d = _dream(who, uid, proof, change=True)
+        task = _tasks.pop(_key(d), None)
+        if task is not None:
+            task.get_loop().call_soon_threadsafe(task.cancel)
+        d.delete()
+        out = sleepdreams.lock_out(who, uid)
+    if not out:
+        _remember()
+    return {"ok": True, "left_memory": out}
 
 
 # ---- locking and opening one ----
 
 def lock(who, uid) -> dict:
-    """Seal an open dream and all it has. Needs the journal to have a lock, and nothing opened."""
+    """Seal an open dream and all it has, and take it out of memory. Needs the journal to have a lock, and nothing opened."""
     from django.db import transaction
+
+    from .synapse import sleepdreams
 
     with transaction.atomic():
         j = _have(who, lock=True)
@@ -251,7 +282,10 @@ def lock(who, uid) -> dict:
                 part.save(update_fields=["body", "rev", "changed_at"])
             d.open, d.day, d.rev, d.changed_at = "", plain["date"], d.rev + 1, now
             d.save(update_fields=["open", "day", "sealed", "rev", "changed_at"])
-    return {**shown(d), "copies": copies()}
+        out = sleepdreams.lock_out(who, d.uid)
+    if not out:
+        _remember()
+    return {**shown(d), "copies": copies(), "left_memory": out}
 
 
 def copies() -> str:
@@ -314,6 +348,7 @@ def unlock(who, proof: str, uid, given, rev) -> dict:
             part.save(update_fields=["body", "rev", "changed_at"])
         d.open, d.sealed, d.day, d.rev, d.changed_at = _keep(json.dumps(plain, ensure_ascii=False)), "", plain["date"], d.rev + 1, now
         d.save(update_fields=["open", "sealed", "day", "rev", "changed_at"])
+    _remember()
     return shown(d)
 
 
@@ -510,6 +545,7 @@ def _named(pk: int, said: dict) -> str:
             plain["title"] = plain["title"] or said["title"]
             d.open = _keep(json.dumps(plain, ensure_ascii=False))
             d.save(update_fields=["open"])
+            _remember()
         else:
             _put(d, "said", json.dumps({"emoji": said["emoji"], "title": said["title"]}, ensure_ascii=False))
         return d.journal.style
@@ -592,8 +628,11 @@ async def say(who, uid, said: str) -> dict:
     """The next step of an open dream's chat: what the person said is kept first, then answered."""
     words = str(said or "").strip()[:dream_talk.MOST_SAID]
 
+    from django.db import transaction
+
+    @transaction.atomic
     def take():
-        d = _dream(who, uid)
+        d = _dream(who, uid, change=True)   # held, so that it is not locked between being read and being added to
         if not d.open:
             raise Locked("Open the journal first.")
         body = d.parts.filter(kind="talk").values_list("body", flat=True).first()
@@ -605,12 +644,16 @@ async def say(who, uid, said: str) -> dict:
             _put(d, "talk", json.dumps(talk, ensure_ascii=False))
         return d, json.loads(_read(d.open)), talk
 
+    @transaction.atomic
     def keep(pk, talk):
         from .models import Dream
 
-        d = Dream.objects.select_related("journal").get(pk=pk)
+        # Held, so that a lock turned meanwhile is seen, and what was said is sealed like the rest of it.
+        d = Dream.objects.select_related("journal").select_for_update(of=("self",)).get(pk=pk)
         _put(d, "talk", json.dumps(talk, ensure_ascii=False))
         Dream.objects.filter(pk=pk).update(talked=True)
+        if d.open:
+            _remember()
 
     d = await asyncio.to_thread(_dream, who, uid)
     async with _talking.setdefault(d.pk, asyncio.Lock()):

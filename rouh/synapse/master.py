@@ -863,6 +863,9 @@ def sync_everything(ds: dict, *, by: str = "worker", lane: str = "backfill", lim
     tasks, so files, chats and cards find the task they are attached to."""
     from rouh import thoughts
 
+    from . import sleepdreams
+
+    sleepdreams.kick()   # the dreams are compared on a thread of their own, by their own rule
     return {"thoughts": thoughts.sync_master(ds),
             "tasks": sync_tasks(ds, by=by, lane=lane, limit=limit),
             "files": sync_files(ds, by=by, lane=lane, limit=limit),

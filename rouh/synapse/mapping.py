@@ -80,7 +80,7 @@ def build(ds: dict, viewer: str | None = None, *, by: str = "worker", why: str =
                 (ds["id"], viewer))
             hidden = db.rows(
                 "SELECT DISTINCT coalesce(nullif(i.meta->>'area', ''), 'General') AS area FROM synapse.item i "
-                f"WHERE i.dataset_id = %s AND i.deleted_at IS NULL AND NOT {_readable(viewer)}", (ds["id"], viewer))
+                f"WHERE i.dataset_id = %s AND i.deleted_at IS NULL AND i.kind <> 'dream' AND NOT {_readable(viewer)}", (ds["id"], viewer))
             hidden = [h["area"] for h in hidden if h["area"] not in {a["area"] for a in areas}]
             st.data.update({"areas": areas, "streams": streams, "left_out_for_this_viewer": len(hidden)})
         with trace.step("area_lines", "Area lines written by the helper model where missing or stale (D16)") as st:

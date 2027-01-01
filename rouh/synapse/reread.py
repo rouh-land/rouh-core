@@ -64,7 +64,8 @@ _BLANK = ("(i.status = 'ready' AND i.xray_by->>'purpose' = 'xray' AND coalesce(i
 _PARTS = ("(i.xray ? 'sections' AND jsonb_path_exists(i.xray, "
           "'$.sections[*] ? (@.gist == \"\" && @.claims.size() == 0 && !exists(@.nothing))'))")
 _FAILED = "i.status = 'failed'"
-_WANTED = f"({_BLANK} OR {_PARTS} OR {_FAILED})"
+#: Never a dream, which has a reading of its own (`sleepdreams.py`).
+_WANTED = f"(i.kind <> 'dream' AND ({_BLANK} OR {_PARTS} OR {_FAILED}))"
 _TRIED = "coalesce((i.meta->'reread'->>'n')::int, 0)"
 _FAULTS = "coalesce((i.meta->'reread'->>'faults')::int, 0)"
 _LEFT = f"({_TRIED} < {MOST} AND {_FAULTS} < {MOST_FAULTS})"

@@ -167,7 +167,7 @@ def people(ds: dict) -> list[dict]:
 
     got = db.rows("SELECT principal, count(*) AS items FROM synapse.reader WHERE dataset_id = %s "
                   "GROUP BY principal ORDER BY count(*) DESC", (ds["id"],))
-    counts = {r["principal"]: r["items"] for r in got if r["principal"] != "everyone"}
+    counts = {r["principal"]: r["items"] for r in got if r["principal"] != "everyone" and ":" not in r["principal"]}
     owner = me(ds)
     counts.setdefault(owner, 0)
     names = ppl.names(list(counts))

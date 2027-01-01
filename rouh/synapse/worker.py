@@ -136,6 +136,10 @@ def start() -> None:
     from . import meetings
 
     meetings.start()
+    # The open dreams of the dream journal, and no locked one (`sleepdreams.py`).
+    from . import sleepdreams
+
+    sleepdreams.start()
     # voyage-4-nano put in place a minute after the start when a dataset makes its vectors with it, so
     # the first question finds it ready rather than answered by words (`localembed.py`).
     threading.Thread(target=_local_embed_soon, name="synapse-local-embed", daemon=True).start()
@@ -444,6 +448,8 @@ def _run_job(job: dict) -> None:
         return
     kind = job["kind"]
     payload = job.get("payload") or {}
+    if job.get("item_id") and db.value("SELECT kind FROM synapse.item WHERE id = %s", (job["item_id"],)) == "dream":
+        return   # a dream is read by `sleepdreams.py` and by nothing else, whoever asked for this
     if kind == "ingest":
         _or_again(ingest.model_part(ds, job["item_id"], job.get("trace_id")))
     elif kind == "reingest":
