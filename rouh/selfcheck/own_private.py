@@ -1,0 +1,132 @@
+"""Rouh's own check of the private sections of memory (`rouh/private_memory.py`, `rouh/private_moving.py`): that nothing
+ordinary ever meets what is in one, and that its owner does once it is open.
+
+`own.py` lists it and is what runs it; nothing here registers itself. The therapy in it is made up.
+"""
+from __future__ import annotations
+
+from . import expect
+
+RARE = "zorblatt"
+
+
+def private_therapy_is_met_by_nothing_ordinary() -> None:
+    import json
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from rouh import db_read, encryption
+    from rouh import dream_journal as dj
+    from rouh import dream_stories as ds
+    from rouh import private_memory as pm
+    from rouh import private_moving as mv
+    from rouh.management.commands import table_sizes
+    from rouh.models import DreamJournal, LLMRequest, PrivateItem, PrivateSection
+    from rouh.synapse import ai, datasets, db, ingest, search
+
+    def traces() -> list[str]:
+        """Every column of every table that holds the rare word, and PostgreSQL's own samples of them."""
+        held = [f"{c['t']}.{c['c']}" for c in db.rows(
+            "SELECT c.table_schema || '.' || quote_ident(c.table_name) AS t, c.column_name AS c FROM information_schema.columns c "
+            "JOIN information_schema.tables b USING (table_schema, table_name) WHERE b.table_type = 'BASE TABLE' AND "
+            "c.table_schema IN ('public', 'synapse')")   # bounded: the schema's own columns
+            if db.value(f"SELECT EXISTS (SELECT 1 FROM {c['t']} WHERE \"{c['c']}\"::text ILIKE %s)", (f"%{RARE}%",))]
+        return held + [f"pg_stats.{r['tablename']}" for r in db.rows(
+            "SELECT DISTINCT tablename FROM pg_stats WHERE concat_ws(' ', most_common_vals::text, histogram_bounds::text, most_common_elems::text) ILIKE %s", (f"%{RARE}%",))]
+
+    def refused(sql: str) -> bool:
+        try:
+            got = db_read.run(sql)
+        except db_read.Refused:
+            return True
+        return not any("private_" in str(c) or "dream_part" in str(c) for r in got["rows"] for c in r)
+
+    def raises(kind, run) -> bool:
+        try:
+            run()
+        except kind:
+            return True
+        return False
+
+    def sorts(**k) -> dict:
+        is_ = "therapy" if "my therapist said" in k["text"] else "doubtful" if "perhaps" in k["text"] else "ordinary"
+        return {"is": is_, "_model": "check", "_usage": {}, "_ms": 1, "_cost": 0.0}
+
+    me = SimpleNamespace(org_id="check-org", user_id="904")
+    memory = datasets.create(me, "check private", owner_name="Alex Example")
+    key = ec.generate_private_key(ec.SECP256R1())
+    public = dj._b64(key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
+    asked = LLMRequest.objects.count()
+    put = lambda k, title, text, source="lab", kind="note": ingest.store(  # noqa: E731
+        memory, {"kind": kind, "title": title, "text": text, "source": source, "source_key": k})
+    with mock.patch.object(ai, "generate", sorts), mock.patch.object(ai, "can_embed", lambda m: False), \
+            mock.patch.object(pm, "_memory", lambda who: memory):
+        try:
+            # With no lock: kept, and not read back.
+            pm.save(me, f"The {RARE} comes back whenever a deadline is near.", kind="insight", title=f"The {RARE}")
+            pm.save(me, f"Ask who the {RARE} looks like.", kind="thread")
+            expect(traces() == [], f"a therapist's note is readable in {traces()}")
+            expect(raises(pm.NoLock, lambda: pm.find(me, "", RARE)), "earlier therapy is read back with no lock")
+            # A lock: what had none is sealed for it, and this Rouh's own key opens it no more.
+            row = PrivateSection.objects.get(journal__user_id=me.user_id)
+            DreamJournal.objects.filter(user_id=me.user_id).update(public_key=public, proof_hash=dj._hashed("p"))
+            pm.lock_made(me)
+            row.refresh_from_db()
+            expect(row.for_lock == public and raises(encryption.CannotOpen, lambda: encryption.box().open_(row.private_key_sealed)),
+                   "a section still opens without the lock its journal was given")
+            expect(raises(dj.Locked, lambda: pm.find(me, "wrong", RARE)) and raises(pm.Closed, lambda: pm.find(me, "p", RARE)),
+                   "a section that is shut, or asked without the proof, was read")
+            # His earlier material moves, whole; the rest stays.
+            said = put("t1", f"Session about the {RARE}", f"Today my therapist said the {RARE} is my father's silence. We stay with it in therapy.")
+            put("t2", "Therapist", "Dr Example, psychotherapist, +359 2 000 0000, Tuesdays at ten.")
+            put("t3", "A walk", "We spoke of therapy and perhaps of more.")
+            put("chat:c1", "A talk", f"Therapy today: my therapist said to name the {RARE}.", source="rouh-chat", kind="doc")
+            got = mv.look(memory, row, whole=True)
+            expect((got["moved"], got["doubtful"], got["stays"], got["failed"]) == (2, 1, 1, 0), f"the earlier material was sorted wrongly: {got}")
+            left = db.row("SELECT array_agg(source_key ORDER BY source_key) AS k FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NULL AND kind = 'note'", (memory["id"],))
+            expect(left["k"] == ["t2", "t3"], f"what stays in ordinary memory is {left}")
+            expect(not ingest.store(memory, {"kind": "note", "title": "again", "text": f"The {RARE} again", "source": "lab", "source_key": "t1"})["ok"]
+                   and not put("chat:c1:said:77", "", f"and the {RARE} once more", source="rouh-chat", kind="chat_turn")["ok"],
+                   "a sync, or a message of a chat that moved, brings it back")
+            expect(mv.look(memory, row, whole=True)["read"] == 0, "what was sorted is read again")
+            # Open: the therapist finds it, and ordinary memory still does not.
+            opened = pm._unseal(key, public, pm.KEY_ABOUT, pm.state(me, "p")["sealed_key"])
+            pm.open_(me, "p", opened)
+            found = pm.find(me, "p", RARE)
+            expect({f["kind"] for f in found} == {"insight", "thread", "moved"} and len(pm.threads(me, "p")) == 1, f"the therapist does not find it: {len(found)}")
+            doubtful = pm.listing(me, "p")["doubtful"]
+            expect(len(doubtful) == 1, "what it was not sure of is not listed for its owner")
+            mv.sort(me, "p", doubtful[0]["id"], False)
+            expect(traces() == [], f"therapy is readable in {traces()}")
+            expect(not search.containing(memory["id"], [RARE]) and not search.hybrid(memory["id"], RARE, None, asker=datasets.me(memory),
+                   settings=datasets.settings(memory))["items"], "an ordinary search finds therapy")
+            # A job's window on the database: not the rows, not how many, however it asks.
+            for sql in ("SELECT count(*) FROM private_item", 'SELECT * FROM "private_item"', r'SELECT 1 FROM U&"priv\0061te_item"', "TABLE private_mark",
+                        "EXPLAIN SELECT * FROM private_item", "WITH x AS (SELECT uid FROM public.dream_part p JOIN dream d ON d.id = p.dream_id) SELECT * FROM x",
+                        "SELECT relname, reltuples FROM pg_class", "SELECT pg_relation_size('private_item')",
+                        "SELECT n_live_tup FROM pg_stat_user_tables WHERE relname = 'private_item'", "SELECT most_common_vals FROM pg_stats WHERE tablename = 'private_' || 'item'"):
+                expect(refused(sql), f"a job's query reads a private part of memory: {sql}")
+            expect(db_read.run("SELECT count(*) FROM synapse.item WHERE kind = 'dream'")["rows"], "an ordinary query is refused")
+            expect(not [t for t in table_sizes.measure(200)["tables"] if "private_" in t["table"] or t["table"].startswith("dream")], "the sizes of private tables are told")
+            # A dream: what was said about it comes in, and leaves when it is locked.
+            ds.write(me, "P" * 22, {"date": "2026-12-30", "words": "A river.", "title": ""})
+            pm.exploration(me, "P" * 22, f"I said: the river is the {RARE}.\n\nConcluded: let it pass.")
+            pm.save(me, f"The {RARE} is water.", dream="P" * 22)
+            expect({"exploration"} <= {f["kind"] for f in pm.find(me, "p", f"{RARE} river")}, "what was said about a dream is not found")
+            many = len(pm.find(me, "p", RARE, 40))
+            ds.lock(me, "P" * 22)
+            expect(len(pm.find(me, "p", RARE, 40)) == many - 2 and not PrivateItem.objects.filter(uid="explored-" + "P" * 22).exists(),
+                   "what was said about a locked dream is still read")
+            expect(raises(pm.Kept, lambda: pm.save(me, "more", dream="P" * 22)), "a note about a locked dream was kept")
+            # Undo: back as it was, and not moved again.
+            mv.put_back(me, "p", f"was-{said['item']}")
+            expect(len(search.containing(memory["id"], [RARE])) == 1 and mv.look(memory, row, whole=True)["moved"] == 0, "one put back is not back, or was moved again")
+            pm.close(me)
+            expect(raises(pm.Closed, lambda: pm.find(me, "p", RARE)), "it is read after it was shut")
+            expect(LLMRequest.objects.count() == asked and "private_key" not in json.dumps(pm.state(me)), "the check asked a model, or a key was told")
+        finally:
+            DreamJournal.objects.filter(org_id="check-org", user_id="904").delete()
+            db.run("DELETE FROM synapse.dataset WHERE id = %s", (memory["id"],))

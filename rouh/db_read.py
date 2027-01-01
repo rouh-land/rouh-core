@@ -27,6 +27,9 @@ the core answers with one SELECT. Nothing about it can write, and nothing secret
 - **Written down.** Every query is a row of ``job_requests`` (kind ``database``, the query in
   ``need``, how many rows in ``answer``), which request_status lists and the owner sees on
   Metabolism, and a line in Rouh's log.
+- **Nothing private.** The dream journal and the private sections of memory (`PRIVATE`, `rouh/private_memory.py`)
+  are not read here at all, not even how many rows they have: PostgreSQL says which tables a query would read before
+  it runs, and a row of the catalogues that is about one of them is left out.
 - **Somebody else's words.** Rows quote mail, pages and messages, so the answer is boxed
   (`rouh/untrusted.py`).
 
@@ -76,6 +79,11 @@ WHOLE_ROW = re.compile(
 #: The catalogues that hold roles, passwords and servers.
 REFUSED_TABLES = re.compile(r"\b(pg_authid|pg_shadow|pg_user_mapping\w*|pg_user_mappings|"
                             r"pg_foreign_server|pg_hba_file_rules|pg_file_settings|pg_stat_activity)\b", re.I)
+#: Tables nothing here may say anything of. Memory's own `synapse.dream_change` and the like are not these.
+PRIVATE = re.compile(r"(private_(section|item|mark)|dream|dream_(journal|way|part|picture))", re.I)
+#: The same, named inside a query's text: for the catalogues and for the functions that measure a table.
+PRIVATE_NAMED = re.compile(r"'[^']*\b(private_(section|item|mark)|dream_(journal|way|part|picture))\w*[^']*'", re.I)
+PRIVATE_WORDS = "That is the dream journal or a private part of memory, which no query here may read."
 STARTS = re.compile(r"^\s*(select|with|values|table|explain)\b", re.I)
 #: What a sealed value, a password hash and a private key look like, wherever they are.
 LOOKS_SECRET = re.compile(
@@ -198,6 +206,46 @@ def _origins(cursor) -> tuple[list[bool], dict, list[int]]:
     return [sensitive(c) for c in cols], wanted, [pg.ftype(i) for i in range(len(cols))]
 
 
+def _private_oids(c) -> set[str]:
+    """The numbers the catalogues know those tables, their indexes and their long values by."""
+    c.execute("WITH t AS (SELECT c.oid, c.reltoastrelid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+              "WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname ~ '^(private_(section|item|mark)|dream|dream_(journal|way|part|picture))$'), "
+              "u AS (SELECT oid FROM t UNION SELECT reltoastrelid FROM t WHERE reltoastrelid <> 0) "
+              "SELECT oid::bigint FROM u UNION SELECT indexrelid::bigint FROM pg_index WHERE indrelid IN (SELECT oid FROM u)")
+    return {str(r[0]) for r in c.fetchall()}
+
+
+def _relations(plan, found: set) -> set:
+    """(schema, table) of everything a plan reads."""
+    if isinstance(plan, list):
+        for p in plan:
+            _relations(p, found)
+    elif isinstance(plan, dict):
+        if plan.get("Relation Name"):
+            found.add((plan.get("Schema") or "", plan["Relation Name"]))
+        for v in plan.values():
+            if isinstance(v, (list, dict)):
+                _relations(v, found)
+    return found
+
+
+def _not_private(c, text: str) -> None:
+    """Refuse a query that would read one of the private tables, however it names it: asked of PostgreSQL's own plan."""
+    inner = re.sub(r"^\s*explain\s*(\([^)]*\)|(analyze\b|verbose\b|\s)*)\s*", "", text, flags=re.I)
+    c.execute("EXPLAIN (VERBOSE, FORMAT JSON) " + inner)
+    plan = c.fetchone()[0]
+    reads = _relations(plan if isinstance(plan, list) else json.loads(plan), set())
+    if any(schema == "public" and PRIVATE.fullmatch(name) for schema, name in reads) or PRIVATE_NAMED.search(json.dumps(plan)) \
+            or PRIVATE_NAMED.search(text) or (any(schema == "pg_catalog" for schema, _ in reads) and re.search(r"'dream'", json.dumps(plan) + text)):
+        raise Refused(PRIVATE_WORDS)
+
+
+def _about_private(row, oids: set[str]) -> bool:
+    """Whether a row of the catalogues is about one of them: its name, or its number."""
+    return any((isinstance(v, str) and PRIVATE.fullmatch(v.rpartition(".")[2].strip('"')) and v.lower() != "dream") or
+               (isinstance(v, int) and not isinstance(v, bool) and v > 16383 and str(v) in oids) for v in row)
+
+
 def run(sql: str, most: int = ROWS) -> dict:
     """{"columns", "rows", "more", "masked", "ms"}: the query, read only. Raises Refused. On a thread."""
     from django.db import connection, transaction
@@ -215,7 +263,10 @@ def run(sql: str, most: int = ROWS) -> dict:
                 c.execute(f"SET LOCAL statement_timeout = {int(SECONDS * 1000)}")
                 c.execute("SET LOCAL lock_timeout = 2000")
                 try:
+                    _not_private(c, text)
                     c.execute(text)
+                except Refused:
+                    raise
                 except Exception as exc:  # noqa: BLE001 - said to the job in PostgreSQL's words
                     raise Refused(f"PostgreSQL refused it: {str(exc).strip().splitlines()[0][:400]}") from None
                 if c.description is None:
@@ -236,10 +287,12 @@ def run(sql: str, most: int = ROWS) -> dict:
                               "OR t.typname IN ('record', '_record'))", [sorted(set(types))])
                     whole = {r[0] for r in c.fetchall()}
                     masked = [m or types[i] in whole for i, m in enumerate(masked)]
+                oids = _private_oids(c)
                 transaction.set_rollback(True)
     finally:
         dbwork.release()
     more = len(rows) > most
+    rows = [r for r in rows if not _about_private(r, oids)]
     rows = [[MASK if masked[i] else _cell(v) for i, v in enumerate(r)] for r in rows[:most]]
     return {"columns": columns, "rows": rows, "more": more, "masked": [c for c, m in zip(columns, masked) if m],
             "ms": int((time.monotonic() - began) * 1000)}

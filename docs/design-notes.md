@@ -2615,6 +2615,18 @@ Anything new that reads the whole of memory (a scan with no reader) leaves the k
 Anything new that could write a dream's words down (a log, a trace, a batch file) honours `llmlog.about(private=True)`.
 A chat reaches dreams only by `synapse_find` with `dreams: true`, and is given the nights, not the words: a chat keeps what is said in it, and the dream may be locked tomorrow.
 
+## The private sections of memory
+
+‹owner›, 1 January 2027: "The therapy data can't be locked from memory and excluded, it still needs to be in there but should be excluded on the daily calls and accessing them should be behind a passphrase so to say."
+`rouh/private_memory.py` is the section (only `therapy` so far) and `rouh/private_moving.py` moves earlier material into it and back; their docstrings have the reasons.
+Nothing of a section is in the `synapse` schema, so what reads memory needs no rule to leave it out, and a new reader of memory cannot forget one.
+Everything in it is sealed with its own key pair, whose private half only the dream journal's lock opens; the owner's device hands it over while the journal is open, and it is then in the core's memory alone.
+Reading asks for the journal's proof every time. Saving asks for nothing, so a note is kept with the journal shut.
+The therapist's whole interface is `save`, `exploration`, `find`, `threads`, `settle` and `life`; `life` reads ordinary memory and writes the question down nowhere.
+What moved stays out by its kept key, and a whole chat's messages by a keyed hash that `ingest.store` asks for (`private_moving.kept_out`).
+A job's `database_read` and the sizes of tables say nothing of these tables or of the journal's, not even how many rows they have (`db_read.PRIVATE`).
+Nobody's therapy is looked for until its owner asks; from then on what is new is looked at each hour, and a model is asked only when its words or its appointment make it worth it.
+
 ## Synapse's lab
 
 Synapse is the memory Rouh is growing into (task 85, the design spec in step 85-01).

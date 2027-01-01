@@ -6,6 +6,7 @@ module of its subject; its name, what it proves and whether it needs the databas
 - `own_base.py`: the code runs on this base, and passes the checks every change passes.
 - `own_chats.py`: what a chat is told, and what of it is sent.
 - `own_dreams.py`: the dream journal's lock.
+- `own_private.py`: the private sections of memory.
 - `own_notion.py`: what an import from Notion keeps, and who can read it.
 - `own_jobs.py`: handing work to a job, and the tool catalogue.
 - `own_tasks.py`: tasks and goals.
@@ -33,6 +34,7 @@ from .own_chats import (
 )
 from .own_dreams import dream_page_talks_only_to_itself, dreams_in_memory_are_the_open_ones, dreams_are_only_ever_kept_sealed, the_way_back_needs_both_proofs
 from .own_notion import notion_import_is_kept_sealed, notion_link_goes_only_to_notion, notion_page_talks_only_to_itself, words_between_pages_keep_their_sender
+from .own_private import private_therapy_is_met_by_nothing_ordinary
 from .own_jobs import a_start_is_said_only_once_seen, codex_only_on_their_words, hand_over_at_once, tools_have_short_lines
 from .own_mail import (  # noqa: F401 - kept under their old names here
     _LOCAL_SAMPLES, contacts_read_only_shared_comments, no_local_addresses_in_mail)
@@ -298,6 +300,10 @@ _own(dreams_are_only_ever_kept_sealed, "dreams are only ever kept sealed",
 _own(dreams_in_memory_are_the_open_ones, "open dreams are in memory and locked ones are not",
      "an open dream is found in memory by its owner alone; locked or deleted, no table holds a word of it, also when it "
      "was being read at that moment", needs_db=True)
+
+_own(private_therapy_is_met_by_nothing_ordinary, "private therapy is met by nothing ordinary",
+     "a rare word kept in the therapy memory is in no table, search or query of a job, a sync does not bring it back, and the "
+     "therapist finds it once its owner has opened it", needs_db=True)
 
 _own(notion_page_talks_only_to_itself, "the page of an import from Notion can hand a title to nobody",
      "the page runs its own two scripts and nothing else, and may send only to its own addresses and the lock's")

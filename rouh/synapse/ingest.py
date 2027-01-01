@@ -193,6 +193,10 @@ FROZEN_WORDS = ("This dataset is a frozen benchmark snapshot (rouh/synapse/snaps
                 "edited or deleted, so its numbers stay comparable night after night.")
 
 
+KEPT_KEY = ("That item was deleted, and its source key is kept so it is not stored again. Give it a new key to store "
+            "it as new.")
+
+
 def store(ds: dict, payload: dict, *, by: str = "page", wait: bool = False, lane: str = "live",
           hold: bool = False) -> dict:
     """Store one item: code's part now, the model's part as a job. Returns the item and trace ids.
@@ -224,6 +228,11 @@ def store(ds: dict, payload: dict, *, by: str = "page", wait: bool = False, lane
     if not key:
         import uuid
         key = f"{kind}-{uuid.uuid4().hex[:10]}"
+    from .. import private_moving
+
+    if private_moving.kept_out(ds, source, key):
+        # Moved into a private section, or a message of a chat that was (`private_moving.py`): said as any deleted one.
+        return {"ok": False, "why": KEPT_KEY}
     existing = db.row("SELECT id, deleted_at FROM synapse.item WHERE dataset_id = %s AND source = %s "
                       "AND source_key = %s", (ds["id"], source, key))
     if existing and existing.get("deleted_at") is None and _list(payload.get("attached_to")):
@@ -236,8 +245,7 @@ def store(ds: dict, payload: dict, *, by: str = "page", wait: bool = False, lane
             k: v for k, v in payload.items() if k not in ("text", "raw", "title")}}, by=by, hold=hold)
     if existing:
         # A tombstone keeps the key so a re-sync does not bring it back (D60, step 6).
-        return {"ok": False, "why": "That item was deleted, and its source key is kept so it is not "
-                                    "stored again. Give it a new key to store it as new."}
+        return {"ok": False, "why": KEPT_KEY}
     said_at = _when(payload.get("said_at")) or _now()
     meta = {k: payload[k] for k in ("from", "to", "cc", "thread", "reply_to", "task", "project", "area",
                                     "headers", "starred", "rule_for", "scope", "attached_to", "email",

@@ -32,6 +32,7 @@ def measure(most: int = 20) -> dict:
             JOIN pg_namespace n ON n.oid = c.relnamespace
             LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
             WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+              AND NOT (n.nspname = 'public' AND c.relname ~ '^(private_(section|item|mark)|dream|dream_(journal|way|part|picture))$')
             ORDER BY pg_total_relation_size(c.oid) DESC
             LIMIT %s""", (most,))
         tables = [{"table": r[0], "rows_estimate": int(r[1]), "total": int(r[2]),

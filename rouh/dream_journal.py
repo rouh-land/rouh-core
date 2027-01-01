@@ -359,7 +359,7 @@ def start(who, body: dict) -> dict:
     """Give the journal its lock. Never without a PIN or passphrase, and the way back in through the account."""
     from django.db import transaction
 
-    from rouh import dream_stories
+    from rouh import dream_stories, private_memory
 
     public, proof_hash = str(body.get("public_key") or ""), str(body.get("proof_hash") or "")
     if not PUBLIC.fullmatch(public) or not HASH.fullmatch(proof_hash):
@@ -377,6 +377,7 @@ def start(who, body: dict) -> dict:
         j.save(update_fields=["public_key", "proof_hash"])
         for w in ways:
             _add_way(j, w)
+        private_memory.lock_made(who)
     return state(who)
 
 

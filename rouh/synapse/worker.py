@@ -140,6 +140,10 @@ def start() -> None:
     from . import sleepdreams
 
     sleepdreams.start()
+    # What belongs in a private section, out of ordinary memory (`rouh/private_moving.py`).
+    from .. import private_moving
+
+    private_moving.start()
     # voyage-4-nano put in place a minute after the start when a dataset makes its vectors with it, so
     # the first question finds it ready rather than answered by words (`localembed.py`).
     threading.Thread(target=_local_embed_soon, name="synapse-local-embed", daemon=True).start()

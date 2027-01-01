@@ -37,6 +37,18 @@
     POST /api/dream-journal/ways/remove      {"id"} *
     POST /api/dream-journal/erase            every way in is lost: erase the lock and what is behind it in seven days
 
+    GET  /api/dream-journal/private/state    the therapy memory (`rouh/private_memory.py`): whether it can be opened, and what opens it
+    POST /api/dream-journal/private/open     {"key"}: open it with the key this device unsealed *
+    POST /api/dream-journal/private/close    shut it
+    POST /api/dream-journal/private/list     {"about", "before"}: what is in it, or what is about something *
+    POST /api/dream-journal/private/one      {"id"}: one thing, whole *
+    POST /api/dream-journal/private/gather   look through ordinary memory for earlier therapy, and move it here *
+    POST /api/dream-journal/private/sort     {"id", "private"}: one it was not sure of *
+    POST /api/dream-journal/private/back     {"id"}: one that was moved, back in ordinary memory *
+    POST /api/dream-journal/private/delete   {"id"} *
+
+    What was asked for is in the body, never in an address, which a server writes down.
+
     * asks for `X-Dream-Proof`, which only an opened journal can give; (*) does when the dream is a locked one.
 
 Only ever the signed-in person's own (`who`), and nothing of a dream is logged, open or locked. The page's policy (`policy`) is part of the lock: only its own scripts run, and they can send to
@@ -58,6 +70,8 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from rouh import dream_journal as dj
 from rouh import dream_recovery as dr
 from rouh import dream_stories as ds
+from rouh import private_memory as pm
+from rouh import private_moving
 from rouh.dream_talk import NoAnswer
 
 from .common import answer, body_of, only, refuse, who
@@ -110,6 +124,12 @@ async def _do(request: HttpRequest, run, *, wait: bool = False):
         return refuse(str(exc), 429 if isinstance(exc, dj.Wait) else 403, wait_until=exc.wait_until)
     except dj.Clash as exc:
         return refuse(str(exc), 409)
+    except pm.Kept as exc:
+        return refuse(str(exc), 409)
+    except pm.NoLock as exc:
+        return refuse(str(exc), 428)
+    except pm.Closed as exc:
+        return refuse(str(exc), 423)
     except dj.Gone as exc:
         return refuse(str(exc), 404)
     except NoAnswer as exc:
@@ -162,6 +182,16 @@ pin = _post(lambda me, proof, b: dj.try_pin(me, b.get("check")))
 ways_add = _post(lambda me, proof, b: dj.add_way(me, proof, b.get("way")))
 ways_remove = _post(lambda me, proof, b: dj.remove_way(me, proof, b.get("id")))
 erase = _post(lambda me, proof, b: dj.erase(me))
+
+private_state = _get(lambda me, proof, q: pm.state(me, proof))
+private_open = _post(lambda me, proof, b: pm.open_(me, proof, b.get("key")))
+private_close = _post(lambda me, proof, b: pm.close(me))
+private_list = _post(lambda me, proof, b: pm.listing(me, proof, about=str(b.get("about") or "")[:300], before=b.get("before") if isinstance(b.get("before"), int) else 0))
+private_one = _post(lambda me, proof, b: pm.whole(me, proof, b.get("id")))
+private_gather = _post(lambda me, proof, b: private_moving.gather(me, proof))
+private_sort = _post(lambda me, proof, b: private_moving.sort(me, proof, b.get("id"), b.get("private") is True))
+private_back = _post(lambda me, proof, b: private_moving.put_back(me, proof, b.get("id")))
+private_delete = _post(lambda me, proof, b: pm.forget(me, proof, b.get("id")))
 
 
 @only("GET")

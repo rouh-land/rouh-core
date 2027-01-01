@@ -265,6 +265,7 @@ def lock(who, uid) -> dict:
     """Seal an open dream and all it has, and take it out of memory. Needs the journal to have a lock, and nothing opened."""
     from django.db import transaction
 
+    from . import private_memory
     from .synapse import sleepdreams
 
     with transaction.atomic():
@@ -282,6 +283,7 @@ def lock(who, uid) -> dict:
                 part.save(update_fields=["body", "rev", "changed_at"])
             d.open, d.day, d.rev, d.changed_at = "", plain["date"], d.rev + 1, now
             d.save(update_fields=["open", "day", "sealed", "rev", "changed_at"])
+            private_memory.dream_locked(who, d.uid)
         out = sleepdreams.lock_out(who, d.uid)
     if not out:
         _remember()
