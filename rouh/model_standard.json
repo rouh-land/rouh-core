@@ -740,6 +740,30 @@
         ]
       }
     },
+    "dream_plan": {
+      "tier": "smart",
+      "why": "Everything asked afterwards follows this one reading of the whole dream, and it happens once: the best model there is.",
+      "order": {
+        "cheaper": [
+          "anthropic"
+        ],
+        "smart": [
+          "anthropic"
+        ]
+      }
+    },
+    "dream_reading": {
+      "tier": "smart",
+      "why": "One long think over a whole talk, where a claim nobody can support does harm. Read blind against Fable 5.1 on the same talks (1 January 2027), Opus 5.6 was as new, better supported and more honest, in half the time.",
+      "order": {
+        "cheaper": [
+          "anthropic"
+        ],
+        "smart": [
+          "anthropic"
+        ]
+      }
+    },
     "build_estimate": {
       "tier": "cheaper",
       "why": "Reads one request and answers with a size and a number of minutes; nobody waits more than a few seconds on it.",

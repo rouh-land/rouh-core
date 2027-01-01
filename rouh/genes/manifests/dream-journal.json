@@ -1,10 +1,11 @@
 {
   "id": "dream-journal",
   "name": "Dream journal",
-  "title": "Dream journal: the dreams you had at night, spoken or typed, each kept as a story with a title and a picture, explored in a conversation if you like, and locked away one by one when you want",
+  "title": "Dream journal: the dreams you had at night, spoken or typed, each kept as a story with a title and a picture, explored with a therapist of your own if you like, and locked away one by one when you want",
   "aliases": [
     "dream journal",
     "dream diary",
+    "dream therapist",
     "my dreams at night",
     "write down a dream",
     "nightmares",
@@ -35,7 +36,7 @@
       "reads each dream once with your Claude plan to give it a title, an emoji and a plan of its picture, and looks at the picture before you do; a locked one the same way, when you save it or next open the lock, after saying once who reads it",
    "draws the pictures on your own ChatGPT plan, or on a picture server of your own, from the plan and not from your words; with a paid model only if you pick one, and never with another than the one picked",
    "hears you when you press Say it: ElevenLabs writes it down, and the sound is not kept",
-   "talks a dream over with you on your Claude or ChatGPT plan when you ask for it, and keeps that conversation with the dream",
+   "talks a dream over with you when you ask for it, as a therapist you can change, on your Claude plan and nothing else: it plans the dream's themes, asks about one thing at a time, and at the end says what you may not have seen, each thing with the words it rests on; the talk is kept with the dream", "reads, for such a talk, what Rouh's ordinary memory has on what is in the dream, your other open dreams and what earlier talks found, and your earlier therapy while the journal is open; says which remembered line it used, and never uses one again that you call wrong",
    "counts wrong tries at the PIN and makes the next one wait, and keeps a key for the PIN in a file of its own (dream-pin.key in the data directory) that is in no backup",
       "keeps a spare key to the locked dreams for when the PIN is forgotten, under a key in a file of its own (dream-spare.key in the data directory) that is in no backup, and gives it only after your Rouh password or sign-in passkey and then a code sent to your email; tells you on your phone each time, and waits three days when the password or passkey is new",
       "erases a journal nobody can open any more, seven days after you ask, unless it is opened before then"
@@ -47,11 +48,12 @@
       "dream",
    "dream_part",
    "dream_picture",
+   "therapists",
    "private_section",
    "private_item",
    "private_mark"
     ],
     "jobs": [],
-    "remove": "Delete every dream from memory first (kind dream in synapse.item), then rouh/synapse/sleepdreams.py and the lines that name it in rouh/synapse/, rouh/dream_journal.py, rouh/dream_recovery.py, rouh/dream_stories.py, rouh/dream_pictures.py, rouh/dream_talk.py, rouh/private_memory.py, rouh/private_moving.py, rouh/models/private_memory.py and the lines that name them (ingest.store, worker.start, db_read.PRIVATE, table_sizes), one/codex_draw.py and its message codex_draw in one/, rouh/web/dream_journal.py, rouh/models/dream_journal.py, rouh/templates/rouh/dream_journal.html, dreamcrypt.js, dreamvoice.js, dreamjournal.js, dreamjournal.css and the folder dreamart, rouh/selfcheck/own_dreams.py and its lines in own.py, the routes in urls.py, addressing.DREAM_JOURNAL, the dreamView layer in index.html, app.css, app/runs.js, app/cards.js and app/address.js, dream-pin.key and dream-spare.key in bundle.SKIP and this manifest; take its uses out of modeldefaults_uses.py and model_standard.json; put back in memory what was moved out of it (private_moving.put_back, with the journal open); drop the tables private_mark, private_item, private_section, dream_part, dream_picture, dream, dream_way and dream_journal with a migration. The dreams go with them: only their owner can read the locked ones, so offer the owner to copy them out first."
+    "remove": "Delete every dream from memory first (kind dream in synapse.item), then rouh/synapse/sleepdreams.py and the lines that name it in rouh/synapse/, rouh/dream_journal.py, rouh/dream_recovery.py, rouh/dream_stories.py, rouh/dream_pictures.py, rouh/dream_talk.py, rouh/dream_sessions.py, rouh/therapist.py and the folder rouh/therapists, rouh/models/therapist.py (rouh/models/made_up.py stays: the testers of Trials stand on it), rouh/private_memory.py, rouh/private_moving.py, rouh/models/private_memory.py and the lines that name them (ingest.store, worker.start, db_read.PRIVATE, table_sizes), one/codex_draw.py and its message codex_draw in one/, rouh/web/dream_journal.py, rouh/models/dream_journal.py, rouh/templates/rouh/dream_journal.html, dreamcrypt.js, dreamvoice.js, dreamjournal.js, dreamjournal.css and the folder dreamart, rouh/selfcheck/own_dreams.py and its lines in own.py, the routes in urls.py, addressing.DREAM_JOURNAL, the dreamView layer in index.html, app.css, app/runs.js, app/cards.js and app/address.js, dream-pin.key and dream-spare.key in bundle.SKIP and this manifest; take its uses out of modeldefaults_uses.py and model_standard.json; put back in memory what was moved out of it (private_moving.put_back, with the journal open); drop the tables therapists, private_mark, private_item, private_section, dream_part, dream_picture, dream, dream_way and dream_journal with a migration. The dreams go with them: only their owner can read the locked ones, so offer the owner to copy them out first."
   }
 }

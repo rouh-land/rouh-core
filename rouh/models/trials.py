@@ -6,6 +6,8 @@ and every query names both.
 """
 from django.db import models
 
+from .made_up import MadeUpPerson
+
 
 class Trial(models.Model):
     """One try: one persona, one goal, one fresh tester, from the first screen to the ending."""
@@ -203,32 +205,17 @@ class TrialSighting(models.Model):
                    models.Index(fields=["org_id", "user_id", "trial_id"], name="trial_sighting_trial")]
 
 
-class TrialTester(models.Model):
+class TrialTester(MadeUpPerson):
     """One made-up person who tries things: their whole profile, as they are told it before every try.
 
     Petar, 4 November 2026: "I need to be able to see and manage the people testing the software."
     Archived, never deleted, so an old try still says who did it."""
 
-    id = models.BigAutoField(primary_key=True)
-    org_id = models.TextField()
-    user_id = models.TextField()
-    #: Short and lower case, such as "vesela": how a tool, `rouh-trial --persona` and a try name them.
-    key = models.TextField()
-    name = models.TextField()
     age = models.IntegerField(null=True, blank=True)
     job = models.TextField(blank=True, default="")
     city = models.TextField(blank=True, default="")
-    #: One line on who they are.
-    short = models.TextField(blank=True, default="")
     #: phone or desk: what they mostly use.
     device = models.TextField(default="phone")
-    #: her, him or them.
-    them = models.TextField(default="them")
-    #: Everything written about them, in Markdown, in the second person ("You are ..."), with a heading a
-    #: section: exactly what the tester is told.
-    profile = models.TextField(blank=True, default="")
-    #: seed (one of the two every Rouh starts with), owner, or rouh (written by Rouh from a sentence).
-    made_by = models.TextField(blank=True, default="owner")
     #: The key of the team they are on (`TrialTeam.key`), or "" for none. One team each, so it is always clear who
     #: is who (Petar, 2 December 2026: "I want to have separate people for separate jobs").
     team = models.TextField(blank=True, default="")
@@ -238,9 +225,6 @@ class TrialTester(models.Model):
     #: How many tries were skipped because they (or everyone) were paused, and the last time one was.
     skipped = models.IntegerField(default=0)
     skipped_at = models.FloatField(null=True, blank=True)
-    archived_at = models.FloatField(null=True, blank=True)
-    created_at = models.FloatField()
-    updated_at = models.FloatField()
 
     class Meta:
         db_table = "trial_testers"

@@ -68,6 +68,7 @@ from .thoughts import Thought
 from .boxes import Box, BoxHandover
 from .dream_journal import Dream, DreamJournal, DreamPart, DreamPicture, DreamWay
 from .private_memory import PrivateItem, PrivateMark, PrivateSection
+from .therapist import Therapist
 from .silos import Silo, SiloRule
 from .relations import ContactRelation, RelationType
 from .demo import DemoApproval, DemoEvent, DemoState
@@ -104,6 +105,7 @@ from .trust import (CapabilityGrant, ChatAppLink, CapabilityGrantEvent, Capabili
                     TrustedContact)
 
 __all__ = [
+    "Therapist",
     "FeedbackOutbox", "RouhChange",
     "ContactRelation", "RelationType",
     "ServiceCheck", "ServiceKey",

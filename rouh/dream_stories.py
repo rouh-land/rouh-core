@@ -33,7 +33,7 @@ import os
 import time
 from dataclasses import dataclass
 
-from . import dream_pictures, dream_talk
+from . import dream_pictures, dream_sessions, dream_talk
 from .dream_journal import PAGE, SEALED, UID, Clash, Gone, Locked, _b64, _have, _journal, _opened
 
 log = logging.getLogger("rouh.dreams")
@@ -608,29 +608,12 @@ async def _draw(who, pk: int, job: Job) -> None:
 
 # ---- exploring it ----
 
-def _fresh() -> dict:
-    return {"turns": [], "conclusions": []}
-
-
-def told(talk: dict, got: dict) -> dict:
-    """The chat with what was just said added, and the conclusion if it changed: the earlier ones stay."""
-    now = time.time()
-    turn = {"by": "rouh", "said": got["say"], "at": now}
-    if got["help"]:
-        turn["help"] = got["help"]
-    last = talk["conclusions"][-1]["said"] if talk["conclusions"] else ""
-    if got["conclusion"] and got["conclusion"] != last:
-        talk["conclusions"].append({"said": got["conclusion"], "at": now})
-        turn["conclusion"] = got["conclusion"]
-    talk["turns"].append(turn)
-    return talk
-
-
-async def say(who, uid, said: str) -> dict:
-    """The next step of an open dream's chat: what the person said is kept first, then answered."""
-    words = str(said or "").strip()[:dream_talk.MOST_SAID]
-
+async def say(who, proof: str, uid, said: str, act) -> dict:
+    """The next step of an open dream's talk: what was said is kept first, then answered. A press is kept with its answer,
+    or at once when nothing is to be answered."""
     from django.db import transaction
+
+    words, act = str(said or "").strip()[:dream_talk.MOST_SAID], act if isinstance(act, dict) else None
 
     @transaction.atomic
     def take():
@@ -638,12 +621,14 @@ async def say(who, uid, said: str) -> dict:
         if not d.open:
             raise Locked("Open the journal first.")
         body = d.parts.filter(kind="talk").values_list("body", flat=True).first()
-        talk = json.loads(_read(body)) if body else _fresh()
+        talk = dream_talk.whole(json.loads(_read(body))) if body else dream_talk.fresh()
         if words:
             if len(talk["turns"]) >= dream_talk.MOST_TURNS:
-                raise ValueError("This chat is as long as it can be. Its conclusion stays.")
+                raise ValueError("This talk is as long as it can be. Bring it together, and it is kept.")
             talk["turns"].append({"by": "me", "said": words, "at": time.time()})
+            talk.pop("forgotten", None)
             _put(d, "talk", json.dumps(talk, ensure_ascii=False))
+            type(d).objects.filter(pk=d.pk).update(talked=True)
         return d, json.loads(_read(d.open)), talk
 
     @transaction.atomic
@@ -654,36 +639,41 @@ async def say(who, uid, said: str) -> dict:
         d = Dream.objects.select_related("journal").select_for_update(of=("self",)).get(pk=pk)
         _put(d, "talk", json.dumps(talk, ensure_ascii=False))
         Dream.objects.filter(pk=pk).update(talked=True)
-        if d.open:
-            _remember()
+
+    async def work(pk):
+        async with _talking.setdefault(pk, asyncio.Lock()):
+            d, dream, talk = await asyncio.to_thread(take)
+            waits = bool(talk["turns"]) and talk["turns"][-1]["by"] == "me"
+            talk = await dream_sessions.step(who, proof, d.uid, dream, talk, said=waits, act=act)
+            await asyncio.to_thread(keep, d.pk, talk)
+            return dream_sessions.page(talk)
 
     d = await asyncio.to_thread(_dream, who, uid)
-    async with _talking.setdefault(d.pk, asyncio.Lock()):
-        d, dream, talk = await asyncio.to_thread(take)
-        if talk["turns"] and talk["turns"][-1]["by"] == "rouh":
-            return talk   # nothing new was said, so nothing more is asked
-        now = talk["conclusions"][-1]["said"] if talk["conclusions"] else ""
-        talk = told(talk, await dream_talk.next_message(dream, talk["turns"], now, who=who))
-        await asyncio.to_thread(keep, d.pk, talk)
-    return talk
+    return await dream_sessions.begin(who, d.uid, work(d.pk), bring=(act or {}).get("do") == "bring")
 
 
 def talk_of(who, proof: str, uid) -> dict:
     d = _dream(who, uid, proof)
-    row = d.parts.filter(kind="talk").first()
+    row, now = d.parts.filter(kind="talk").first(), dream_sessions.running(who, d.uid) or {}
     if d.open:
-        return json.loads(_read(row.body)) if row else _fresh()
-    return {"sealed": row.body if row else "", "rev": row.rev if row else 0}
+        return {**dream_sessions.page(dream_talk.whole(json.loads(_read(row.body))) if row else dream_talk.fresh()), **now}
+    return {"sealed": row.body if row else "", "rev": row.rev if row else 0, **now}
 
 
-async def ask(who, proof: str, uid, dream, talk) -> dict:
-    """The next step of a locked dream's chat, from what its owner's device sent of it. Nothing is kept: the device
+async def ask(who, proof: str, uid, dream, talk, act, notes) -> dict:
+    """The next step of a locked dream's talk, from what its owner's device sent of it. Nothing is kept: the device
     seals the answer and sends it back (`keep_talk`)."""
-    await asyncio.to_thread(_dream, who, uid, proof)
-    dream = clean(dream)
-    talk = talk if isinstance(talk, dict) else {}
-    turns = dream_talk.heard(talk.get("turns"))
-    return await dream_talk.next_message(dream, turns, str(talk.get("conclusion") or ""), who=who)
+    d = await asyncio.to_thread(_dream, who, uid, proof)
+    dream, talk, act = clean(dream), dream_talk.whole(talk), act if isinstance(act, dict) else None
+    waits = bool(talk["turns"]) and talk["turns"][-1]["by"] == "me"
+    return await dream_sessions.begin(who, d.uid, dream_sessions.step(
+        who, proof, d.uid, dream, talk, said=waits, act=act, locked=notes if isinstance(notes, list) else []), bring=(act or {}).get("do") == "bring")
+
+
+async def later(who, proof: str, uid, ident) -> dict:
+    """What came of a step that took longer than one request may."""
+    d = await asyncio.to_thread(_dream, who, uid, proof)
+    return await dream_sessions.later(who, d.uid, ident)
 
 
 def keep_talk(who, proof: str, uid, sealed, rev) -> dict:
@@ -691,17 +681,17 @@ def keep_talk(who, proof: str, uid, sealed, rev) -> dict:
 
     sealed = str(sealed or "")
     if len(sealed) > MOST_PART or not SEALED.fullmatch(sealed):
-        raise ValueError("That chat did not arrive sealed, so it was not kept.")
+        raise ValueError("That talk did not arrive sealed, so it was not kept.")
     d, now = _dream(who, uid, proof), time.time()
     if d.open:
         raise Clash("This dream was opened on another device.")
     row = d.parts.filter(kind="talk").first()
     if (row.rev if row else 0) != rev:
-        raise Clash("This chat went on, on another device.")
+        raise Clash("This talk went on, on another device.")
     if row is None:
         DreamPart.objects.create(dream=d, kind="talk", body=sealed, changed_at=now)
     elif not DreamPart.objects.filter(pk=row.pk, rev=rev).update(body=sealed, rev=rev + 1, changed_at=now):
-        raise Clash("This chat went on, on another device.")
+        raise Clash("This talk went on, on another device.")
     type(d).objects.filter(pk=d.pk).update(talked=True)
     return {"rev": rev + 1}
 

@@ -374,10 +374,14 @@ def _talks(who, row) -> None:
 
 
 def told(talk: dict) -> str:
-    """A conversation about a dream as words: who said what, and what was concluded."""
+    """A conversation about a dream as words: who said what, what was found in each theme, and the closing reading."""
     lines = [f"{'Rouh asked' if t.get('by') == 'rouh' else 'I said'}: {t.get('said')}" for t in talk.get("turns") or [] if t.get("said")]
     ends = [c for c in talk.get("conclusions") or [] if c.get("said")]
-    return "\n\n".join(lines + ([f"Concluded: {ends[-1]['said']}"] if ends else []))
+    found = [f"{t['name']}: {t['found']}" for t in talk.get("themes") or [] if t.get("found")]
+    read = (talk.get("readings") or [{}])[-1]
+    said = [read["head"], *(c["said"] + {True: " (I said this fits.)", False: " (I said this does not fit.)"}.get(c.get("fits"), "") + (f" {c['his']}" if c.get("his") else "")
+                            for c in read["claims"]), read.get("open") or ""] if read.get("head") else []
+    return "\n\n".join(lines + ([f"Concluded: {ends[-1]['said']}"] if ends else []) + found + [s for s in said if s])
 
 
 def dream_locked(who, dream_uid: str) -> None:

@@ -168,10 +168,10 @@ def _b64(raw: bytes) -> str:
 
 def state(who) -> dict:
     """What the page needs before anything is opened: nothing in it says a word of any dream."""
-    from rouh import dream_recovery, dream_stories
+    from rouh import dream_recovery, dream_stories, therapist
 
     j = _journal(who)
-    more = {**dream_stories.about(who, j), "back": dream_recovery.ways(who)}
+    more = {**dream_stories.about(who, j), "therapist": therapist.said(who), "back": dream_recovery.ways(who)}
     if j is None:
         return {"exists": False, "count": 0, "locked": 0, "leaving": 0, "public_key": "", "ways": [], "erase_at": 0, **more}
     ways = [v for v in (_way(w) for w in j.ways.order_by("id")[:MOST_WAYS + 2]) if v]

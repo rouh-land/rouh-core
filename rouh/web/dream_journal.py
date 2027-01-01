@@ -21,10 +21,15 @@
     POST /api/dream-journal/draw             {"uid", "how", "ask", "from", "words", "source"}: draw its picture, anew or a
                                              version changed; a locked one's words and version come along (*)
     POST /api/dream-journal/name             {"uid", "words"}: a title for one left without (*)
-    GET  /api/dream-journal/talk?uid=        the chat that explores it, and its conclusions (*)
-    POST /api/dream-journal/say              {"uid", "said"}: the next step of an open dream's chat
-    POST /api/dream-journal/ask              {"uid", "dream", "talk"}: the next step of a locked one's, kept nowhere *
-    POST /api/dream-journal/keep             {"uid", "sealed", "rev"}: a locked one's chat, sealed *
+    GET  /api/dream-journal/talk?uid=        the talk that explores it: its themes, what was said, its readings (*)
+    POST /api/dream-journal/say              {"uid", "said", "act"}: the next step of an open dream's talk, after words or a press
+                                             (`dream_talk.do`), or {"working"} when it takes longer than a request may
+    POST /api/dream-journal/ask              {"uid", "dream", "talk", "act", "notes"}: the next step of a locked one's, kept nowhere *
+    POST /api/dream-journal/later            {"uid", "working"}: what came of it, or {"working"} again (*)
+    POST /api/dream-journal/keep             {"uid", "sealed", "rev"}: a locked one's talk, sealed *
+    POST /api/dream-journal/therapist        who leads the talks: {"name", "portrait", "manner", "approach", "own"} or {"original"}
+    GET  /api/dream-journal/therapist/notes  what earlier talks about open dreams left
+    POST /api/dream-journal/therapist/forget {"uid"}: what one of them left is not used again
     POST /api/dream-journal/hear             sound (16-bit, 16,000 a second) as words; neither is kept
     POST /api/dream-journal/settings         {"style", "model", "told"}
     POST /api/dream-journal/start            {"public_key", "proof_hash", "ways"}: give it a lock
@@ -69,9 +74,10 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 
 from rouh import dream_journal as dj
 from rouh import dream_recovery as dr
+from rouh import dream_sessions
 from rouh import dream_stories as ds
 from rouh import private_memory as pm
-from rouh import private_moving
+from rouh import private_moving, therapist as who_leads
 from rouh.dream_talk import NoAnswer
 
 from .common import answer, body_of, only, refuse, who
@@ -176,6 +182,9 @@ delete = _post(lambda me, proof, b: ds.delete(me, proof, b.get("uid")))
 lock = _post(lambda me, proof, b: ds.lock(me, b.get("uid")))
 unlock = _post(lambda me, proof, b: ds.unlock(me, proof, b.get("uid"), b.get("dream"), b.get("rev")))
 keep = _post(lambda me, proof, b: ds.keep_talk(me, proof, b.get("uid"), b.get("sealed"), b.get("rev")))
+therapist = _post(lambda me, proof, b: who_leads.change(me, b))
+therapist_notes = _get(lambda me, proof, q: dream_sessions.kept(me))
+therapist_forget = _post(lambda me, proof, b: dream_sessions.forget(me, b.get("uid")))
 settings = _post(lambda me, proof, b: ds.settings(me, b))
 start = _post(lambda me, proof, b: dj.start(me, b))
 pin = _post(lambda me, proof, b: dj.try_pin(me, b.get("check")))
@@ -266,13 +275,19 @@ async def name(request: HttpRequest):
 @only("POST")
 async def say(request: HttpRequest):
     b = body_of(request)
-    return await _do(request, lambda me, proof: ds.say(me, b.get("uid"), str(b.get("said") or "")), wait=True)
+    return await _do(request, lambda me, proof: ds.say(me, proof, b.get("uid"), str(b.get("said") or ""), b.get("act")), wait=True)
 
 
 @only("POST")
 async def ask(request: HttpRequest):
     b = body_of(request)
-    return await _do(request, lambda me, proof: ds.ask(me, proof, b.get("uid"), b.get("dream"), b.get("talk")), wait=True)
+    return await _do(request, lambda me, proof: ds.ask(me, proof, b.get("uid"), b.get("dream"), b.get("talk"), b.get("act"), b.get("notes")), wait=True)
+
+
+@only("POST")
+async def later(request: HttpRequest):
+    b = body_of(request)
+    return await _do(request, lambda me, proof: ds.later(me, proof, b.get("uid"), b.get("working")), wait=True)
 
 
 @only("POST")

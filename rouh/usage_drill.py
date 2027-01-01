@@ -190,6 +190,8 @@ USES = {
     "dream_read": "Choosing the scene of a dream's picture",
     "dream_look": "Checking a dream's picture",
     "dream_talk": "Exploring a dream",
+    "dream_plan": "Planning a talk about a dream",
+    "dream_reading": "Bringing a talk about a dream together",
     "job_request": "Jobs asking Rouh for things",
     "his_word": "Checking whether you already asked",
     "case_ask": "Questions about a mail case",

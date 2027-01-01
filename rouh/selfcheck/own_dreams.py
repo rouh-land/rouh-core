@@ -194,8 +194,8 @@ def dreams_are_only_ever_kept_sealed() -> None:
     logging.getLogger().addHandler(ear)
 
     expect(dj.PIN_KEY in bundle.SKIP, "the key that holds a PIN's envelope is copied into the backups, beside it")
-    private = [u for u in modeldefaults.USES if u.id in ("dream_read", "dream_look", "dream_talk")]
-    expect(len(private) == 3 and all(u.private and u.plan_only and not codex_plan.allowed(u.id, "check-org") for u in private),
+    private = [u for u in modeldefaults.USES if u.id in ("dream_read", "dream_look", "dream_talk", "dream_plan", "dream_reading")]
+    expect(len(private) == 5 and all(u.private and u.plan_only and not codex_plan.allowed(u.id, "check-org") for u in private),
            "a dream may be read by a model that writes it down, or that is paid for by use")
     try:
         # An open dream needs no lock, is this person's alone, and stands in the database as nothing anybody can read.
@@ -363,3 +363,82 @@ def dreams_in_memory_are_the_open_ones() -> None:
         finally:
             DreamJournal.objects.filter(org_id="check-org", user_id="903").delete()
             db.run("DELETE FROM synapse.dataset WHERE id = %s", (memory["id"],))
+
+
+def a_dream_talk_says_only_what_it_can_show() -> None:
+    """`rouh/dream_talk.py`, `dream_sessions.py`, `therapist.py`: the plan holds, a reading stands on real words, a line said to
+    be wrong is not used again, a locked dream's talk is nobody's, and the therapist is no tester."""
+    import asyncio
+    import json
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from rouh import dream_journal as dj
+    from rouh import dream_sessions, dream_talk, llm, private_memory, therapist
+    from rouh import dream_stories as ds
+    from rouh.models import Dream, DreamJournal, Therapist, TrialTester
+
+    me, asked = SimpleNamespace(org_id="check-org", user_id="905"), []
+    themes = [{"name": "The kettle", "about": "It sings.", "seek": "why it sings", "state": "now"}, {"name": "The long stairs", "state": "ahead"}]
+    answers = {
+        "dream_plan": {"themes": themes, "look_up": ["kettle"], "say": "A kettle and a stair. Whose kettle is it?"},
+        "dream_talk": {"say": "Rouh has a note of a red kettle. Does it belong here?", "recalls": ["m1"], "themes": [{"id": "t1", "state": "now", "found": "It was your aunt's."}]},
+        "dream_reading": {"head": "You guard what nobody asked for.", "open": "Who sings now?", "short": "I dreamt of a kettle.", "claims": [
+            {"kind": "unseen", "said": "You keep it warm for her.", "rests": ["my aunt's, always on"], "sure": "strong"},
+            {"kind": "unseen", "said": "You were left alone as a child.", "rests": ["I was left alone"], "sure": "strong"},
+            {"kind": "life", "said": "It is the red one.", "rests": ["A red kettle was bought"], "sure": "likely"}]}}
+
+    async def model(use, **k):
+        asked.append((use, k["system"], k["messages"], k["who"]))
+        return SimpleNamespace(text=json.dumps(answers[use]), usage={}, model="check")
+
+    life = lambda who, about, most=8: [{"kind": "note", "title": "", "what": "A red kettle was bought.", "when": "2026-10-02"}]   # noqa: E731
+    say = lambda words="", act=None, uid="P" * 22: asyncio.run(ds.say(me, "", uid, words, act))   # noqa: E731
+    write = lambda uid, words: ds.write(me, uid, {"date": "2026-12-30", "words": words, "title": "Kettle"})   # noqa: E731
+    with mock.patch.object(llm, "ask", model), mock.patch.object(llm, "refused", lambda got: False), mock.patch.object(private_memory, "life", life):
+        try:
+            write("P" * 22, "A kettle sang at the top of the long stairs.")
+            t = say()
+            expect([x["state"] for x in t["themes"]] == ["now", "ahead"] and "why it sings" not in json.dumps(t), "there is no plan, or the page is told what is to be found out")
+            expect(asked[0][1].index("What always holds") > asked[0][1].index("Who you are"), "what always holds is not told last")
+            t = say("It is my aunt's, always on.")
+            expect(t["turns"][-1]["recalls"][0]["what"] == "A red kettle was bought." and Therapist.objects.get(user_id="905").met_at > 0, "what was remembered is not shown")
+            say(act={"do": "wrong", "turn": len(t["turns"]) - 1, "recall": 0, "wrong": True})
+            say("No, that one is not mine.")
+            expect("red kettle" not in asked[-1][2].split("What was said so far")[0], "a line that was said to be wrong is told to the therapist again")
+            n = len(asked)
+            t = say(act={"do": "leave", "theme": "t2"})
+            expect(len(asked) == n and t["themes"][1]["state"] == "out", "leaving a theme out asked a model, or did nothing")
+            t = say(act={"do": "bring"})
+            expect([c["said"] for c in t["readings"][-1]["claims"]] == ["You keep it warm for her."] and t["readings"][-1]["claims"][0]["sure"] != "strong",
+                   "a reading says what nobody's words support")
+            say(act={"do": "mark", "claim": 0, "fits": True, "his": "Yes, for her."})
+            expect(len(say(act={"do": "bring"})["readings"]) == 2, "an earlier reading was lost")
+
+            write("Q" * 22, "Stairs again.")
+            say(uid="Q" * 22)
+            expect("It was your aunt's." in asked[-1][2], "the next talk does not start from what the last one found")
+            kept = {x["uid"]: x["lines"] for x in dream_sessions.kept(me)["notes"]}["P" * 22]
+            expect("You said this fits: You keep it warm for her. (Yes, for her.)" in kept, "what is kept in mind is not said in words")
+            dream_sessions.forget(me, "P" * 22)
+            expect(not [x for x in dream_sessions.kept(me)["notes"] if x["uid"] == "P" * 22], "what was to be forgotten is kept in mind")
+
+            key = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+            DreamJournal.objects.filter(user_id="905").update(public_key=dj._b64(key), proof_hash=dj._hashed("p"))
+            ds.lock(me, "P" * 22)
+            expect("aunt" not in json.dumps(dream_sessions.known(me, "", "Q" * 22, {"words": "x"}, {"turns": []})), "a locked dream's talk is told in another")
+            expect(_refused(lambda: asyncio.run(ds.ask(me, "", "P" * 22, {}, {}, None, None)), dj.Locked), "a locked dream is talked about without opening it")
+            expect("seek" in asyncio.run(ds.ask(me, "p", "P" * 22, {"date": "2026-12-30", "words": "A kettle."}, {}, None, None))["themes"][0]
+                   and dj.SEALED.fullmatch(Dream.objects.get(uid="P" * 22).parts.get(kind="talk").body), "a locked dream's talk is kept readable")
+
+            therapist.change(me, {"name": "Otto", "own": "Be brief with me."})
+            expect("Be brief" not in Therapist.objects.get(user_id="905").instructions and "Be brief" in therapist.ready(me)["told"]
+                   and therapist.of(SimpleNamespace(org_id="check-org", user_id="906"))["name"] != "Otto", "a therapist is not their person's alone")
+            expect(not TrialTester.objects.filter(org_id="check-org", user_id="905").exists() and therapist.DEFAULT not in
+                   {p.stem for p in (therapist.HERE.parent / "trials" / "personas").glob("*.md")}, "a therapist can be picked as a tester")
+        finally:
+            Therapist.objects.filter(org_id="check-org").delete()
+            DreamJournal.objects.filter(org_id="check-org", user_id="905").delete()

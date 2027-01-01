@@ -102,6 +102,7 @@
     pen: 'M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19zM14.500 6l3.500 3.500',
     brush: 'M20 4c-4 1.500-8.500 5.500-10.500 9l1.800 1.800C15 12.800 18.700 8.200 20 4zM9 13.800c-2.200-.2-3.300 1.300-3.500 3-.1 1-.6 1.700-1.500 2.200 3 .8 6.300.2 6.800-3',
     x: 'M7 7l10 10M17 7L7 17',
+    plus: 'M12 5.500v13M5.500 12h13',
     tick: 'M5 12.500l4.500 4.500L19 7.500',
     next: 'M9.500 5l6.500 7-6.500 7',
     words: 'M4 7.5h16v9H4zM7.5 12h.01M11 12h.01M14.5 12h.01',
@@ -167,9 +168,10 @@
     }
     let r;
     try { r = await fetch(API + path, init); } catch (e) { throw new Offline('No connection to Rouh.'); }
-    if (r.status >= 502 && r.status <= 504) throw new Offline('Rouh is not answering.');
     if (r.status === 401) { await holdDraft(); tell('signin'); }
     const j = await r.json().catch(() => null);
+    // A gateway's own page says nothing; what Rouh says itself with such a number is for the person.
+    if (r.status >= 502 && r.status <= 504 && !(j && j.error)) throw new Offline('Rouh is not answering.');
     if (!r.ok || !j) {
       const err = new Error((j && j.error) || 'Rouh could not do that. Try again in a moment.');
       err.status = r.status;
@@ -287,6 +289,7 @@
     if (was && waiting().some((w) => w.rev && !w.dream)) await sendWaiting();
     if (S.raw) S.raw.fill(0);
     const inside = MAKING.indexOf(S.view) >= 0 || S.view === 'settings' || S.view === 'stories' || !!(at && at.locked);
+    if (was && was.earlier) ask('private/close', {}).catch(() => {});   // what was lent to Rouh is taken back
     S.open = null; S.raw = null; PICS.clear();
     [...S.dreams.values()].filter((x) => x.locked).forEach((x) => { put(shutRow(x.uid, x.date, x.savedAt)); S.talks.delete(x.uid); });
     if (S.answer && at && at.locked) S.answer = null;
@@ -498,9 +501,11 @@
   }
   //: The short pages, each with its painting beside what there is to do.
   const SCENES = { unlock: 'lock', forgot: 'lock', passphrase: 'lock', face: 'lock', remove: 'lock', lost: 'lampout', saved: 'kept', settings: 'painter',
-    consent: () => (S.arg.what === 'lock' ? 'lock' : 'chairs') };
-  const LOOK = { lock: '62%', lampout: '60%', kept: '50%', painter: '40%', chairs: '62%' };
-  function scene(name, got) { return h('div', { class: 'scene' }, art(name, '', LOOK[name]), got); }
+    therapist: () => 'with-' + WHO().portrait, consent: () => (S.arg.what === 'lock' ? 'lock' : 'with-' + WHO().portrait) };
+  const LOOK = { lock: '62%', lampout: '60%', kept: '50%', painter: '40%' };
+  /** Your therapist (`rouh/therapist.py`). */
+  const WHO = () => S.state.therapist;
+  function scene(name, got) { return h('div', { class: 'scene' }, art(name, '', LOOK[name] || '66%'), got); }
   let settled = 0;
   function draw() {
     P.dataset.view = S.view;
@@ -515,6 +520,8 @@
     const list = ['My dreams', 'stories', null], dream = ['The dream', 'dream', a && { uid: a.uid }], set = ['Settings', 'settings', null];
     if (v === 'stories') return S.finding ? list : null;
     if (v === 'edit' || v === 'explore' || v === 'consent') return dream;
+    if (v === 'reading' || v === 'bringing') return ['The talk', 'explore', { uid: a.uid }];
+    if (v === 'therapist') return a && a.uid ? ['The talk', 'explore', { uid: a.uid }] : set;
     if (v === 'look') return ['Edit', 'edit', { uid: a.uid }];
     if (v === 'remove') return set;
     if (v === 'forgot') return envelopeOf('passphrase') && !envelopeOf('passphrase').elsewhere ? ['Back', 'unlock', a && a.next ? { next: a.next } : null] : list;
@@ -565,6 +572,7 @@
       if (S.state.count > 1) to.push(button('quiet', [icon('find'), 'Find'], () => { S.finding = true; go('stories'); }));
       to.push(button('quiet round', [icon('set')], () => go('settings'), { 'aria-label': 'Settings' }));
     }
+    if (v === 'explore') to.push(h('span', { id: 'sky', class: 'sky-pill' }));
     $('topRight').replaceChildren(...to);
     tellLevel();
   }
@@ -988,17 +996,22 @@ const ABOUT = [
   }
   /** The next chapter: what the dream stands for, asked or already found. */
   function chapter(d, t, last) {
-    const door = h('div', { class: 'foot-land', 'aria-hidden': 'true' }, h('img', { src: ART.door, alt: '', loading: 'lazy' }));
-    if (last) return h('section', { class: 'chapter' }, h('div', { class: 'wrap' }, conclusion(t), h('div', { class: 'more-talk' }, button('main', 'Answer another question', () => explore(d)))), door);
-    if (bare(d, last)) return h('section', { class: 'chapter' }, h('div', { class: 'wrap' }, h('h2', { class: 'asks', text: 'What else was there?' }),
+    const door = h('div', { class: 'foot-land', 'aria-hidden': 'true' }, h('img', { src: ART.door, alt: '', loading: 'lazy' })), name = WHO().name;
+    const r = t && t.readings && t.readings[t.readings.length - 1], inside = (...of) => h('section', { class: 'chapter' }, h('div', { class: 'wrap' }, of), door);
+    if (r) return inside(h('p', { class: 'small', text: 'What ' + r.with + ' sees in it' }), h('h2', { class: 'spoken heart', lang: langOf(r.head), text: r.head }),
+      button('main', 'Read it', () => go('reading', { uid: d.uid })), button('second', 'Talk more', () => explore(d)));
+    if (last) return h('section', { class: 'chapter' }, h('div', { class: 'wrap' }, conclusion(t), h('div', { class: 'more-talk' }, button('main', 'Go deeper with ' + name, () => explore(d)))), door);
+    if (bare(d, last)) return inside(h('h2', { class: 'asks', text: 'What else was there?' }),
       h('p', { class: 'lede', text: 'A place, a face, a colour, how it felt.' }),
-      button('main', 'Write more of it', () => go('edit', { uid: d.uid, more: true })), button('second', 'Explore this dream', () => explore(d))), door);
-    return h('section', { class: 'chapter' }, h('div', { class: 'wrap' }, h('h2', { text: d.talked ? 'You began to explore it' : 'What does it stand for?' }),
-      h('p', { class: 'lede', text: d.talked ? 'Your answers are kept. Go on where you stopped.' : 'Rouh asks, one question at a time, what these things are in your own life.' }),
-      button('main', d.talked ? 'Answer another question' : 'Explore this dream', () => explore(d))), door);
+      button('main', 'Write more of it', () => go('edit', { uid: d.uid, more: true })), button('second', 'Explore this dream', () => explore(d)));
+    if (d.talked) return inside(h('h2', { text: 'You began to explore it' }), t && t.themes && skyOf(t, 'on'),
+      button('main', 'Go on with ' + name, () => explore(d)));
+    return inside(h('h2', { text: 'What does it stand for?' }),
+      h('p', { class: 'lede', text: name + ' reads it, names what is in it, and asks about one thing at a time. At the end you hear what ' + name + ' sees.' }),
+      button('main', 'Explore this dream', () => explore(d)));
   }
 
-  /** What he sees in it. `here`: said in the chat itself. */
+  /** What an exploration from before there was a plan had come to. */
   function conclusion(t, here) {
     const last = t.conclusions[t.conclusions.length - 1], before = t.conclusions.slice(0, -1).reverse();
     return h('section', { class: 'concl' }, h('h2', { text: 'What it means to me' }), h('p', { lang: langOf(last.said), text: last.said }), h('span', { class: 'by', text: 'Rouh wrote this from your answers.' }),
@@ -1243,7 +1256,43 @@ const ABOUT = [
       h('div', { class: 'acts' }, yes))];
   };
 
-  /* ---- Exploring a dream: one question at a time ---- */
+  /* ---- The therapist, and the themes of a dream ---- */
+
+  const face = (id) => h('img', { class: 'face', src: ART['face-' + id], alt: '', decoding: 'async' });
+  const oneOf = (all, id) => all.find((x) => x.id === id) || all[0];
+  const SVG = 'http://www.w3.org/2000/svg';
+  const svg = (tag, attrs, ...kids) => { const n = document.createElementNS(SVG, tag); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v)); n.append(...kids); return n; };
+  const starPath = (x, y, r) => 'M' + Array.from({ length: 10 }, (_, k) => { const a = Math.PI * k / 5 - Math.PI / 2 + .12, l = k % 2 ? r * .5 : r; return (x + l * Math.cos(a)).toFixed(1) + ' ' + (y + l * Math.sin(a)).toFixed(1); }).join('L') + 'Z';
+  //: A theme is a star: lit once it was talked about, ringed while it is, an outline while it waits, with a light in it when
+  //: it was begun and is to be come back to, a speck when left out.
+  const HOW = { done: 'explored', now: 'being talked about', part: 'begun, to come back to', ahead: 'still to come', out: 'left out' };
+  const stands = (x) => (x.state === 'ahead' && x.found ? 'part' : x.state);
+  /** How its star is drawn: lit only once something was said about it. */
+  const lit = (x) => (x.state === 'now' && !x.found ? 'now bare' : stands(x) === 'part' ? 'done' : x.state);
+  function starOf(state, x, y, r) {
+    const g = svg('g', { class: 'st ' + state });
+    if (state.startsWith('now')) g.append(svg('circle', { class: 'ring', cx: x, cy: y, r: r * 1.55 }));
+    g.append(state === 'out' ? svg('circle', { class: 'speck', cx: x, cy: y, r: r * .28 }) : svg('path', { d: starPath(x, y, r) }));
+    return g;
+  }
+  const star = (state) => svg('svg', { viewBox: '0 0 32 32', class: 'one-star', 'aria-hidden': 'true' }, starOf(state, 16, 16.500, 10));
+  /** Every theme on one thread, small. */
+  function skyOf(t, cls) {
+    const n = t.themes.length, step = n > 7 ? 15 : n > 6 ? 18 : 21, r = n > 7 ? 5 : 7;
+    return svg('svg', { viewBox: '0 0 ' + (n * step + 4) + ' 28', class: 'thread ' + (cls || ''), 'aria-hidden': 'true' },
+      svg('path', { class: 'line', d: 'M0 14H' + (n * step + 4) }), ...t.themes.map((x, i) => starOf(lit(x), i * step + 12.500, 14, r)));
+  }
+  /** The themes as a constellation with their names, joined: on a phone from top to bottom, on a wide page across. */
+  function joined(t, pic) {
+    const all = t.themes.filter((x) => x.state !== 'out'), n = all.length, down = all.map((_, i) => [i % 2 ? 70 : 24, (i + .5) / n * 100]), over = all.map((_, i) => [(i + .5) / n * 100, [34, 62, 26, 54][i % 4]]);
+    const line = (at, cls) => svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', class: 'joins ' + cls }, svg('path', { pathLength: 1, d: 'M' + at.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') }));
+    const box = h('div', { class: 'sky-of' + (pic ? ' pic' : ''), 'aria-hidden': 'true' }, pic && h('div', { class: 'behind-it' }, pic), h('div', { class: 'field-of' }, line(down, 'tall'), line(over, 'flat'),
+      all.map((x, i) => { const s = h('span', { class: 'named' + (i % 2 ? ' odd' : ''), lang: langOf(x.name) }, star(x.state === 'now' ? (x.found ? 'done' : 'ahead') : lit(x)), h('b', { text: x.name })); [['--x', down[i][0]], ['--y', down[i][1]], ['--wx', over[i][0]], ['--wy', over[i][1]]].forEach((v) => s.style.setProperty(String(v[0]), v[1] + '%')); return s; })));
+    box.style.setProperty('--many', String(n));
+    return box;
+  }
+
+  /* ---- Exploring a dream: a plan, and one question at a time ---- */
 
   const fresh = () => ({ turns: [], conclusions: [], rev: 0 });
   /** The chat about a dream, opened here when it is a locked one's. */
@@ -1254,10 +1303,64 @@ const ABOUT = [
     S.talks.set(d.uid, t);
     return t;
   }
+  /** What leads to a question, and the question, which is set larger. */
+  function asked(words) {
+    const m = words.match(/^([\s\S]*[.!?…][”"“»)]?\s+)([^.!?…]+\?[”"“»)]?)\s*$/);
+    return m ? [m[1].trim(), m[2]] : ['', words];
+  }
+  const bareTalk = (t) => { const c = Object.assign({}, t); delete c.rev; return c; };
   async function keepTalk(d, t) {
-    const sealed = await L.seal(S.open.pub, d.uid + ' talk', { turns: t.turns, conclusions: t.conclusions });
+    const sealed = await L.seal(S.open.pub, d.uid + ' talk', bareTalk(t));
     t.rev = (await ask('keep', { uid: d.uid, sealed: sealed, rev: t.rev })).rev;
     d.talked = true;
+  }
+  /** What was said, or what was pressed, and the talk as it stands after it. A locked dream's is sealed here. */
+  async function tellThem(d, t, words, act) {
+    const journal = S.open;
+    await openEarlier();
+    if (!d.locked) { t = await until(d, await ask('say', { uid: d.uid, said: words || '', act: act || null })); d.talked = true; }
+    else {
+      if (words) await keepTalk(d, t);   // kept before it is answered, so nothing said is lost
+      const got = await until(d, await ask('ask', { uid: d.uid, dream: { date: d.date, words: d.words, title: d.title }, talk: bareTalk(t), act: act || null, notes: await lockedNotes(d) }));
+      if (S.open !== journal) throw new Error('The journal is locked.');
+      t = Object.assign(got, { rev: t.rev });
+      await keepTalk(d, t);
+    }
+    if (words) WHO().met = true;
+    S.talks.set(d.uid, t);
+    return t;
+  }
+  /** An answer that takes longer than one request may: asked after until it is there. */
+  async function until(d, j) {
+    let lost = 0;
+    while (j.working) {
+      S.touched = Date.now();
+      try { j = await ask('later', { uid: d.uid, working: j.working }); lost = 0; } catch (e) {
+        if (!(e instanceof Offline) || ++lost > 20) throw e;
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    }
+    return j;
+  }
+  /** Earlier therapy is a section of memory of its own, and opens with the journal (`rouh/private_memory.py`): the
+      key is unsealed here and lent to Rouh until the journal is locked. Gives back how it stands. */
+  async function openEarlier() {
+    const journal = S.open;
+    if (!journal || journal.earlier) return journal && journal.earlier;
+    try {
+      let e = await ask('private/state');
+      if (!e.empty && !e.open && e.sealed_key) e = Object.assign(e, await ask('private/open', { key: (await L.unsealText(journal, e.about, e.sealed_key)).trim() }));
+      if (S.open === journal) journal.earlier = e;
+      return e;
+    } catch (e) { return null; }   // a talk goes on without it
+  }
+  /** What was found in the other locked dreams. It goes with a locked dream's talk only, and is kept by nobody. */
+  async function lockedNotes(d) {
+    const out = [];
+    for (const o of dreamsOf((x) => x.locked && !x.shut && x.talked && x.uid !== d.uid).slice(0, 6)) {
+      try { const t = S.talks.get(o.uid) || await readTalk(o); if (t.themes) out.push({ date: o.date, title: o.title, talk: bareTalk(t) }); } catch (e) { /* this one is left out */ }
+    }
+    return out;
   }
   function explore(d) {
     const begun = S.talks.has(d.uid) ? S.talks.get(d.uid).turns.length : d.talked;
@@ -1265,9 +1368,10 @@ const ABOUT = [
   }
 
   VIEWS.explore = function (arg) {
-    const d = S.dreams.get(arg.uid);
+    const d = S.dreams.get(arg.uid), who = WHO();
     if (!d) return VIEWS.stories();
-    const said = h('div', { class: 'said', 'aria-live': 'polite' }), line = errorLine(), again = button('second small-b', 'Try again', () => step(''));
+    let last = { words: '', act: null };
+    const said = h('div', { class: 'said', 'aria-live': 'polite' }), line = errorLine(), again = button('second small-b', 'Try again', () => step(last.words, last.act, true));
     const box = h('textarea', Object.assign({ class: 'answer', rows: 1, 'aria-label': 'Your answer', placeholder: 'Your answer', autocapitalize: 'sentences', value: S.answer && S.answer.uid === d.uid ? S.answer.words : '' }, QUIET));
     // It grows with the answer, to two fifths of the screen, and keeps the question in view above it.
     const fit = () => {
@@ -1290,51 +1394,87 @@ const ABOUT = [
     const send = button('round-b go', [icon('up')], () => { const w = box.value.trim(); if (!w || busy) return; box.value = ''; dress2(); S.answer = null; step(w); }, { 'aria-label': 'Send', disabled: true });
     box.addEventListener('input', dress2);
     box.addEventListener('focus', () => { P.classList.add('typing'); setTimeout(() => toLast('nearest'), 350); });
-    box.addEventListener('blur', () => setTimeout(() => { if (!ROOT.activeElement || !ROOT.activeElement.matches('textarea:not(.what)')) P.classList.remove('typing'); }, 300));
+    box.addEventListener('blur', () => setTimeout(() => {
+      if (!P.classList.contains('typing') || (ROOT.activeElement && ROOT.activeElement.matches('textarea:not(.what)'))) return;
+      // The talk scrolled by itself over the keyboard; the page does now, so the words being read stay where they were.
+      const seen = [...said.children].find((n) => n.getBoundingClientRect().bottom > 90), was = seen && seen.getBoundingClientRect().top;
+      P.classList.remove('typing');
+      if (seen) window.scrollBy(0, seen.getBoundingClientRect().top - was);
+    }, 300));
     // A computer's Enter sends, with Shift a new line; a phone's makes a new line.
     box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); send.click(); } });
     row.append(...[box, canHear() && mic, send].filter(Boolean));
     let t = S.talks.get(d.uid) || null;
+    const about = h('div', { class: 'about' });
+
+    /** The themes as rows: press one to talk about it now, leave one out, or name one more. */
+    function themes(inside) {
+      const more = h('input', Object.assign({ class: 'field', id: inside ? 'more-in' : 'more', placeholder: 'Something else in it', 'aria-label': 'Something else in the dream to talk about', maxlength: 60 }, QUIET));
+      const act = (a, quick) => () => { if (busy) return; closeSheet(); if (quick) mark(a); else step('', a); };
+      const rows = t.themes.map((x) => h('li', { class: 'theme ' + x.state }, h('button', { type: 'button', class: 'to-it', disabled: x.state === 'now' || x.state === 'out', on: { click: act({ do: 'go', theme: x.id }) } }, star(lit(x)),
+        h('span', null, h('b', { lang: langOf(x.name), text: x.name }), h('span', { class: 'offscreen', text: ', ' + HOW[stands(x)] + '. ' }), x.state !== 'out' && (x.found || !inside) && h('span', { class: 'small', lang: langOf(x.found || x.about), text: x.found || x.about }), stands(x) === 'part' && h('span', { class: 'small again', text: who.name + ' comes back to this.' }))),
+        x.state === 'out' ? button('round', [icon('plus')], act({ do: 'back', theme: x.id }, true), { 'aria-label': 'Bring back ' + x.name }) : !x.found && button('round', [icon('x')], act({ do: 'leave', theme: x.id }, x.state !== 'now'), { 'aria-label': 'Leave out ' + x.name })));
+      const add = h('form', { class: 'add', on: { submit: (e) => { e.preventDefault(); const w = more.value.trim(); if (w && !busy) { closeSheet(); step('', { do: 'add', name: w }); } } } }, more, h('button', { type: 'submit', class: 'round-b', 'aria-label': 'Talk about it' }, icon('plus')));
+      return [h('ul', { class: 'themes' }, rows), t.themes.length < 9 && add];
+    }
+    function closeSheet() { if ($('sheet')) { $('sheet').remove(); $('themes').setAttribute('aria-expanded', 'false'); } }
+    function sheetOf() {
+      if ($('sheet')) { closeSheet(); return; }
+      $('themes').setAttribute('aria-expanded', 'true');
+      $('topRight').append(h('div', { class: 'sheet', id: 'sheet' }, h('div', { class: 'scrolls' }, themes(true)), mine() > 2 && !t.ready && !t.turns[t.turns.length - 1].read && button('second', 'Bring it together now', () => { closeSheet(); go('bringing', { uid: d.uid }); })));
+    }
+    const mine = () => (t ? t.turns.filter((x) => x.by === 'me').length : 0);
+    const first = () => t && t.themes && t.turns.filter((x) => x.theme).length === 1 && t.turns[t.turns.length - 1].by === 'rouh';
 
     function paint(waits) {
-      const turns = t ? t.turns : [], out = [], last = turns.length - 1;
-      const mark = turns.map((x) => !!x.conclusion).lastIndexOf(true);
+      const turns = t ? t.turns : [], out = [], end = turns.length - 1, now = turns[end] || {}, planned = !!(t && t.themes);
+      const mark1 = turns.map((x) => !!x.conclusion).lastIndexOf(true), from = turns.findIndex((x) => x.theme);
+      let of = '';
       turns.forEach((x, i) => {
         if (x.by === 'me') { out.push(h('p', { class: 'a', text: x.said })); return; }
-        out.push(h('p', { class: 'q' + (i === last ? ' now' : ''), text: x.said }));
+        const newest = i === end && !waits, th = planned && x.theme && (newest || x.theme !== of && i > from) && t.themes.find((y) => y.id === x.theme), parts = newest && !x.help ? asked(x.said) : ['', x.said];
+        if (x.theme) of = x.theme;
+        if (newest) out.push(h('p', { class: 'turn-to speaks' }, face(who.portrait), h('span', th ? { lang: langOf(th.name), text: th.name } : { class: 'only-name', text: who.name })));
+        else if (th) out.push(h('p', { class: 'turn-to' }, star('done'), h('span', { lang: langOf(th.name), text: th.name })));
+        if (parts[0]) out.push(h('p', { class: 'leads', lang: langOf(x.said), text: parts[0] }));
+        if (!(x.read && t.readings)) out.push(h('p', { class: 'q' + (newest ? ' now' + (parts[1].length > 200 ? ' long' : '') : ''), lang: langOf(x.said), text: parts[1] }));
+        if (i === end && !waits) (x.recalls || []).forEach((r, k) => out.push(h('div', { class: 'recall' + (r.wrong ? ' wrong-one' : '') }, h('p', { class: 'small' }, 'Rouh remembers: ', h('span', { text: r.what })),
+          button('link dimmer', r.wrong ? 'It is right' : 'Not right', () => mark({ do: 'wrong', turn: i, recall: k, wrong: !r.wrong })))));
         if (x.help) out.push(h('div', { class: 'help' }, x.help.map((l) => h('a', { href: l.href, target: l.href.startsWith('https:') ? '_blank' : null, rel: 'noreferrer' }, h('b', { class: l.name.includes('.') ? 'site' : null, text: l.name }), h('span', { text: l.what })))));
-        if (i === mark) out.push(conclusion(t, true));
+        if (i === mark1) out.push(conclusion(t, true));
+        if (x.read && t.readings) out.push(h('div', { class: 'acts' }, button('main', 'What ' + who.name + ' sees in it', () => go('reading', { uid: d.uid }))));
       });
-      box.placeholder = waits ? '' : 'Your answer';
-      if (waits) out.push(h('p', { class: 'thinking', role: 'status' }, h('span', { class: 'offscreen', text: 'Thinking about what you said' }), h('i'), h('i'), h('i')));
+      if (first() && !waits) out.push(h('div', { class: 'laid' }, themes(false)));
+      if (now.ready && t.ready && !waits) out.push(h('div', { class: 'acts' }, button('main', 'Bring it together', () => go('bringing', { uid: d.uid }))));
+      if (waits) out.push(h('p', { class: 'thinking', role: 'status' }, h('i'), h('i'), h('i'), h('span', { class: planned ? 'offscreen' : 'small', text: planned ? who.name + ' is thinking about what you said' : who.name + ' is reading ' + (turns.length ? 'the dream, and what you said before' : 'your dream') })));
       said.replaceChildren(...out);
-      if (turns.length > 1 || waits) requestAnimationFrame(() => toLast('center'));
+      const begun = turns.length > 1;
+      about.replaceChildren(h('h1', { lang: langOf(titleOf(d)), text: titleOf(d) }),
+        ...(who.met ? [] : [h('p', { class: 'small', text: who.name + ' is an AI, not a licensed therapist. Everything is kept. Stop whenever you like, or ask what ' + who.name + ' sees in it.' })]));
+      if ($('sky')) $('sky').replaceChildren(...(planned && !now.help ? [button('quiet', [h('span', { class: 'sky-said' }, skyOf(t), h('span', { text: t.themes.filter((x) => x.state !== 'out' && (x.found || x.state === 'done')).length + ' of ' + counted(t.themes.filter((x) => x.state !== 'out').length, 'theme', 'themes') })), icon('down')], sheetOf, { id: 'themes', 'aria-label': 'The themes: ' + ['done', 'now', 'part', 'ahead'].map((k) => t.themes.filter((x) => stands(x) === k).length + ' ' + HOW[k]).join(', '), 'aria-expanded': 'false' })] : []));
+      if (begun) requestAnimationFrame(() => toLast('center'));
     }
-    /** The newest words in view, and from their first one when help or a conclusion stands under them. */
+    /** The newest words in view, and from their first one when something stands under them. */
     function toLast(where) {
-      const n = said.lastElementChild, under = n && n.matches('.help, .concl');
-      if (n) (under ? n.previousElementSibling : n).scrollIntoView({ block: under ? 'start' : where });
+      const q = said.querySelector('.speaks'), n = said.lastElementChild;
+      if (q && q !== n) q.scrollIntoView({ block: 'start' }); else if (n) n.scrollIntoView({ block: where });
     }
-    async function step(words) {
+    /** A press that needs no answer. */
+    async function mark(act) {
+      const at = scrollY;
+      try { t = await tellThem(d, t, '', act); paint(false); window.scrollTo(0, at); } catch (e) { fail(line, wordsFor(e)); }
+    }
+    async function step(words, act, retry) {
+      last = { words: d.locked || retry ? '' : words, act: act || null };
       busy = true; again.remove(); fail(line, '');
-      const journal = S.open;
       try {
         if (!t) t = await readTalk(d);
-        if (words) t.turns.push({ by: 'me', said: words, at: Date.now() / 1000 });
+        if (words && !retry) t.turns.push({ by: 'me', said: words, at: Date.now() / 1000 });
         paint(true);
-        if (!d.locked) { t = await ask('say', { uid: d.uid, said: words }); S.talks.set(d.uid, t); d.talked = true; }
-        else {
-          if (words) await keepTalk(d, t);   // kept before it is answered, so nothing said is lost
-          const newest = t.conclusions.length ? t.conclusions[t.conclusions.length - 1].said : '';
-          const got = await ask('ask', { uid: d.uid, dream: { date: d.date, words: d.words, title: d.title }, talk: { turns: t.turns.map((x) => ({ by: x.by, said: x.said })), conclusion: newest } });
-          if (S.open !== journal) return;
-          const x = { by: 'rouh', said: got.say, at: Date.now() / 1000 };
-          if (got.help.length) x.help = got.help;
-          if (got.conclusion && got.conclusion !== newest) { t.conclusions.push({ said: got.conclusion, at: x.at }); x.conclusion = got.conclusion; }
-          t.turns.push(x);
-          await keepTalk(d, t);
-        }
-        if (said.isConnected) paint(false);
+        t = await tellThem(d, t, words, act);
+        if (!said.isConnected) return;
+        if (t.turns[t.turns.length - 1].bring) { go('bringing', { uid: d.uid }); return; }
+        paint(false);
       } catch (e) {
         if (!said.isConnected) return;
         paint(false); fail(line, wordsFor(e).replace(/ Try again.*$/, '')); line.after(again);
@@ -1342,15 +1482,113 @@ const ABOUT = [
     }
     setTimeout(async () => {
       fit();
-      if (!t && d.talked) { try { t = await readTalk(d); } catch (e) { fail(line, wordsFor(e)); return; } }
-      if (!t || !t.turns.length || t.turns[t.turns.length - 1].by === 'me') step(''); else paint(false);
+      if (d.talked && (!t || !d.locked)) { try { t = await readTalk(d); } catch (e) { if (!t) { fail(line, wordsFor(e)); return; } } }
+      if (!said.isConnected) return;
+      if (t && t.working) {
+        if (t.bring) { go('bringing', { uid: d.uid, working: t.working }); return; }
+        busy = true; paint(true);
+        try { await until(d, t); t = await readTalk(d); } catch (e) { fail(line, wordsFor(e)); } finally { busy = false; }
+        if (!said.isConnected) return;
+      }
+      if (!t || !t.themes || !t.turns.length || t.turns[t.turns.length - 1].by === 'me') step(''); else paint(false);
       dress2();
     }, 0);
-    const chairs = art('chairs', 'chairs');
+    const chairs = art('with-' + who.portrait, 'chairs');
+    chairs.append(button('their-name', [who.name], () => go('therapist', { uid: d.uid }), { 'aria-label': who.name + ', your therapist. Change who it is' }));
     P.classList.remove('past');
     new IntersectionObserver((seen) => { if (S.view === 'explore') P.classList.toggle('past', !seen[seen.length - 1].isIntersecting); }, { rootMargin: '-90px 0px 0px' }).observe(chairs);
-    return [chairs, h('div', { class: 'talk' }, h('div', { class: 'about' }, h('h1', { lang: langOf(titleOf(d)), text: titleOf(d) }), h('p', { class: 'small', text: 'A way to know yourself, not therapy. All of it is kept, so stop whenever you like.' })),
-      said, line, row)];
+    return [h('div', { class: 'scene session' }, chairs, h('div', { class: 'talk' }, about, said, line, row))];
+  };
+
+  /* ---- Bringing it together ---- */
+
+  VIEWS.bringing = function (arg) {
+    const d = S.dreams.get(arg.uid), line = errorLine(), who = WHO(), t = d && S.talks.get(d.uid);
+    if (!d || !t || !t.themes) return VIEWS.stories();
+    const word = h('p', { class: 'lede', role: 'status', text: 'It takes a minute or two. You can leave, and it is here when you come back.' }), again = button('main', 'Try again', () => run(), { hidden: true });
+    async function run() {
+      const had = (t.readings || []).length;
+      again.hidden = true; word.hidden = false; fail(line, '');
+      try {
+        const at = arg.working; arg.working = null;
+        const got = at ? await until(d, { working: at }) : await tellThem(d, t, '', { do: 'bring' });
+        if (at) S.talks.set(d.uid, got);
+        if (S.view !== 'bringing' || S.arg.uid !== d.uid) return;
+        go((got.readings || []).length > had || got.readings && got.readings[got.readings.length - 1].at !== (t.readings || [{}])[had - 1]?.at ? 'reading' : 'explore', { uid: d.uid });
+      } catch (e) { if (line.isConnected) { word.hidden = true; fail(line, wordsFor(e).replace(/ Try again.*$/, '')); again.hidden = false; } }
+    }
+    setTimeout(run, 0);
+    if (d.locked) word.textContent = 'It takes a minute or two. Stay here until it is done.';
+    return [h('section', { class: 'bringing' }, joined(t, d.pic ? picture(d, true).querySelector('img') : painted(h('img', { alt: '' }), ART.openwide)), h('div', { class: 'wrap' }, h('h1', { text: who.name + ' is bringing it together' }), word, line, h('div', { class: 'acts' }, again)))];
+  };
+
+  //: How sure a thing is, as a moon: full, half, or a thin one.
+  const SURE = { strong: [() => 'Much points to it', .5], likely: [(name) => name + ' finds this likely', .25], guess: [(name) => name + ' has a hunch', .11] };
+  const sureMoon = (p) => svg('svg', { viewBox: '-11 -11 22 22', class: 'sure-moon', 'aria-hidden': 'true' }, svg('circle', { r: 10 }), svg('path', { d: p === .5 ? 'M0 -10A10 10 0 1 1 0 10A10 10 0 1 1 0 -10Z' : litPart(p, 10) }));
+  const FROM = { dream: 'In the dream: ', memory: 'Rouh remembers: ', earlier: 'Before: ', said: '' };
+
+  VIEWS.reading = function (arg) {
+    const d = S.dreams.get(arg.uid), line = errorLine(), t = d && S.talks.get(d.uid);
+    if (!d) return VIEWS.stories();
+    if (!t) { readTalk(d).then(() => { if (S.view === 'reading') draw(); }, (e) => fail(line, wordsFor(e))); return [line]; }
+    const r = t.readings && t.readings[t.readings.length - 1], older = (t.readings || []).slice(0, -1).reverse();
+    if (!r) return VIEWS.dream({ uid: d.uid });
+    const foot = footOf(), feet = () => {
+      const more = r.stale || r.claims.some((c) => c.fits === false || c.his);
+      foot.replaceChildren(button(more ? 'second' : 'main', 'Talk more', () => explore(d)), ...(more ? [button('main', 'New version', () => go('bringing', { uid: d.uid }))] : []));
+    };
+    async function mark(c, i, fits, his) { const was = [c.fits, c.his]; c.fits = fits; if (his !== undefined) c.his = his; feet(); try { await tellThem(d, t, '', Object.assign({ do: 'mark', claim: i, fits: fits }, his === undefined ? {} : { his: his })); S.talks.set(d.uid, t); } catch (e) { c.fits = was[0]; c.his = was[1]; fail(line, wordsFor(e)); line.scrollIntoView({ block: 'center' }); } }
+    const rests = (c) => h('ul', { class: 'rests' }, c.rests.map((q) => h('li', { class: q.from }, FROM[q.from] && h('span', { text: FROM[q.from] }), h('q', { lang: langOf(q.q), text: q.q }))));
+    const claim = (c, i) => {
+      const own = h('div', { class: 'own-words' }), yes = button('second small-b', 'It fits', () => press(true)), no = button('second small-b', 'It does not', () => press(false));
+      const show = () => {
+        yes.setAttribute('aria-pressed', String(c.fits === true)); no.setAttribute('aria-pressed', String(c.fits === false));
+        if (c.fits === null) { own.replaceChildren(); return; }
+        const box = h('textarea', Object.assign({ class: 'words what', rows: 1, 'aria-label': 'In your words', placeholder: c.fits ? 'Anything to add?' : 'What is it instead?', value: c.his }, QUIET)), keep = button('second small-b', 'Keep it', () => { mark(c, i, c.fits, box.value.trim()); keep.hidden = true; toast('Kept. A new version will count it in.'); }, { hidden: true });
+        const tall = () => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 'px'; };
+        box.addEventListener('input', () => { keep.hidden = box.value.trim() === c.his; tall(); }); requestAnimationFrame(tall);
+        own.replaceChildren(box, keep);
+      };
+      const press = (v) => { mark(c, i, c.fits === v ? null : v); show(); };
+      show();
+      return h('article', { class: 'claim' }, h('p', { class: 'sure' }, sureMoon(SURE[c.sure][1]), SURE[c.sure][0](r.with)), h('p', { class: 'see', lang: langOf(c.said), text: c.said }), rests(c), h('div', { class: 'acts fit' }, yes, no), own);
+    };
+    const all = r.claims.map((c, i) => [c, i]), part = (test) => all.filter((x) => test(x[0])).map((x) => claim(x[0], x[1])), other = part((c) => c.kind === 'second'), pic = d.pic ? picture(d, true).querySelector('img') : painted(h('img', { alt: '' }), ART.openwide);
+    feet();
+    const copy = button('second small-b', 'Copy', () => navigator.clipboard.writeText(r.short).then(() => toast('Copied.'), () => toast('This browser did not let it be copied. Select the words instead.')));
+    return [joined(t, pic), h('section', { class: 'wrap reading' }, h('h1', { class: 'spoken', lang: langOf(r.head), text: r.head }), h('p', { class: 'small', text: 'How ' + r.with + ' sees it. Only you can say what fits.' }), line,
+      part((c) => c.kind !== 'second'), other.length > 0 && h('h2', { text: 'Or it could be this' }), other,
+      r.open && h('section', { class: 'left-open' }, h('h2', { text: 'Left open' }), h('p', { class: 'see', lang: langOf(r.open), text: r.open })),
+      r.short && h('section', { class: 'concl' }, h('h2', { text: 'For your own therapist' }), h('p', { lang: langOf(r.short), text: r.short }), copy),
+      older.length > 0 && h('details', { class: 'fold' }, h('summary', null, counted(older.length, 'earlier version', 'earlier versions'), icon('down')), older.map((o) => h('div', { class: 'older' }, h('p', { class: 'small', text: longDay(dayOf(new Date(o.at * 1000))) }), h('p', { class: 'see', text: o.head }), h('ul', null, o.claims.map((c) => h('li', { class: c.fits === false ? 'no' : null }, c.said))))))), foot];
+  };
+
+  /* ---- Your therapist: who it is ---- */
+
+  VIEWS.therapist = function () {
+    const w = WHO(), line = errorLine();
+    const put1 = async (what) => { S.state.therapist = Object.assign(w, await ask('therapist', what)); back.hidden = !w.changed; };
+    const name = h('input', Object.assign({ class: 'field', id: 'their', value: w.name, maxlength: 40 }, QUIET)), own = h('textarea', Object.assign({ class: 'words style', id: 'own', maxlength: 3000, rows: 3, value: w.own, placeholder: 'What should they know about how you want to work?' }, QUIET));
+    const back = button('second', 'Back to the original', () => work(back, 'Changing', line, async () => { await put1({ original: true }); S.busy = false; go('therapist', S.arg); }), { hidden: !w.changed });
+    const tall = () => { own.style.height = 'auto'; own.style.height = own.scrollHeight + 'px'; };
+    // Kept as it is left, like every other choice on this page.
+    const keepIt = (box, k) => box.addEventListener('change', () => { if (!box.value.trim() && k === 'name') { box.value = w.name; return; } put1({ [k]: box.value.trim() }).then(() => toast('Saved.'), (e) => fail(line, wordsFor(e))); });
+    keepIt(name, 'name'); keepIt(own, 'own'); own.addEventListener('input', tall); requestAnimationFrame(tall);
+    const pick = (kind, all, draws) => all.map((m) => {
+      const one = h('input', { type: 'radio', name: kind, id: kind + '-' + m.id, 'aria-label': draws ? m.what : null, on: { change: () => put1({ [kind]: m.id }).then(() => { if (draws) $('main').querySelector('.pic img').src = ART['with-' + m.id]; }, (e) => { fail(line, wordsFor(e)); }) } });
+      one.checked = m.id === w[kind];
+      return draws ? h('label', { class: 'face-pick', for: kind + '-' + m.id }, one, face(m.id)) : h('label', { class: 'pick', for: kind + '-' + m.id }, one, h('span', null, h('b', { text: m.name }), h('span', { class: 'small', text: m.said })));
+    });
+    const notes = h('div', { class: 'notes' }), mind = h('details', { class: 'fold', on: { toggle: async () => { if (mind.open) try { drawNotes((await ask('therapist/notes')).notes); } catch (e) { fail(line, wordsFor(e)); } } } }, h('summary', null, 'Kept in mind', icon('down')), notes);
+    function drawNotes(all) {
+      notes.replaceChildren(...(all.length ? all.map((n) => { const one = h('article', null, h('h3', { lang: langOf(n.title), text: n.title || longDay(n.date) }), h('ul', null, n.lines.map((x) => h('li', { text: x }))), button('second small-b', 'Forget this', (e) => work(e.currentTarget, 'Forgetting', line, async () => { await ask('therapist/forget', { uid: n.uid }); S.talks.delete(n.uid); one.remove(); }), { 'aria-label': 'Forget what was found in ' + n.title })); return one; })
+        : [h('p', { class: 'small', text: 'Nothing yet. After a talk, what was found and what was left open is kept here for the next one.' })]), ...(S.state.locked ? [h('p', { class: 'small', text: 'What was found in a locked dream stays locked with it.' })] : []));
+    }
+    return [h('section', { class: 'wrap set' }, h('h1', { text: 'Your therapist' }), line,
+      h('section', { class: 'part' }, h('label', { for: 'their', class: 'offscreen', text: 'Name' }), name), h('section', { class: 'part' }, h('h2', { text: 'Face' }), h('div', { class: 'faces', role: 'radiogroup', 'aria-label': 'Portrait' }, pick('portrait', w.portraits, true))),
+      h('section', { class: 'part' }, h('h2', { text: 'Manner' }), h('div', { class: 'picks', role: 'radiogroup', 'aria-label': 'Manner' }, pick('manner', w.manners))),
+      h('section', { class: 'part' }, h('h2', { text: 'Way of working' }), h('div', { class: 'picks', role: 'radiogroup', 'aria-label': 'Way of working' }, pick('approach', w.approaches))),
+      h('section', { class: 'part' }, h('h2', null, h('label', { for: 'own', text: 'In your own words' })), own), mind, h('div', { class: 'acts' }, back))];
   };
 
   /* ---- Opening the locked ones ---- */
@@ -1529,13 +1767,15 @@ const ABOUT = [
       return h('label', { class: 'pick', for: 'by-' + m.id }, one, h('span', null, h('b', { text: m.name }), h('span', { class: 'small', text: m.said })));
     };
     return [h('section', { class: 'wrap set' }, h('h1', { text: 'Settings' }),
+      h('section', { class: 'part' }, h('h2', { text: 'Your therapist' }), h('div', { class: 'who' }, face(WHO().portrait), h('div', null, h('b', { text: WHO().name }), h('p', { class: 'small', text: oneOf(WHO().manners, WHO().manner).name + '. ' + oneOf(WHO().approaches, WHO().approach).name + '.' })),
+        button('second small-b', 'Change', () => go('therapist', {}), { 'aria-label': 'Change your therapist' }))),
       h('section', { class: 'part' }, h('h2', { text: 'Picture style' }), draws ? [had.length > 1 && h('div', { class: 'strip', 'aria-hidden': 'true' }, had.map((d) => { const p = picture(d); p.classList.add('tiny'); return p; })),
          h('details', { class: 'fold', on: { toggle: tall } }, h('summary', null, 'Change the style', icon('down')), box, h('div', { class: 'acts' }, save, first)), line]
         : h('p', { class: 'lede', text: 'Nothing here can draw yet, so each dream keeps a painted place of the night land. Sign Codex in with a ChatGPT plan in Rouh, under Connections, or add a picture server under Models.' })),
       by.models.length > 0 && h('section', { class: 'part' }, h('h2', { text: 'Who draws' }), h('div', { class: 'picks', role: 'radiogroup', 'aria-label': 'Who draws' }, by.models.map(pickBy))),
       (st.exists || !L.able) && h('section', { class: 'part' }, h('h2', { text: 'Locked dreams' }), lockPart()),
       h('section', { class: 'part' }, h('h2', { text: 'Who reads a dream' }), h('dl', { class: 'readers' }, [
-        ['Claude, from Anthropic', 'Its words once, to plan the picture; then the picture, to see that nobody has two heads. And your answers, when you explore it.'],
+        ['Claude, from Anthropic', 'Its words once, to plan the picture; then the picture, to see that nobody has two heads. When you explore it: your answers, and what Rouh remembers of your life that may belong to it.'],
         draws && (by.server ? ['Your own server', 'Draws from Claude’s plan, never from your words.'] : [by.name === 'ChatGPT' ? 'ChatGPT, from OpenAI' : by.name, 'Draws from Claude’s plan, never from your words. When you ask for a change it gets the picture and what you ask.']),
         st.hears && ['ElevenLabs', 'Hears it when you say it. The sound is not kept here.'],
         ['Rouh’s memory', 'Your open dreams, read once more by the model that reads the rest of your memory, and kept as dreams, never as facts. Only you can ask about them, and a chat is told the night, not the words. Locking a dream takes it out, with all that was made of it.']].filter(Boolean).map((x) => h('div', null, h('dt', { text: x[0] }), h('dd', { text: x[1] })))),

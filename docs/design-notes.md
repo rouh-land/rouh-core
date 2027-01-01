@@ -2615,6 +2615,17 @@ Anything new that reads the whole of memory (a scan with no reader) leaves the k
 Anything new that could write a dream's words down (a log, a trace, a batch file) honours `llmlog.about(private=True)`.
 A chat reaches dreams only by `synapse_find` with `dreams: true`, and is given the nights, not the words: a chat keeps what is said in it, and the dream may be locked tomorrow.
 
+## Exploring a dream with a therapist
+
+‹owner›, 1 January 2027: "You should have a plan from the beginning to ask me various stuff and you should cover those themes", and of the goal: "extract the most out of my subconscious and learn about myself things I don't know."
+`rouh/dream_talk.py` leads a talk and keeps nothing: `plan` reads the whole dream first and names its themes, `next_message` asks one question and says for each theme where it stands, `reading` brings it together.
+Every claim of a reading quotes what it rests on, and code looks each quote up (`held`): a claim nobody's words support is never shown, and something remembered that was not laid before the person in the talk supports nothing.
+A reading comes only when the therapist said it is ready, or when it is asked for; earlier ones stay, with what was said to fit.
+`rouh/therapist.py` is who leads it: one person for each account, a row of `therapists`, with the same base as a tester of Trials (`models/made_up.py`) and a table of its own, so nobody can pick a therapist as a tester and no trial reads therapy.
+`rouh/dream_sessions.py` is what the therapist is given to know, what a talk leaves for the next one, and the waiting: a step is worked out in the core whether or not somebody waits, and a page asks `later` for it.
+What an earlier talk found is read from the talk itself each time, never copied, so it goes when its dream is locked or deleted; a locked dream's is only ever in the owner's device.
+Nothing in it says that something happened which nobody told, names an illness, or flatters, and danger to somebody stops the dream at once (`BOUNDS`, `HELP`): whoever the person makes of their therapist, that is told last and holds.
+
 ## The private sections of memory
 
 ‹owner›, 1 January 2027: "The therapy data can't be locked from memory and excluded, it still needs to be in there but should be excluded on the daily calls and accessing them should be behind a passphrase so to say."

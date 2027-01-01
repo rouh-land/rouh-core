@@ -215,11 +215,23 @@ USES: tuple[Use, ...] = (
         only=ANTHROPIC, needs_key=False, subscription=True, claude_code_on_plan=True, plan_only=True, private=True,
         purposes=("dream_look",)),
     Use("dream_talk", "Pages", "Dream journal: exploring a dream",
-        "Asks one short question at a time about a dream you chose to explore, and writes the conclusion from what "
-        "you said. Nothing it reads or answers is written down.",
+        "Your therapist's questions about a dream you chose to explore, one at a time: whether to stay, go on or come back. "
+        "Nothing it reads or answers is written down.",
         needs="You are told who reads a dream, so only Claude may, on your own Claude plan.",
         only=ANTHROPIC, needs_key=False, subscription=True, claude_code_on_plan=True, plan_only=True, private=True,
         purposes=("dream_talk",)),
+    Use("dream_plan", "Pages", "Dream journal: the plan of a talk",
+        "Reads the whole dream before the first question, and plans its themes and what is worth finding out. "
+        "Nothing it reads or answers is written down.",
+        needs="You are told who reads a dream, so only Claude may, on your own Claude plan.",
+        only=ANTHROPIC, needs_key=False, subscription=True, claude_code_on_plan=True, plan_only=True, private=True,
+        purposes=("dream_plan",)),
+    Use("dream_reading", "Pages", "Dream journal: the closing reading",
+        "Brings a talk about a dream together: what you may not have seen, each thing with your own words it rests on. "
+        "Nothing it reads or answers is written down.",
+        needs="You are told who reads a dream, so only Claude may, on your own Claude plan.",
+        only=ANTHROPIC, needs_key=False, subscription=True, claude_code_on_plan=True, plan_only=True, private=True,
+        purposes=("dream_reading",)),
     # Petar, 17 November 2026: a picture dropped into the chat put on a contact, cut square round the face
     # (`rouh/contact_picture.py`).
     Use("contact_picture", "Chats", "Contact pictures",

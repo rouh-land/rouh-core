@@ -32,7 +32,7 @@ from .own_chats import (
     all_off_tells_nothing_personal, chat_window_and_short_calls, fork_drops_carried_stops, new_rouh_routes_work,
     recall_and_save_apart, simple_chat_is_plain,
 )
-from .own_dreams import dream_page_talks_only_to_itself, dreams_in_memory_are_the_open_ones, dreams_are_only_ever_kept_sealed, the_way_back_needs_both_proofs
+from .own_dreams import dream_page_talks_only_to_itself, a_dream_talk_says_only_what_it_can_show, dreams_in_memory_are_the_open_ones, dreams_are_only_ever_kept_sealed, the_way_back_needs_both_proofs
 from .own_notion import notion_import_is_kept_sealed, notion_link_goes_only_to_notion, notion_page_talks_only_to_itself, words_between_pages_keep_their_sender
 from .own_private import private_therapy_is_met_by_nothing_ordinary
 from .own_jobs import a_start_is_said_only_once_seen, codex_only_on_their_words, hand_over_at_once, tools_have_short_lines
@@ -297,6 +297,9 @@ _own(dreams_are_only_ever_kept_sealed, "dreams are only ever kept sealed",
      "words that are not sealed are refused, a journal that is not opened gives and changes nothing, and one person's "
      "journal never answers another", needs_db=True)
 
+_own(a_dream_talk_says_only_what_it_can_show, "a talk about a dream says only what it can show",
+     "its themes are planned before the first question, a claim nobody's words support is left out, a line called wrong is not "
+     "used again, and a locked dream's talk is told nowhere", needs_db=True)
 _own(dreams_in_memory_are_the_open_ones, "open dreams are in memory and locked ones are not",
      "an open dream is found in memory by its owner alone; locked or deleted, no table holds a word of it, also when it "
      "was being read at that moment", needs_db=True)
