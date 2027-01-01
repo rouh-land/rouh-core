@@ -10,6 +10,18 @@ from . import expect
 RARE = "zorblatt"
 
 
+def _least(schema) -> object:
+    """The least answer a model could give to a schema."""
+    of = schema or {}
+    kind = of.get("type")
+    kind = kind[0] if isinstance(kind, list) else kind
+    if of.get("enum"):
+        return of["enum"][0]
+    if kind == "object" or "properties" in of or not of:
+        return {k: _least(v) for k, v in (of.get("properties") or {}).items()}
+    return {"array": [], "string": "", "number": 0, "integer": 0, "boolean": False}.get(kind)
+
+
 def private_therapy_is_met_by_nothing_ordinary() -> None:
     import json
     from types import SimpleNamespace
@@ -25,7 +37,7 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
     from rouh import private_moving as mv
     from rouh.management.commands import table_sizes
     from rouh.models import DreamJournal, LLMRequest, PrivateItem, PrivateSection
-    from rouh.synapse import ai, datasets, db, ingest, search
+    from rouh.synapse import ai, datasets, db, dreaming, ingest, recall, search
 
     def traces() -> list[str]:
         """Every column of every table that holds the rare word, and PostgreSQL's own samples of them."""
@@ -103,6 +115,15 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
             expect(traces() == [], f"therapy is readable in {traces()}")
             expect(not search.containing(memory["id"], [RARE]) and not search.hybrid(memory["id"], RARE, None, asker=datasets.me(memory),
                    settings=datasets.settings(memory))["items"], "an ordinary search finds therapy")
+            # A question to memory and a whole night of its dreaming: what a model is shown for either has none of it.
+            shown = []
+            with mock.patch.object(ai, "generate", lambda **k: shown.append(repr(k)) or {**_least(k.get("schema")), "_model": "check", "_usage": {}, "_ms": 1, "_cost": 0.0}):
+                for n in range(6):
+                    put(f"w{n}", f"Walk {n}", f"Alex walked with Tom Example to the lake, {n} km, and Tom said the boat is sold.")
+                expect(dreaming.run(memory, by="check").get("status") == "done", "the night did not run to its end")
+                recall.run(memory, f"What is the {RARE}, and what do I fear?", asker=datasets.me(memory))
+            expect(shown, "neither the night nor the question showed a model anything, so this proves nothing")
+            expect(not [x for x in shown if "father's silence" in x or "deadline is near" in x or "who the" in x], "a night of dreaming, or an answer, was shown therapy")
             # A job's window on the database: not the rows, not how many, however it asks.
             for sql in ("SELECT count(*) FROM private_item", 'SELECT * FROM "private_item"', r'SELECT 1 FROM U&"priv\0061te_item"', "TABLE private_mark",
                         "EXPLAIN SELECT * FROM private_item", "WITH x AS (SELECT uid FROM public.dream_part p JOIN dream d ON d.id = p.dream_id) SELECT * FROM x",
