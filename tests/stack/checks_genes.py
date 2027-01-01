@@ -222,6 +222,25 @@ print(json.dumps({"names": [g["name"] for g in today if "Stack" in g["name"]], "
     api(s, "/api/greetings/people", "people")
 
 
+@check("page.travel")
+def travel_page(s: Stack) -> None:
+    """Travel: a trip begun by hand has the basics, its numbers follow the nights, what is packed stays packed, and a
+    thing added to the whole list is on the trip."""
+    start = core_py(s, _owner_py("from rouh import travel\nprint(json.dumps({'day': travel.today_of(who).isoformat()}))\n"))
+    day = start.rsplit('"day": "', 1)[1].split('"')[0]
+    trip = post(s, "/api/travel", {"act": "new", "place": "Stacktown", "start": day, "nights": 5})
+    number, clothes = trip["id"], trip["groups"][0]
+    socks = next(i for i in clothes["items"] if i["words"] == "Socks")
+    expect(trip["nights"] == 5 and socks["n"] == 6, f"the numbers do not follow the nights: {trip['nights']}, {socks}")
+    post(s, f"/api/travel/{number}", {"act": "pack", "item": socks["id"], "on": True})
+    post(s, "/api/travel/list", {"act": "add", "group": clothes["id"], "words": "Stack scarf"})
+    for address in ("/travel", f"/travel/{number}", f"/travel/{number}/door", "/travel/new", "/travel/list"):
+        page(s, address)
+    things = {i["words"]: i for g in api(s, f"/api/travel/{number}", "groups", "door")["groups"] for i in g["items"]}
+    expect(things["Socks"]["in"] and "Stack scarf" in things, f"what was packed or added is not there: {sorted(things)}")
+    api(s, "/api/travel", "trip", "others", "ask", "past")
+
+
 check("page.receipts")(opens("/receipts", "/api/receipts", "month", "rows", "totals"))
 # The old map of clusters (/api/control) went on 15 December 2026 (d9344d07b); History and Active stay.
 check("page.control")(opens("/control", "/api/control/slots", "slots", "history"))
