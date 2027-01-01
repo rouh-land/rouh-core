@@ -632,13 +632,14 @@ PAGE = 40
 
 
 def listing(who, proof: str, *, about: str = "", before: int = 0, section: str = THERAPY) -> dict:
-    """What is in it, the newest first, or what is about something; and what is waiting to be sorted."""
+    """What is in it, the newest first, or what is about something; and what is waiting to be sorted. What was said
+    about a dream is read on the dream's own page, so it is not said again here."""
     row, here = _reading(who, proof, section)
     if here is None:
         return {"items": [], "total": 0, "next": 0, "doubtful": []}
     things = _readable(row, here)
     doubtful = [_said(u, t) for u, t in things.items() if t["kind"] == "doubtful"]
-    kept = {u: t for u, t in things.items() if t["kind"] != "doubtful"}
+    kept = {u: t for u, t in things.items() if t["kind"] not in ("doubtful", "exploration")}
     if about.strip():
         got = [_said(u, kept[u], piece) for u, piece in _search(who, kept, about)[:PAGE]]
         return {"items": _short(got), "total": len(got), "next": 0, "doubtful": []}

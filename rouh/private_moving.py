@@ -31,6 +31,8 @@ EVERY = 3600.0
 #: The most one look reads with a model, and the characters of each it is shown.
 MOST = 600
 SHOWN = 7_000
+#: And of one the first reading was not sure of.
+WHOLE = 80_000
 #: Words that make something worth reading, as PostgreSQL's own patterns; English and Bulgarian.
 WORDS = (r"\m(psycho-?)?therap(y|ist|ists|ies|eutic)\M|\mpsycho(logist|analy\w*|logical)\M|\mcounsell?(ing|or)\M|\mshrink\M|"
          r"(психо)?терап(ия|ията|евт\w*|ии)|психолог\w*|психоанали\w*|психиат\w*")
@@ -38,7 +40,7 @@ WORDS = (r"\m(psycho-?)?therap(y|ist|ists|ies|eutic)\M|\mpsycho(logist|analy\w*|
 NEAR = ("what I talked about with my therapist", "notes from a therapy session", "a pattern from my childhood that I am working on",
         "какво говорихме с терапевта ми", "my fears and where they come from")
 #: Never looked at: people and appointments stay, and the rest is made by memory itself and goes with what it is made from.
-NEVER = ("person", "event", "layer", "dream", "rule", "vocabulary", "place")
+NEVER = ("person", "event", "layer", "dream", "rule", "vocabulary", "place", "topic", "thing")
 #: After the first look, work and its papers are not looked at again: they are about building, and are many.
 NOT_NEW = ("rouh-file", "rouh-card", "rouh-task", "jobs", "synapse", "rouh-rules")
 
@@ -165,11 +167,23 @@ def _judge(ds: dict, item: dict, text: str) -> str:
     from .synapse import ai, datasets, people
 
     s = datasets.settings(ds)
-    with llmlog.about(private=True, source="private"):
-        got = ai.generate(model=s.helper_model, name="private_sort", purpose="xray", owner=datasets.owner_of(ds), schema=SCHEMA,
-                          instructions=INSTRUCTIONS.format(who=people.owner_name_of(ds) or "the owner"), max_tokens=2000,
-                          text=f"KIND: {item['kind']}\nTITLE: {item.get('title') or ''}\n\n{_windows(text)}")
-    return got.get("is") if got.get("is") in ("therapy", "ordinary", "doubtful") else "doubtful"
+
+    def ask(words: str, **how) -> str:
+        with llmlog.about(private=True, source="private"):
+            got = ai.generate(name="private_sort", owner=datasets.owner_of(ds), schema=SCHEMA, max_tokens=2000,
+                              instructions=INSTRUCTIONS.format(who=people.owner_name_of(ds) or "the owner"),
+                              text=f"KIND: {item['kind']}\nTITLE: {item.get('title') or ''}\n\n{words}", **how)
+        return got.get("is") if got.get("is") in ("therapy", "ordinary", "doubtful") else "doubtful"
+
+    is_ = ask(_windows(text), model=s.helper_model, purpose="xray")
+    if is_ != "doubtful":
+        return is_
+    # Read once more, and whole, so that its owner is left only what is really doubtful. By the model that judges for
+    # memory where its plan has room; else by the first again.
+    try:
+        return ask(text[:WHOLE], model=s.judge_model, purpose="judge", use="synapse_judge")
+    except ai.PlanBusy:
+        return ask(text[:WHOLE], model=s.helper_model, purpose="xray")
 
 
 # ---- moving one ----
