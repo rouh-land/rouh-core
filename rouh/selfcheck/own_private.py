@@ -96,9 +96,10 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
             put("t2", "Therapist", "Dr Example, psychotherapist, +359 2 000 0000, Tuesdays at ten.")
             put("t3", "A walk", "We spoke of therapy and perhaps of more.")
             put("chat:c1", "A talk", f"Therapy today: my therapist said to name the {RARE}.", source="rouh-chat", kind="doc")
+            put("chat:c1:said:9", "", f"it was the {RARE} again", source="rouh-chat", kind="chat_turn")   # kept one by one: goes with its chat
             got = mv.look(memory, row, whole=True)
             expect((got["moved"], got["doubtful"], got["stays"], got["failed"]) == (2, 1, 1, 0), f"the earlier material was sorted wrongly: {got}")
-            left = db.row("SELECT array_agg(source_key ORDER BY source_key) AS k FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NULL AND kind = 'note'", (memory["id"],))
+            left = db.row("SELECT array_agg(source_key ORDER BY source_key) AS k FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NULL AND kind IN ('note', 'doc', 'chat_turn')", (memory["id"],))
             expect(left["k"] == ["t2", "t3"], f"what stays in ordinary memory is {left}")
             expect(not ingest.store(memory, {"kind": "note", "title": "again", "text": f"The {RARE} again", "source": "lab", "source_key": "t1"})["ok"]
                    and not put("chat:c1:said:77", "", f"and the {RARE} once more", source="rouh-chat", kind="chat_turn")["ok"],
@@ -131,7 +132,7 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
                         "SELECT n_live_tup FROM pg_stat_user_tables WHERE relname = 'private_item'", "SELECT most_common_vals FROM pg_stats WHERE tablename = 'private_' || 'item'"):
                 expect(refused(sql), f"a job's query reads a private part of memory: {sql}")
             expect(db_read.run("SELECT count(*) FROM synapse.item WHERE kind = 'dream'")["rows"], "an ordinary query is refused")
-            expect(not [t for t in table_sizes.measure(200)["tables"] if "private_" in t["table"] or t["table"].startswith("dream")], "the sizes of private tables are told")
+            expect(not [t for t in table_sizes.measure(200)["tables"] if db_read.PRIVATE.fullmatch(t["table"])], "the sizes of private tables are told")
             # A dream: what was said about it comes in, and leaves when it is locked.
             ds.write(me, "P" * 22, {"date": "2026-12-30", "words": "A river.", "title": ""})
             pm.exploration(me, "P" * 22, f"I said: the river is the {RARE}.\n\nConcluded: let it pass.")
