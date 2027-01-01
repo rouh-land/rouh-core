@@ -134,6 +134,10 @@ class Runs(RunLaunching, RunLanding, RunEnding, RunMessages, RunHooks, RunRecove
         self._last_instructions = ""
         self._tasks: set[asyncio.Task] = set()
         self._launching: set[str] = set()
+        #: The runs being started that have reached their terminal, and the checkout each was given
+        #: (`run_launching.py`, ``_start_one``): what a new try must not do again.
+        self._given_terminal: set[str] = set()
+        self._set_up: dict[str, dict[str, Any]] = {}
         #: Each open run of Codex's session file, read for turns that failed
         #: (billing.Watcher): Codex sends no hook when one does.
         self.watchers: dict[str, billing.Watcher] = {}

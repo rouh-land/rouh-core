@@ -235,6 +235,12 @@ def a_start_is_said_only_once_seen() -> None:
         cut = look({"state": "failed", "ended_why": "DocumentsError: worktree-add said nothing (exit -15): "})
         expect("Error" not in cut.why and "exit" not in cut.why, f"the reason is not in plain words: {cut.why!r}")
 
+        # What is handed to a repair: Rouh's own machinery failing, never a restart or a sign-in that is missing.
+        for why, ours in (("DocumentsError: could not make the run's checkout: fatal: git reset took longer than 900 seconds", True),
+                          ("DocumentsError: worktree-add said nothing (exit -15): ", False),
+                          ("RunError: Codex is not signed in", False)):
+            expect(start_check.machinery(why) is ours, f"{why!r} is {'not ' if ours else ''}handed to a repair")
+
         taken = Program(lost=1, kept=True)
         got = asyncio.run(starting._asked_once(taken, {"title": "Four stories"}))
         expect(got == {"run": "bbbb2222"} and taken.starts == 1, f"a start whose answer was lost was asked twice: {got}")

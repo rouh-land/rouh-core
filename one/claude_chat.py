@@ -888,7 +888,7 @@ class ReadingView:
                     await asyncio.to_thread(_rmtree, self.path)
                 await self._git("worktree", "prune", cwd=repo)
                 code, said = await self._git("worktree", "add", "-q", "--detach", str(self.path),
-                                             f"origin/{target}", cwd=repo)
+                                             f"origin/{target}", cwd=repo, timeout=900)
                 if code:
                     with contextlib.suppress(Exception):
                         await self._git("worktree", "remove", "--force", str(self.path), cwd=repo)

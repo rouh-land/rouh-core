@@ -196,10 +196,18 @@ def _clean_env(extra: dict | None = None) -> dict:
     return _agent_environment._clean_env(extra, sys.modules[__name__])
 
 
-def _git(*args: str, cwd: str | None = None, timeout: float = 120.0) -> tuple[int, str, str]:
+def _git(*args: str, cwd: str | None = None, timeout: float = 120.0, **how) -> tuple[int, str, str]:
     proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True,
-                          timeout=timeout, env=_clean_env({"GIT_TERMINAL_PROMPT": "0"}))
+                          timeout=timeout, env=_clean_env({"GIT_TERMINAL_PROMPT": "0"}), **how)
     return proc.returncode, proc.stdout, proc.stderr
+
+
+def _git_in_time(*args: str, timeout: float = 120.0, **how) -> tuple[int, str, str]:
+    """``_git``, where running out of time is an answer like any other failure: 124, and what was slow."""
+    try:
+        return _git(*args, timeout=timeout, **how)
+    except subprocess.TimeoutExpired:
+        return 124, "", f"fatal: git {args[0]} took longer than {timeout:.0f} seconds"
 
 
 def _inside(path: str, root: str) -> bool:
@@ -234,7 +242,7 @@ def _where_from(repo: str) -> tuple[str, str]:
 
 
 @contextlib.contextmanager
-def _repo_lock(repo: str):
+def _repo_lock(repo: str, name: str = "one-checkouts.lock"):
     """One change at a time to a repository's shared records.
 
     A new checkout writes its branch's upstream into the repository's own
@@ -246,7 +254,7 @@ def _repo_lock(repo: str):
     if code:
         yield
         return
-    with open(os.path.join(gitdir.strip(), "one-checkouts.lock"), "a") as fh:
+    with open(os.path.join(gitdir.strip(), name), "a") as fh:
         fcntl.flock(fh, fcntl.LOCK_EX)
         yield
 
@@ -268,38 +276,102 @@ def worktree_add(args) -> int:
     if not _inside(args.path, args.runs):
         return _out({"ok": False, "reason": f"{args.path} is not inside {args.runs}"})
     if args.fetch:
-        rc, _, err = _git("fetch", "-q", "origin", cwd=args.repo)
+        rc, _, err = _git_in_time("fetch", "-q", "origin", cwd=args.repo)
         if rc != 0:
-            # Not fatal: the base may still be there from the last fetch.
+            # Not fatal, a fetch that took too long included: the base may still be there from the last fetch.
             sys.stderr.write(f"fetch failed: {err.strip()}\n")
     if args.base == "auto":
         target, flow = _where_from(args.repo)
         base = f"origin/{target}"
     else:
         target, flow, base = args.base.split("/", 1)[-1], "main", args.base
-    # A folder already there that is no checkout: what the program kept for a run whose checkout was
-    # taken away, such as a picture sent with the message that carries it on. Git makes no checkout
-    # over it, so it steps aside and comes back inside the checkout.
-    aside = _step_aside(args.path, args.runs)
-    with _repo_lock(args.repo):
-        had = _git("rev-parse", "--verify", "-q", f"refs/heads/{args.branch}", cwd=args.repo)[0] == 0
-        rc, _, err = _git("worktree", "add", "-q", "-b", args.branch, args.path, base, cwd=args.repo)
-        if rc != 0 and not had:
-            # A checkout that failed half way (a full disk, 5 December 2026) leaves its new branch, and
-            # often its half-written folder: both go, so the next try makes the same checkout again rather
-            # than one beside it, and the half-written copy does not hold the disk.
-            if os.path.isdir(args.path) and _a_run_folder(args.path, args.runs):
-                _git("worktree", "remove", "--force", args.path, cwd=args.repo)
-                shutil.rmtree(args.path, ignore_errors=True)
-            _git("worktree", "prune", cwd=args.repo)
-            _git("branch", "-D", args.branch, cwd=args.repo)
-    if aside:
-        _bring_back(aside, args.path)
-    if rc != 0:
-        return _out({"ok": False, "reason": _said(err)})
+    with _repo_lock(args.repo, "one-filling.lock"):
+        # One checkout is filled at a time: two at once share the disk and each takes twice as long.
+        _clear_half_made(args)
+        # A folder already there that is no checkout: what the program kept for a run whose checkout was
+        # taken away, such as a picture sent with the message that carries it on. Git makes no checkout
+        # over it, so it steps aside and comes back inside the checkout.
+        aside = _step_aside(args.path, args.runs)
+        why = _new_checkout(args, base)
+        if aside:
+            _bring_back(aside, args.path)
+    if why:
+        return _out({"ok": False, "reason": why})
     rc, sha, _ = _git("rev-parse", "HEAD", cwd=args.path)
     return _out({"ok": True, "path": args.path, "branch": args.branch, "base_sha": sha.strip(),
                  "target": target, "flow": flow})
+
+
+#: The longest git may take to write a checkout's files, in seconds. A limit against a git that hangs,
+#: never one a slow disk reaches: the workspace is 28,000 files and 1.8 GB, 8 seconds on a quiet disk and
+#: a minute or two on a busy one. Until 1 January 2027 it was the 120 seconds of every other git command,
+#: and runs 9ea23fa9, e7ddb7c0 and 07aab80c were killed there with nearly every file written.
+FILL_LIMIT = 900.0
+
+#: In a checkout's own folder of the repository's records while its files are being written. What still
+#: has it was cut off half way and never given to anybody.
+HALF_MADE = "one-half-made"
+
+
+def _die_with_parent() -> None:
+    """Ask the kernel to end this process with the one that started it (Linux only), so a git whose
+    asuser.py was killed does not go on writing a checkout that is being made again."""
+    with contextlib.suppress(Exception):
+        import ctypes
+
+        ctypes.CDLL(None).prctl(1, 9)  # PR_SET_PDEATHSIG, SIGKILL
+
+
+def _new_checkout(args, base: str) -> str:
+    """Make the checkout and its branch: "" when it is whole, else why not, with nothing left behind.
+
+    In the two steps ``git worktree add`` has itself, so that only the first, a moment long, holds the
+    repository's records, and the second is a git of ours that ends when it is told to: killed at its
+    limit, ``git worktree add`` left the git it had started for the files writing on by itself."""
+    with _repo_lock(args.repo):
+        had = _git("rev-parse", "--verify", "-q", f"refs/heads/{args.branch}", cwd=args.repo)[0] == 0
+        rc, _, err = _git_in_time("worktree", "add", "-q", "--no-checkout", "-b", args.branch, args.path,
+                                  base, cwd=args.repo)
+        if rc == 0:
+            _half_made_mark(args.path).touch()
+    if rc == 0:
+        rc, _, err = _git_in_time("reset", "-q", "--hard", "--no-recurse-submodules", cwd=args.path,
+                                  timeout=FILL_LIMIT, preexec_fn=_die_with_parent)
+        if rc == 0:
+            _half_made_mark(args.path).unlink()
+            return ""
+    elif had or "already exists" in err or "already registered" in err:
+        return _said(err)  # the folder or the branch is somebody's: nothing of it is ours to clear
+    # A checkout that failed half way (a full disk, 5 December 2026) leaves its new branch, and
+    # often its half-written folder: both go, so the next try makes the same checkout again rather
+    # than one beside it, and the half-written copy does not hold the disk.
+    _take_away(args)
+    return _said(err) or "git did not say why"
+
+
+def _half_made_mark(path: str) -> Path:
+    """Where ``HALF_MADE`` is for this checkout, whether or not it is there."""
+    rc, gitdir, _ = _git("rev-parse", "--absolute-git-dir", cwd=path)
+    return Path(gitdir.strip() if rc == 0 else path) / HALF_MADE
+
+
+def _clear_half_made(args) -> None:
+    """Take away what an earlier try at this same checkout left when it was cut off. Called with the
+    filling lock held, so a try still at work is never taken for one that was cut off."""
+    if os.path.isfile(os.path.join(args.path, ".git")) and _half_made_mark(args.path).exists():
+        _take_away(args)
+
+
+def _take_away(args) -> None:
+    """This checkout and its branch, half made or not registered at all, gone."""
+    with _repo_lock(args.repo):
+        if os.path.isdir(args.path) and _a_run_folder(args.path, args.runs):
+            # Forced twice: one cut off inside ``worktree add`` is still locked.
+            _git_in_time("worktree", "remove", "--force", "--force", args.path, cwd=args.repo,
+                         timeout=FILL_LIMIT)
+            shutil.rmtree(args.path, ignore_errors=True)
+        _git("worktree", "prune", cwd=args.repo)
+        _git("branch", "-D", args.branch, cwd=args.repo)
 
 
 def _step_aside(path: str, runs: str) -> str:

@@ -257,7 +257,9 @@ class Documents:
             base = "auto" if sp.target == "auto" else f"origin/{sp.target}"
         return await self.call("worktree-add", "--repo", sp.repo or "", "--path", path,
                                "--branch", branch, "--base", base, "--runs", sp.runs, "--fetch",
-                               user=sp.user)
+                               # It waits its turn behind other checkouts, and has its own limit
+                               # for the files (`asuser.FILL_LIMIT`).
+                               user=sp.user, timeout=1900.0)
 
     async def _hide_own_files(self, sp: Space, path: str) -> None:
         """Keep the run's brief and hook settings out of git, whatever the run commits.
@@ -424,7 +426,8 @@ class Documents:
         """Take a run's checkout, and its branch, away."""
         sp = self._sp(space)
         return await self.call("worktree-remove", "--repo", sp.repo or "", "--path", path,
-                               "--branch", branch or "", "--runs", sp.runs, user=sp.user)
+                               "--branch", branch or "", "--runs", sp.runs, user=sp.user,
+                               timeout=900.0)
 
     async def remove_folder(self, path: str, *, space: str) -> dict[str, Any]:
         """Take a run's own folder away, when it is not a checkout; never anyone else's."""

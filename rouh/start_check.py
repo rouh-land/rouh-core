@@ -130,6 +130,14 @@ def why_words(why: str) -> str:
     return said[:400]
 
 
+def machinery(why: str) -> bool:
+    """Whether a run did not start because something of Rouh's own failed while it was set up, and went
+    on failing when it was tried again (`one/run_launching.py`, ``_start_one``). Not a restart, and not
+    the program's own no (``RunError``): a sign-in or a key that is missing is not a repair."""
+    said = str(why or "")
+    return bool(_RAW.match(said)) and not said.lstrip().startswith(("RunError", "CutOff")) and not _CUT.search(said)
+
+
 def ended_why(run: dict) -> Any:
     """A run's ``ended_why`` as its row says it: in plain words when it never started."""
     why = run.get("ended_why")

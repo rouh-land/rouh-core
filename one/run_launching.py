@@ -18,12 +18,13 @@ import logging
 import os
 import pwd
 import secrets
+import time
 import uuid
 from pathlib import Path
 from typing import Any
 
 from . import agents, billing, codex_signin, codexhome, sealed, subscriptions
-from .documents import CutOff
+from .documents import CutOff, DocumentsError
 from .run_words import RunError
 from .views import ENDED
 
@@ -67,16 +68,25 @@ class RunLaunching:
 
     # -- starting ----------------------------------------------------------------------
 
-    #: How long to wait before each new try at a start a signal cut off, in seconds. Longer in all than
-    #: this program takes to notice it is being stopped, so a restart finds the run still queued.
+    #: How long to wait before each new try at a start that failed while the run was being set up, in
+    #: seconds. Longer in all than this program takes to notice it is being stopped, so a restart finds
+    #: the run still queued.
     START_AGAIN = (3.0, 10.0, 20.0)
+    #: No new try once this long has gone by since the first, in seconds: the person is told instead.
+    START_AGAIN_FOR = 20 * 60.0
 
     def launching(self, run_id: str) -> bool:
         return run_id in self._launching
 
     async def _start_one(self, run_id: str, **how: Any) -> bool:
-        """One run started, tried again when a signal cut its preparing off. False when this program
+        """One run started, tried again when setting it up failed. False when this program
         is going away, and the run is left as it is for the next one to start.
+
+        Tried again: a signal that cut the setting up off, and, since 1 January 2027, anything of this
+        machine's that failed before the run had its terminal (a checkout, a file, a process that could
+        not be started). Nothing was done by then, so nothing can be done twice. Until that day run
+        07aab80c, whose checkout a busy disk made slow, waited for the person to type "Try again".
+        Not tried again: a ``RunError``, which is this program's own no and would be the same no.
 
         On 25, 30 and 31 December 2026 four jobs were lost here: a deploy restarted the program while
         ``worktree-add`` was making their checkout, the signal ended that first, and what was
@@ -84,8 +94,10 @@ class RunLaunching:
         was said to have ended is started by the scheduler, or carried on (`adopt_all`), as it
         comes back.
         """
+        since = time.monotonic()
         for wait in (*self.START_AGAIN, None):
             run = self._run(run_id)
+            self._given_terminal.discard(run_id)
             try:
                 if run["kind"] == "shell":
                     await self._launch_shell(run)
@@ -93,9 +105,14 @@ class RunLaunching:
                     await self._launch_agent(run, **how)
                 return True
             except Exception as exc:
-                if not self.p.going and (wait is None or not isinstance(exc, CutOff)):
+                again = (isinstance(exc, (DocumentsError, OSError)) and wait is not None
+                         and run_id not in self._given_terminal and run_id not in self.stopping
+                         and time.monotonic() - since < self.START_AGAIN_FOR)
+                if not self.p.going and not again:
                     raise
-                log.warning("run %s was cut off while it was being started (%s)", run_id, exc)
+                log.warning("run %s was %s while it was being started (%s)%s", run_id,
+                            "cut off" if isinstance(exc, CutOff) else "stopped by a failure", exc,
+                            "" if self.p.going else f": trying again in {wait:.0f} s")
             if not self.p.going:
                 await asyncio.sleep(wait or 0)
             if self.p.going:
@@ -124,7 +141,8 @@ class RunLaunching:
                                   codex_session=codex_session, fresh=fresh)
         except Exception as exc:
             log.exception("run %s could not start", run_id)
-            self.list.append("run.ended", run=run_id, body={
+            stopped = self.stopping.pop(run_id, None)
+            self.list.append("run.ended", run=run_id, body={"how": stopped, "code": None} if stopped else {
                 # ``ok`` false is what has Rouh say it in the chat that asked (`rouh/one_jobs.py`,
                 # ``cut_short``). Until 31 December 2026 it was left out here, and every start that
                 # failed was a silence.
@@ -133,9 +151,23 @@ class RunLaunching:
             run = self.views.runs.get(run_id)
             if run is not None:
                 await self._shred_boxes(run)
+                await self._drop_unused(run)
             self.p.scheduler.wake()
         finally:
             self._launching.discard(run_id)
+            self._given_terminal.discard(run_id)
+            self._set_up.pop(run_id, None)
+
+    async def _drop_unused(self, run: dict[str, Any]) -> None:
+        """Take away the checkout made for a run that then never started. The run has no record of it,
+        so nothing else would, and nobody ever worked in it. Never raises."""
+        made = self._set_up.get(run["id"])
+        if not made or not made.get("repo") or run.get("cwd") or run["id"] in self._given_terminal:
+            return
+        try:
+            await self.docs.remove(made["cwd"], made.get("branch"), space=run["space"])
+        except Exception as exc:  # noqa: BLE001 - it only holds disk
+            log.warning("run %s: its unused checkout could not be removed (%s)", run["id"], exc)
 
     async def _never_saved(self, run: dict[str, Any], engine: str, cwd: str) -> bool:
         """Whether a run of Claude Code being carried on has no conversation to carry on.
@@ -180,6 +212,10 @@ class RunLaunching:
             return {"cwd": cwd, "branch": run.get("branch"), "repo": run.get("repo"),
                     "target": run.get("target"), "flow": run.get("flow"), "own": own,
                     "base_sha": run.get("base_sha")}
+        made = self._set_up.get(run["id"])
+        if made and os.path.isdir(made["cwd"]):
+            # The last try made it, and failed at something after it.
+            return dict(made)
         got = await self.docs.make_checkout(run["id"], run["title"], run["space"], again=run)
         where = {name: got.get(name)
                  for name in ("cwd", "branch", "repo", "target", "flow", "own", "base_sha")}
@@ -188,7 +224,8 @@ class RunLaunching:
             # conversation is Claude Code's own and carries on; the files
             # start again from where its work was saved.
             self.list.append("run.checkout", run=run["id"], body=where)
-            return {**where, "again": True}
+            where["again"] = True
+        self._set_up[run["id"]] = dict(where)
         return where
 
     async def _launch_agent(self, run: dict[str, Any], *, resume: bool, prompt: str | None,
@@ -352,6 +389,9 @@ class RunLaunching:
         got = await asyncio.to_thread(agents.collect_boxes, self.s.rouh_url, key=key, run_id=run_id)
         try:
             written = await self.docs.put_secrets(cwd, got, space=run["space"])
+        except DocumentsError as exc:
+            # Not tried again: Rouh gives a box out once, and its key is used.
+            raise RunError(str(exc)) from None
         finally:
             got.clear()
         self.list.append("run.boxes", run=run_id, body={
@@ -490,6 +530,7 @@ class RunLaunching:
                                                       hardware=hardware))
 
     async def _hold(self, run_id: str, argv: list[str]) -> None:
+        self._given_terminal.add(run_id)  # from here on it may be at work: never started a second time
         most = self.p.scheduler.run_memory_max()
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": os.environ.get("HOME", "/"),
                "LANG": "C.UTF-8", "TERM": "xterm-256color",

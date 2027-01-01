@@ -22,6 +22,7 @@ scan at GitHub had failed for 19 days with nothing reading it. This module is th
 - ``fleet:<change or release>``: an update that did not go in on other people's Rouhs, as they said it to
   rouh.land (`fleet_updates`, which holds every word of it to a fixed form).
 - ``doctor:<id>``: the protected core put Rouh's code back (`codechanges`), handed over with `once`.
+- ``start:jobs``: a job could not be set up though it was tried again (`one_jobs`), handed over the same way.
 
 **One job for one problem.** A problem is a row of ``self-repair.json`` in the data folder, by its key.
 Whoever notices it - this look, the morning's check, a heartbeat, a night's run - it is the same row,
@@ -698,6 +699,7 @@ DONE = {
              "those Rouhs run it, and tells ‹him›. " + URGENT,
     "doctor": "The change that was put back is on main and not running. Find out why it did not start or did not hold, repair it and land the repair, so that "
               "what runs and what is on main are the same again.",
+    "start": "Find what stops a job from being set up (one/run_launching.py, one/documents.py, one/asuser.py), and see a job start after your repair.",
 }
 
 
@@ -718,6 +720,7 @@ def short_title(p: dict) -> str:
     kind, _, name = p["key"].partition(":")
     return TITLE + {"release": "new versions of Rouh cannot go out", "base": "the nightly base image",
                     "workflow": f"the check {name}", "doctor": "a change that was put back",
+                    "start": "jobs that cannot start",
                     "fleet": f"an update that fails on other Rouhs ({name})"}.get(kind, name.replace("_", " "))
 
 

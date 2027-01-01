@@ -52,7 +52,7 @@ import logging
 import re
 from typing import Awaitable, Callable
 
-from . import browser_handoff, outbox, plain_report, run_report, runs, start_check, task_origin
+from . import browser_handoff, outbox, plain_report, run_report, runs, self_repair, start_check, task_origin
 from .assistant_job import (Lander, WorkspaceCopy, answer_from, fingerprint,
                             pick_page, saved_files, summary_from)
 from .memory import answering_in
@@ -1112,6 +1112,13 @@ class OneLander(Lander):
                     f"{stopped}")
         else:
             said = f"Nothing was changed. {stopped}"
+        if fresh and start_check.machinery(str(body.get("why") or "")):
+            await asyncio.to_thread(
+                self_repair.once, "start:jobs", name="jobs that cannot start",
+                what="a job could not be set up, though Rouh tried several times",
+                # Where to read the reason, and not the reason: git's words can hold the names of files.
+                facts=[f"Run {run_id} failed to start. Its own record (one_runs) and the worker's log say why."],
+                good="Jobs start again", link=f"/run/{run_id}")
         said += " Ask again to try it once more." if fresh else " Ask again to start it over."
         blocks = [{"block": "text", "text": said}]
         card_id = await self._card(f"{'Did not start' if fresh else 'Stopped'}: {title}", blocks,
