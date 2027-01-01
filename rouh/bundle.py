@@ -101,8 +101,9 @@ SKIP_INSIDE = ("code-update/master.git", "code-update/work", "code-update/backup
 #: an update set aside beside it, a landing's clone: about 5 GB of a copy until task 225, gap G10),
 #: SQLite from before PostgreSQL, the logs, the weekly copy's own work, and what only a file system makes.
 #: And the dream journal's two keys, which are in no copy on purpose (`rouh/dream_journal.py`, PIN_KEY, and
-#: `rouh/dream_recovery.py`, SPARE_KEY).
-SKIP = ("secret.key", "django-secret.key", "dream-pin.key", "dream-pin.key.*", "dream-spare.key", "dream-spare.key.*", "workspace-saves", "workspace-saves.*", "landing-*", "rouh.sqlite3*",
+#: `rouh/dream_recovery.py`, SPARE_KEY). And what was uploaded from Notion (`rouh/notion_store.py`, FOLDER), so that
+#: deleting it is the end of it: its owner has the file.
+SKIP = ("secret.key", "django-secret.key", "dream-pin.key", "dream-pin.key.*", "dream-spare.key", "dream-spare.key.*", "notion-imports", "workspace-saves", "workspace-saves.*", "landing-*", "rouh.sqlite3*",
         "jarvis.sqlite3*", "logs", "offsite", "lost+found")
 #: Never in the settings the copy carries: the copy's own lock and the bucket's keys (a restore is
 #: given them again, and writes them in), and the keys that have places of their own in the copy.

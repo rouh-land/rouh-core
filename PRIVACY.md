@@ -19,6 +19,7 @@ Paths are for the container install (`deploy/stack/compose.yml`); a Rouh run str
 | Uploaded files and their versions | `/run/one/files` on `one-run` (`rouh/filestore.py`) |
 | Runs of Claude Code and Codex | the worker's home, `worker-home`: checkouts, run logs, and the tools' own transcripts (`~/.claude/projects`, `~/.codex/sessions`) |
 | Nightly database copies | `backups`, made with `pg_dump` by `guard/bin/rouh-backup` |
+| An export from Notion | encrypted in `notion-imports` in the data folder, in no backup, no memory and no chat; the intimate pages, and the original file, sealed to the dream journal's lock (`rouh/notion_import.py`) |
 | The browser | no volume; its profile is temporary, and saved logins are sealed rows of `browser_logins` |
 
 **Sealed:** connection secrets, provider keys and browser logins are encrypted with Fernet (`rouh/encryption.py`), with a key made once at `/keys/encryption.key` on `keys`, readable by the `rouh` user alone. **Not sealed one by one:** chats, memory, the copies above, the logs and the nightly dumps (file permissions 0600). Whoever can read this machine's disk can read them, so encrypt the disk.

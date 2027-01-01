@@ -71,7 +71,7 @@ from rouh.web import call_detail as call_detail_web
 from rouh.web import reply_timeline as reply_timeline_web
 from rouh.web import (apple, assets, auth, boxes, brief, changes as changes_web, clock, cloudflare, comments, control,
                       decisions, defaults,
-                      definitions, dream_journal as dream_journal_web,
+                      definitions, dream_journal as dream_journal_web, notion_import as notion_import_web,
                       chief_of_staff,
                       draftedits,
                       evolution as evolution_web, incubator as incubator_web, robotchat as robotchat_web, nightly_run as nightly_run_web, builtforyou as builtforyou_web, trials as trials_web, feedback as feedback_web, everychange as everychange_web, genelog as genelog_web, genepool as genepool_web, genes as genes_web,
@@ -1005,6 +1005,20 @@ urlpatterns = [
     path("api/dream-journal/back/challenge", dream_journal_web.back_challenge),
     path("api/dream-journal/back/prove", dream_journal_web.back_prove),
     path("api/dream-journal/erase", dream_journal_web.erase),
+    path("api/notion-import/page", notion_import_web.page),
+    path("api/notion-import/state", notion_import_web.state),
+    path("api/notion-import/items", notion_import_web.items),
+    path("api/notion-import/problems", notion_import_web.problems),
+    path("api/notion-import/locked", notion_import_web.locked),
+    path("api/notion-import/keys", notion_import_web.keys),
+    path("api/notion-import/begin", notion_import_web.begin),
+    path("api/notion-import/part", notion_import_web.part),
+    path("api/notion-import/finish", notion_import_web.finish),
+    path("api/notion-import/move", notion_import_web.move),
+    path("api/notion-import/undo", notion_import_web.undo),
+    path("api/notion-import/lock", notion_import_web.lock),
+    path("api/notion-import/free", notion_import_web.free),
+    path("api/notion-import/delete", notion_import_web.delete),
     # The watch list: the films and shows the person keeps (`rouh/web/watchlist.py`).
     path("api/watch", watchlist_web.listing),
     path("api/watch/search", watchlist_web.search),
@@ -1385,6 +1399,7 @@ urlpatterns = [
     path(addressing.HOME.lstrip("/"), views.index),
     path(addressing.MUSIC.lstrip("/"), views.index),
     path(addressing.DREAM_JOURNAL.lstrip("/"), views.index),
+    path(addressing.NOTION.lstrip("/"), views.index),
     # Rmail, and every list, conversation and sender in it, which its page reads out of the address.
     re_path(r"^" + addressing.RMAIL.lstrip("/") + r"(?:/(?P<rest>[a-z-]{1,20}(?:/.{0,400})?))?$", views.index),
     # Birthdays and name days, one person's day, and who Rouh writes for (`rouh/greetings.py`).

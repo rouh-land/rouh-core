@@ -5109,6 +5109,18 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
       <div id="dreamBody" class="dream-body" aria-busy="false"></div>
     </article>
 
+    {% comment %} Import from Notion (`rouh/notion_import.py`), at `/notion`: a frame with a document of its own, as the
+         dream journal is above, put in and taken out by `notionLook` in app/runs.js. {% endcomment %}
+    <article id="notionView" class="canvas-layer settings-view clock-view notion-view" hidden
+             tabindex="-1" aria-label="Import from Notion">
+      <div class="run-head">
+        <div class="run-heading">
+          <h3>Import from Notion</h3>
+        </div>
+      </div>
+      <div id="notionBody" class="dream-body" aria-busy="false"></div>
+    </article>
+
     {% comment %} Birthdays and name days (`greetingspage.js`, `rouh/greetings.py`): a ready message for each person
          who matters, at `/birthdays`, one person's day at `/birthdays/<n>` and who Rouh writes for at
          `/birthdays/people`. {% endcomment %}

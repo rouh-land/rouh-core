@@ -15,7 +15,7 @@ import { CARDVIEW, cardViewing, clearTheCards, standingDown, WORKSPACE_ROUTE } f
 import { JOBVIEW, jobViewing, taskRecs, webOpen, webViewing } from 'app/tasks.js';
 import { BRIEF, briefOpen, briefViewing, CANVAS, canvasDoc, controlOpen, controlViewing, CRUMB_HOME,
   WORK, workOpen, workViewing, DECIDE, decisionsOpen, decisionsViewing, ACTS, actionsOpen, actionsViewing, HOLD, handholdingAddress, handholdingOpen, handholdingViewing, receiptsOpen, appsAddress, appsOpen, appsViewing,
-  receiptsViewing, homeOpen, homeViewing, musicOpen, musicViewing, dreamOpen, dreamViewing, ideasAddress, ideasOpen, ideasViewing, greetingsAddress, greetingsOpen, greetingsViewing, rmlAddress, rmlOpen, rmlViewing, APPROVALS, approvalsOpen, approvalsViewing, SOURCES, sourcesOpen, sourcesViewing, LIVE, liveOpen, liveViewing, THOUGHTS, thoughtsOpen, thoughtsViewing,
+  receiptsViewing, homeOpen, homeViewing, musicOpen, musicViewing, dreamOpen, dreamViewing, notionOpen, notionViewing, ideasAddress, ideasOpen, ideasViewing, greetingsAddress, greetingsOpen, greetingsViewing, rmlAddress, rmlOpen, rmlViewing, APPROVALS, approvalsOpen, approvalsViewing, SOURCES, sourcesOpen, sourcesViewing, LIVE, liveOpen, liveViewing, THOUGHTS, thoughtsOpen, thoughtsViewing,
   NOTIFS, notificationsOpen, notificationsViewing,
   EVO, evolutionOpen, evolutionViewing,
   BOX, boxOpen, boxViewing,
@@ -236,6 +236,8 @@ var ADDR_HOME = '/home';
 var ADDR_MUSIC = '/music';
 //: The dream journal (`addressing.DREAM_JOURNAL`). Which of its views is open is never in the address.
 var ADDR_DREAM = '/dream-journal';
+//: Import from Notion (`addressing.NOTION`). Nothing of what is open there is ever in the address.
+var ADDR_NOTION = '/notion';
 //: Ideas, things Rouh can do for the person, and one idea's sheet (`addressing.IDEAS`).
 var ADDR_IDEAS = '/ideas';
 //: Birthdays and name days, one day, and who Rouh writes for (`addressing.BIRTHDAYS`).
@@ -424,6 +426,9 @@ function addrReadPlace(path, query) {
   }
   if (parts.length === 1 && '/' + parts[0] === ADDR_DREAM) {
     return { kind: '', id: '', chat: chat, dream: true };
+  }
+  if (parts.length === 1 && '/' + parts[0] === ADDR_NOTION) {
+    return { kind: '', id: '', chat: chat, notion: true };
   }
   if (parts.length === 1 && '/' + parts[0] === ADDR_MUSIC) {
     return { kind: '', id: '', chat: chat, music: true };
@@ -684,6 +689,7 @@ function addrOnCanvas() {
   if (homeViewing()) return ADDR_HOME;
   if (musicViewing()) return ADDR_MUSIC;
   if (dreamViewing()) return ADDR_DREAM;
+  if (notionViewing()) return ADDR_NOTION;
   if (ideasViewing()) return ideasAddress();
   if (greetingsViewing()) return greetingsAddress();
   if (rmlViewing()) return rmlAddress();
@@ -933,6 +939,7 @@ function addrName() {
   if (homeViewing()) return 'Home automations';
   if (musicViewing()) return 'Music';
   if (dreamViewing()) return 'Dream journal';
+  if (notionViewing()) return 'Import from Notion';
   if (ideasViewing()) return 'Ideas';
   if (greetingsViewing()) return 'Birthdays and name days';
   if (rmlViewing()) return 'Rmail';
@@ -1007,7 +1014,7 @@ var FACE_STATE = /** @type {Record<string, string>} */ ({ working: 'Working', ne
 var FACE_ICON = /** @type {Record<string, string>} */ ({ chat: '💬', task: '📋', step: '📄', project: '📁',
   tasks: '🗂️', run: '⚙️', artifact: '🗒️', browser: '🌐', clockwork: '⏰', goals: '🎯', control: '🕘',
   synapse: '🧠', metabolism: '🏃', brief: '☀️', quests: '🗺️', decisions: '⚖️', actions: '🙋', guide: '🧭',
-  receipts: '🧾', apps: '🧩', home: '🏠', music: '🎵', 'dream-journal': '🌙', ideas: '💡', birthdays: '🎂', rmail: '📬', rules: '📜', 'agent-instructions': '📜', mail: '✉️',
+  receipts: '🧾', apps: '🧩', home: '🏠', music: '🎵', 'dream-journal': '🌙', notion: '📥', ideas: '💡', birthdays: '🎂', rmail: '📬', rules: '📜', 'agent-instructions': '📜', mail: '✉️',
   sources: '📚', evolution: '🧬', live: '📡', link: '📡', thoughts: '💭', notifications: '🔔', box: '🔐',
   watch: '👀', offline: '📴', settings: '⚙️', anatomy: '⚙️' });
 
@@ -1737,6 +1744,7 @@ document.addEventListener('scroll', function (e) { navScrolled(e, null); }, { ca
 document.addEventListener('load', function (e) {
   if (!(e.target instanceof HTMLIFrameElement)) return;
   var f = e.target;
+  if (f.id === 'notionFrame') return;   // nor are the titles of a Notion import anybody's to listen beside (`rouh/notion_import.py`)
   if (f.id === 'dreamFrame') return;   // the dream journal's keys and presses are its own (`rouh/dream_journal.py`)
   try {
     var w = f.contentWindow, d = f.contentDocument;
@@ -1992,6 +2000,14 @@ function addrAsk() {
     ADDR.wanted = null;
     ADDR.asked = false;
     dreamOpen();
+    if (want.chat) chatIsWanted();
+    return;
+  }
+  // And the import from Notion.
+  if (want.notion) {
+    ADDR.wanted = null;
+    ADDR.asked = false;
+    notionOpen();
     if (want.chat) chatIsWanted();
     return;
   }

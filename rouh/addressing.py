@@ -286,6 +286,8 @@ HOME = "/home"
 MUSIC = "/music"
 #: The dream journal (`rouh/dream_journal.py`): one address, and which of its views is open is never in it.
 DREAM_JOURNAL = "/dream-journal"
+#: Import from Notion (`rouh/notion_import.py`): one address, and nothing of what is open there is ever in it.
+NOTION = "/notion"
 #: Ideas (`rouh/ideas.py`, `ideaspage.js`): things Rouh can do for the person, each one press from a chat
 #: that does it. Since 19 December 2026 (task 239).
 IDEAS = "/ideas"

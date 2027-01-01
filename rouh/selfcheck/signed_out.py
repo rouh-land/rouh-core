@@ -149,7 +149,7 @@ def open_pages_have_their_files() -> None:
     # The templates drawn only for somebody signed in: Rouh's own page and the owner's other pages.
     theirs = {"index.html", "gaps.html", "mail_case.html", "mail_case_missing.html", "mail_log.html",
               "link_livepage.html", "link_space.html", "link_money.html", "projector_setup.html", "subscriptions.html",
-              "dream_journal.html"}
+              "dream_journal.html", "notion_import.html"}
     guests = {"watch_shared.html", "shared.html"}
     brings = re.compile(r"""(?:^|[\s;>])(?:import|export)\s[^'"();]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]"""
                         r"""|^\s*import\s*['"]([^'"]+)['"]""", re.M)

@@ -17561,6 +17561,89 @@ function musicMark() {
 // What `musicpage.js` is handed: closing the layer.
 window.RouhMusicHost = { close: musicClose };
 
+/* ------------------------------------------------------------------ import from Notion
+
+   The import from Notion (`rouh/notion_import.py`), at `/notion`: a document of its own in a frame, as the dream
+   journal is below and for the same reason, the titles of a life being nothing for the scripts of this page to read.
+   **Never read anything out of that frame**: what comes from it is one of a few fixed words (`rouh/selfcheck/own_notion.py`).
+
+   The frame goes when another screen takes its place, except while it says `busy`: a file of some gigabytes is on its
+   way then, so it stays, out of sight and told to lock, until it says `idle`. */
+
+var NOTION = { open: false, look: 0, slow: 0, busy: false, seen: false };
+
+function notionViewing() { return NOTION.open; }
+function notionFrame() { return /** @type {HTMLIFrameElement | null} */ ($('notionFrame')); }
+
+/** Whether the import is what the person sees. */
+function notionSeen() {
+  var view = $('notionView');
+  return NOTION.open && !view.hidden && !view.classList.contains('under') && view.getClientRects().length > 0
+    && !ORBX.open && !projectsViewing() && $('gtBoard').hidden;
+}
+
+function notionLook() {
+  var now = notionSeen(), f = notionFrame();
+  if (now && !f) {
+    f = document.createElement('iframe');
+    f.id = 'notionFrame';
+    f.setAttribute('aria-label', 'Import from Notion');
+    f.setAttribute('allow', 'publickey-credentials-get');
+    f.src = '/api/notion-import/page';
+    NOTION.busy = false;
+    $('notionBody').replaceChildren(f);
+    $('notionBody').setAttribute('aria-busy', 'true');
+    clearTimeout(NOTION.slow);
+    NOTION.slow = window.setTimeout(notionSlow, 8000);
+  } else if (!now && f) {
+    if (!NOTION.busy) { clearTimeout(NOTION.slow); f.remove(); } else if (NOTION.seen) f.contentWindow.postMessage({ type: 'rouh-notion-lock' }, location.origin);
+  }
+  NOTION.seen = now;
+  if (!NOTION.open && !notionFrame()) { clearInterval(NOTION.look); NOTION.look = 0; }
+}
+
+/** Nothing has come: Rouh is away, or this device has no connection. */
+function notionSlow() {
+  if (!notionFrame() || $('notionBody').getAttribute('aria-busy') !== 'true') return;
+  var again = el('button', 'ctl', 'Try again'), say = el('div', 'dream-slow');
+  again.type = 'button';
+  again.addEventListener('click', function () { location.reload(); });
+  say.append(el('p', '', 'This page needs a connection to Rouh to open, and there is none now.'), again);
+  $('notionBody').replaceChildren(say);
+  $('notionBody').setAttribute('aria-busy', 'false');
+  clearInterval(NOTION.look);
+  NOTION.look = 0;
+}
+
+function notionOpen() {
+  if (ORBX.open) orbExpand(false);
+  sidebarDone();
+  NOTION.open = true;
+  showLayer('notionView');
+  notionLook();
+  if (!NOTION.look) NOTION.look = window.setInterval(notionLook, 300);
+}
+
+function notionClose() {
+  if (!NOTION.open) return;
+  NOTION.open = false;
+  showLayer(null);
+  notionLook();
+}
+
+window.addEventListener('message', function (e) {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'rouh-notion') return;
+  var f = notionFrame();
+  if (!f || e.source !== f.contentWindow) return;
+  if (e.data.word === 'ready') {
+    $('notionBody').setAttribute('aria-busy', 'false');
+    if (!narrow()) f.focus();
+  } else if (e.data.word === 'busy') NOTION.busy = true;
+  else if (e.data.word === 'idle') NOTION.busy = false;
+  else if (e.data.word === 'journal') dreamOpen();
+  else if (e.data.word === 'signin') location.href = '/login?next=/notion';
+});
+
 /* ------------------------------------------------------------------ the dream journal
 
    The dream journal (`rouh/dream_journal.py`), at `/dream-journal`: dreams only the person can open. ‹owner›,
@@ -18770,7 +18853,7 @@ export { WS, crumbStepRow, APPS, chatHome, appsAddress, appsClose, appsOpen, app
   WORK, workClose, workOpen, workViewing,
   DECIDE, decisionsClose, decisionsHeard, decisionsOpen, decisionsViewing, ACTS, actionsClose, actionsOpen, actionsViewing,
   HOLD, handholdingAddress, handholdingClose, handholdingOpen, handholdingViewing,
-  receiptsClose, receiptsOpen, receiptsViewing, HOME, homeClose, homeOpen, homeViewing, MUSIC, musicClose, musicOpen, musicViewing, dreamClose, dreamOpen, dreamViewing, greetingsAddress, greetingsClose, greetingsOpen, greetingsViewing, IDEAS, ideasAddress, ideasClose, ideasOpen, ideasViewing, rmlAddress, rmlClose, rmlOpen, rmlViewing, SOURCES, sourcesClose, sourcesOpen, sourcesViewing, LIVE, liveClose, liveOpen, liveViewing,
+  receiptsClose, receiptsOpen, receiptsViewing, HOME, homeClose, homeOpen, homeViewing, MUSIC, musicClose, musicOpen, musicViewing, dreamClose, dreamOpen, dreamViewing, notionClose, notionOpen, notionViewing, greetingsAddress, greetingsClose, greetingsOpen, greetingsViewing, IDEAS, ideasAddress, ideasClose, ideasOpen, ideasViewing, rmlAddress, rmlClose, rmlOpen, rmlViewing, SOURCES, sourcesClose, sourcesOpen, sourcesViewing, LIVE, liveClose, liveOpen, liveViewing,
   APPROVALS, approvalsClose, approvalsOpen, approvalsViewing,
   EVO, evolutionClose, evolutionOpen, evolutionViewing, incubatorHeard,
   THOUGHTS, thoughtsClose, thoughtsHeard, thoughtsOpen, thoughtsShown, thoughtsViewing, settingsShown,

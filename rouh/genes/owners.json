@@ -1336,6 +1336,22 @@
     "rouh/static/boxpage.*"
    ]
   },
+  "notion-import": {
+   "files": [
+    "rouh/notion_import.py",
+    "rouh/notion_store.py",
+    "rouh/notion_reading.py",
+    "rouh/notion_sorting.py",
+    "rouh/web/notion_import.py",
+    "rouh/models/notion_import.py",
+    "rouh/migrations/0353_notion_import.py",
+    "rouh/templates/rouh/notion_import.html",
+    "rouh/static/notionimport.*",
+    "rouh/selfcheck/own_notion.py",
+    "rouh/genes/manifests/notion-import.json",
+    "designs/notion-import/**"
+   ]
+  },
   "dream-journal": {
    "files": [
     "rouh/dream_journal.py",

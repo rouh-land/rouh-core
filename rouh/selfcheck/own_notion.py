@@ -1,0 +1,103 @@
+"""Rouh's own checks of the import from Notion (`rouh/notion_import.py`): that its page can hand a title to nobody, and
+that what was uploaded is only ever kept encrypted, its intimate pages behind the dream journal's lock.
+
+`own.py` lists these checks and is what runs them; nothing here registers itself.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from . import expect
+
+STATIC = Path(__file__).resolve().parents[1] / "static"
+
+
+def notion_page_talks_only_to_itself() -> None:
+    from rouh.web import notion_import as web
+
+    said = web.policy("N", "https://rouh.example")
+    expect(said == "default-src 'none'; script-src 'nonce-N'; style-src 'nonce-N'; "
+                   "connect-src https://rouh.example/api/notion-import/ https://rouh.example/api/dream-journal/; img-src 'self' data:; "
+                   "form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
+           f"the page of an import may do more than its lock allows: {said}")
+    template = (STATIC.parent / "templates/rouh/notion_import.html").read_text()
+    expect(len(re.findall(r"<script[^>]*>", template)) == 2
+           and re.findall(r'<script nonce="{{ nonce }}" src="{% asset "([^"]+)" %}"', template) == ["dreamcrypt.js", "notionimport.js"],
+           "the page of an import runs something besides its own two scripts")
+    expect("{% include" not in template and "{% extends" not in template and "|safe" not in template,
+           "the page of an import takes in another template or unescaped markup")
+    page = (STATIC / "notionimport.js").read_text()
+    expect(page.count("fetch(") == 1, "the page of an import sends from more than its one place")
+    for way in ("sendBeacon", "XMLHttpRequest", "WebSocket", "EventSource", "BroadcastChannel", "localStorage", "sessionStorage",
+                "indexedDB", "document.title", "history.", "console.", "import(", "innerHTML", "insertAdjacentHTML", "document.body"):
+        expect(way not in page, f"the page of an import uses {way}, by which a title could leave it")
+    says = re.search(r"const SAYS = Object\.freeze\(\{\n(.*?)\n  \}\);", page, re.S)
+    expect(page.count("postMessage") == 1 and "const tell = (which) => window.parent.postMessage(SAYS[which], location.origin);" in page
+           and says and re.fullmatch(r"(?:\s*\w+: \{(?: \w+: (?:'[\w-]+'|true|false),?)+ \},?)+", says.group(1)),
+           "the frame of an import says more to the page around it than its few fixed words")
+    expect("attachShadow({ mode: 'closed' })" in page, "an import is drawn where a script of the page around it could read it")
+    host = (STATIC / "app/runs.js").read_text()
+    host = host[host.index("var NOTION = {"):host.index("var DREAM = {")]
+    expect("contentDocument" not in host and host.count("contentWindow") == 2, "Rouh's page reaches into the frame of an import")
+    expect("if (f.id === 'notionFrame') return;" in (STATIC / "app/address.js").read_text(), "Rouh's page listens inside the frame of an import")
+
+
+def notion_import_is_kept_sealed() -> None:
+    import io
+    import time
+    import zipfile
+    from types import SimpleNamespace
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from rouh import bundle, notion_store
+    from rouh import dream_journal as dj
+    from rouh import notion_import as ni
+    from rouh.models import DreamJournal, NotionImport, NotionItem
+
+    expect(notion_store.FOLDER in bundle.SKIP, "a backup would hold what was uploaded from Notion")
+    me = SimpleNamespace(user_id="check-notion", org_id="check-org", name="Checker")
+    other = SimpleNamespace(user_id="check-notion-2", org_id="check-org", name="Other")
+    zipped = io.BytesIO()
+    with zipfile.ZipFile(zipped, "w") as z:
+        z.writestr("Recipes 0123456789abcdef0123456789abcdef.md", "# Recipes\n\nbasalt soup\n")
+        z.writestr("Therapy 1123456789abcdef0123456789abcdef.md", "# Therapy\n\nobsidian words\n")
+    data = zipped.getvalue()
+    pub = dj._b64(ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
+        serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
+    uid = ""
+    try:
+        DreamJournal.objects.create(org_id=me.org_id, user_id=me.user_id, public_key=pub, proof_hash="not-a-proof", made_at=time.time())
+        uid = ni.begin(me, "check.zip", len(data))["uid"]
+        ni.put(me, uid, 0, data)
+        ni.finish(me, uid)
+        end = time.time() + 60
+        while time.time() < end and NotionImport.objects.get(uid=uid).state not in ("ready", "failed"):
+            time.sleep(.1)
+        row = NotionImport.objects.get(uid=uid)
+        expect(row.state == "ready", f"a small export was not gone through: {row.state} {row.error}")
+        expect([i["title"] for i in ni.items(me, uid)["items"]] == ["Recipes"], "a page named for therapy is listed with the open ones")
+        kept = repr(list(NotionItem.objects.filter(made_from=row).values())) + repr(NotionImport.objects.filter(uid=uid).values()[0])
+        disk = b"".join(p.read_bytes() for p in Path(notion_store.root()).rglob("*") if p.is_file())
+        for word in ("Therapy", "Recipes", "basalt", "obsidian"):
+            expect(word not in kept and word.encode() not in disk, f"something of an upload is kept in plain: {word}")
+        for ask in (lambda: ni.locked(me, "", uid), lambda: ni.locked(me, "wrong", uid)):
+            try:
+                ask()
+            except dj.Locked:
+                continue
+            expect(False, "the locked pages were given with the lock shut")
+        for ask in (lambda: ni.items(other, uid), lambda: ni.delete(other, uid)):
+            try:
+                ask()
+            except (ValueError, LookupError):
+                continue
+            expect(False, "another person reached an upload")
+        ni.delete(me, uid)
+        expect(not NotionItem.objects.filter(made_from_id=row.pk).exists() and not list(Path(notion_store.root()).glob(f"**/{uid}")), "a deleted upload is still there")
+    finally:
+        if uid and NotionImport.objects.filter(uid=uid).exists():
+            ni.delete(me, uid)
+        DreamJournal.objects.filter(org_id="check-org", user_id=me.user_id).delete()

@@ -5293,6 +5293,12 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
 html:has(#dreamFrame):has(.app.no-chat) :is(#orbCost, .help-spot-orb) { display: none !important; }
 .dream-slow { margin: 15vh auto 0; padding: 0 24px; max-width: 30em; text-align: center; color: var(--dim); }
 
+/* Import from Notion: the same frame, from edge to edge, on Rouh's own ground. */
+#notionView.notion-view { padding: 0; gap: 0; background: var(--bg); }
+#notionView > .run-head { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+#notionView > .run-head > .clear-back, #notionView .clear-where { display: none; }
+#notionView iframe { background: var(--bg); }
+
 /* The two rows' own few words at their end: the next reminder's time, how many
    goals. Quiet, because the row's name is what is read first. */
 .sb-clock { padding-top: 0; }
