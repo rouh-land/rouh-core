@@ -93,6 +93,11 @@ FIRST_WORDS = 400
 #: The kinds the model reads for itself, so a message never waits on them.
 _MODEL_READS = ("image", "pdf", "text")
 
+#: The zip Notion exports, by the name Notion gives it: somebody's whole Notion, therapy and all. Handed over in a chat
+#: or an email it is kept as a file and its words are never read out of it, so no page of it gets into search, memory
+#: or a model's message. The place for it is the private import (`rouh/notion_import.py`).
+_NOTION_EXPORT = re.compile(r"(?:^|/)Export-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}[^/]*\.zip$", re.I)
+
 #: Where `python -m rouh.extracting` is run from: the folder the package is in.
 _HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -238,6 +243,8 @@ def words_in(path: str, kind: str = "", name: str = "") -> str | None:
     (`rouh/mail_attachments.py`) alike.
     """
     name = name or os.path.basename(path)
+    if _NOTION_EXPORT.search(name) or _NOTION_EXPORT.search(path):
+        return ""
     env = {key: os.environ[key] for key in ("PATH", "LANG", "LC_ALL", "TMPDIR")
            if key in os.environ}
     env.update(PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")

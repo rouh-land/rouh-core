@@ -70,11 +70,14 @@ def notion_import_is_kept_sealed() -> None:
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import ec
 
-    from rouh import bundle, notion_store
+    from rouh import bundle, notion_store, uploads
     from rouh import dream_journal as dj
     from rouh import notion_import as ni
     from rouh.models import DreamJournal, NotionImport, NotionItem
 
+    expect(uploads.words_in("/nowhere/Export-01234567-89ab-cdef-0123-456789abcdef.zip") == ""
+           and uploads.words_in("/nowhere/x", "", "Export-01234567-89ab-cdef-0123-456789abcdef (1).zip") == ""
+           and uploads.words_in("/nowhere/Export-notes.zip") is None, "an export from Notion attached to a chat is read into search")
     expect(notion_store.FOLDER in bundle.SKIP, "a backup would hold what was uploaded from Notion")
     me = SimpleNamespace(user_id="check-notion", org_id="check-org", name="Checker")
     other = SimpleNamespace(user_id="check-notion-2", org_id="check-org", name="Other")
