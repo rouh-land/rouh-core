@@ -25,6 +25,7 @@ def _least(schema) -> object:
 def private_therapy_is_met_by_nothing_ordinary() -> None:
     import json
     import re
+    import time
     from types import SimpleNamespace
     from unittest import mock
 
@@ -33,6 +34,7 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
 
     from rouh import db_read, encryption
     from rouh import dream_journal as dj
+    from rouh import dream_sessions
     from rouh import dream_stories as ds
     from rouh import private_memory as pm
     from rouh import private_moving as mv
@@ -114,6 +116,10 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
             doubtful = pm.listing(me, "p")["doubtful"]
             expect(len(doubtful) == 1, "what it was not sure of is not listed for its owner")
             mv.sort(me, "p", doubtful[0]["id"], False)
+            mv.put_back(me, "p", doubtful[0]["id"])
+            expect(len(pm.listing(me, "p")["doubtful"]) == 1, "the answer that something is not therapy cannot be taken back")
+            mv.sort(me, "p", doubtful[0]["id"], False)
+            expect(not pm.listing(me, "p")["doubtful"] and mv.look(memory, row, whole=True)["read"] == 0, "what was sorted is listed or read again")
             expect(traces() == [], f"therapy is readable in {traces()}")
             expect(not search.containing(memory["id"], [RARE]) and not search.hybrid(memory["id"], RARE, None, asker=datasets.me(memory),
                    settings=datasets.settings(memory))["items"], "an ordinary search finds therapy")
@@ -153,8 +159,19 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
             # Undo: back as it was, and not moved again.
             mv.put_back(me, "p", f"was-{said['item']}")
             expect(len(search.containing(memory["id"], [RARE])) == 1 and mv.look(memory, row, whole=True)["moved"] == 0, "one put back is not back, or was moved again")
+            expect(all(x["id"] != f"was-{said['item']}" for x in pm.listing(me, "p")["items"]), "one put back is still listed")
+            mv.put_back(me, "p", f"was-{said['item']}")
+            mv.sort(me, "p", f"was-{said['item']}", True)
+            for _ in range(100):
+                if not search.containing(memory["id"], [RARE]):
+                    break
+                time.sleep(0.1)
+            expect(not search.containing(memory["id"], [RARE]) and pm.find(me, "p", RARE), "putting one back cannot be undone")
+            # The therapist is told it while it is open, and not a moment longer.
+            told = lambda: json.dumps(dream_sessions._remembered(me, "p", {"title": "", "words": RARE}, [RARE], set()))  # noqa: E731
+            expect(RARE in told(), "the therapist is not told what is in the open section")
             pm.close(me)
-            expect(raises(pm.Closed, lambda: pm.find(me, "p", RARE)), "it is read after it was shut")
+            expect(raises(pm.Closed, lambda: pm.find(me, "p", RARE)) and RARE not in told(), "it is read after it was shut")
             expect(LLMRequest.objects.count() == asked and "private_key" not in json.dumps(pm.state(me)), "the check asked a model, or a key was told")
         finally:
             DreamJournal.objects.filter(org_id="check-org", user_id="904").delete()

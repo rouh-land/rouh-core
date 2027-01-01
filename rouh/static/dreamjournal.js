@@ -501,7 +501,7 @@
   }
   //: The short pages, each with its painting beside what there is to do.
   const SCENES = { unlock: 'lock', forgot: 'lock', passphrase: 'lock', face: 'lock', remove: 'lock', lost: 'lampout', saved: 'kept', settings: 'painter',
-    therapist: () => 'with-' + WHO().portrait, consent: () => (S.arg.what === 'lock' ? 'lock' : 'with-' + WHO().portrait) };
+    earlier: () => (S.open ? 'kept' : 'lock'), therapist: () => 'with-' + WHO().portrait, consent: () => (S.arg.what === 'lock' ? 'lock' : 'with-' + WHO().portrait) };
   const LOOK = { lock: '62%', lampout: '60%', kept: '50%', painter: '40%' };
   /** Your therapist (`rouh/therapist.py`). */
   const WHO = () => S.state.therapist;
@@ -521,14 +521,17 @@
     if (v === 'stories') return S.finding ? list : null;
     if (v === 'edit' || v === 'explore' || v === 'consent') return dream;
     if (v === 'reading' || v === 'bringing') return ['The talk', 'explore', { uid: a.uid }];
+    if (v === 'earlier') return ['Your therapist', 'therapist', null];
     if (v === 'therapist') return a && a.uid ? ['The talk', 'explore', { uid: a.uid }] : set;
     if (v === 'look') return ['Edit', 'edit', { uid: a.uid }];
     if (v === 'remove') return set;
     if (v === 'forgot') return envelopeOf('passphrase') && !envelopeOf('passphrase').elsewhere ? ['Back', 'unlock', a && a.next ? { next: a.next } : null] : list;
     if (v === 'lost') return ['Back', 'unlock', null];
+    if (v === 'passphrase' && a && a.plain) return ['Earlier therapy', 'earlier', null];
     if (v === 'passphrase' && a && a.first) return a.back ? ['The dream', a.back.view, a.back.arg] : ['Your words', 'tonight', null];
     if (v === 'passphrase' || v === 'face') { const n = (a && a.next) || { view: a && a.forgot ? 'stories' : 'settings' }; return n.view === 'settings' ? set : ['Not now', n.view, n.arg]; }
     if (v === 'unlock' && a && a.again) return set;
+    if (v === 'unlock' && a && a.next && a.next.view === 'earlier') return ['Earlier therapy', 'earlier', null];
     return list;
   }
   /** How deep a page is under the list. */
@@ -1588,7 +1591,99 @@ const ABOUT = [
       h('section', { class: 'part' }, h('label', { for: 'their', class: 'offscreen', text: 'Name' }), name), h('section', { class: 'part' }, h('h2', { text: 'Face' }), h('div', { class: 'faces', role: 'radiogroup', 'aria-label': 'Portrait' }, pick('portrait', w.portraits, true))),
       h('section', { class: 'part' }, h('h2', { text: 'Manner' }), h('div', { class: 'picks', role: 'radiogroup', 'aria-label': 'Manner' }, pick('manner', w.manners))),
       h('section', { class: 'part' }, h('h2', { text: 'Way of working' }), h('div', { class: 'picks', role: 'radiogroup', 'aria-label': 'Way of working' }, pick('approach', w.approaches))),
-      h('section', { class: 'part' }, h('h2', null, h('label', { for: 'own', text: 'In your own words' })), own), mind, h('div', { class: 'acts' }, back))];
+      h('section', { class: 'part' }, h('h2', null, h('label', { for: 'own', text: 'In your own words' })), own), h('section', { class: 'part' }, h('h2', { text: 'Earlier therapy' }), h('div', { class: 'acts' }, button('second', 'See what ' + w.name + ' knows', () => go('earlier')))), mind, h('div', { class: 'acts' }, back))];
+  };
+
+  /* ---- Earlier therapy: what Rouh's memory keeps for the therapist alone (`rouh/private_memory.py`) ---- */
+
+  const WHERE = { 'rouh-chat': 'Chat', 'meeting-library': 'Meeting', gmail: 'Email', slack: 'Slack', 'rouh-thoughts': 'Note', 'rouh-memory': 'Note', jobs: 'Job', 'rouh-file': 'File', 'rouh-card': 'Card', 'rouh-task': 'Task' };
+  VIEWS.earlier = function () {
+    const name = WHO().name, line = errorLine(), state = h('p', { class: 'lede' }), act = h('div', { class: 'acts' }), room = h('div', { class: 'kept-for' });
+    const page = h('section', { class: 'wrap set' }, h('div', { class: 'part how' }, h('h1', { text: 'Earlier therapy' }), state, line, act), room);
+    const say1 = (words, ...btn) => { state.textContent = words; act.replaceChildren(...btn); act.hidden = !btn.length; };
+    const here = () => page.isConnected && S.view === 'earlier' && S.open;
+    say1('');
+    if (!S.state.exists) {
+      say1('Only ' + name + ' can read what is kept here, and your other chats cannot. To read it yourself, choose a PIN first.',
+        button('main', 'Choose a PIN', () => { NEW.then = () => { go('earlier'); toast('Your PIN is saved.'); }; go('passphrase', { first: true, plain: true, back: { view: 'earlier' } }); }));
+      return [page];
+    }
+    if (!S.open) { say1('It opens and shuts with your locked dreams.', button('main', 'Open', (e) => openThen(e.currentTarget, 'earlier'))); return [page]; }
+
+    /** One thing: pressed, it opens in its place with all its words. */
+    function thing(x, sure) {
+      const body = h('div', { class: 'whole' }), box = h('details', { class: 'kept' }, h('summary', null, h('span', null, h('b', { lang: langOf(x.title || x.what), text: x.title || x.what.slice(0, 80) }),
+        h('span', { class: 'small', text: [WHERE[x.from], x.when && said(x.when, { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(', ') })), icon('down')), body);
+      const undo1 = async (again) => {
+        try { await ask('private/back', { id: x.id }); if (again) await ask('private/sort', { id: x.id, private: true }); } catch (e) { toast(wordsFor(e)); }
+        if (here()) await draw1(true);
+      };
+      // It leaves the list, and the next one takes its place: of the unsure ones opened, so that each takes one press.
+      const gone1 = async (words, undo) => {
+        const next = box.nextElementSibling || box.previousElementSibling;
+        S.busy = false; box.remove();
+        if (next && !sure) next.open = true;
+        if (next) next.querySelector('summary').focus({ preventScroll: true });
+        toast(words, undo);
+        await draw1();
+      };
+      box.addEventListener('toggle', async () => {
+        if (!box.open || body.firstChild) return;
+        try {
+          const w = await ask('private/one', { id: x.id }), long = w.what.length > 2400, words = h('p', { lang: langOf(w.what), text: long ? w.what.slice(0, 2000) + '…' : w.what });
+          const all = long && button('link', 'Read all of it', () => { words.textContent = w.what; all.remove(); });
+          const back = w.can_go_back && button('second small-b', 'Put it back in everyday memory', () => work(back, 'Putting it back', line, async () => { await ask('private/back', { id: x.id }); await gone1('Back in everyday memory.', () => undo1(true)); }));
+          const sort = (yes, label, busy, done) => { const b = button('second small-b', label, () => work(b, busy, line, async () => { await ask('private/sort', { id: x.id, private: yes }); await gone1(done, yes ? null : () => undo1(false)); })); return b; };
+          if (sure && innerWidth < 1000) box.scrollIntoView({ block: 'start' });
+          body.replaceChildren(words, all || '', h('div', { class: 'acts' }, sure ? back : [sort(true, 'It is therapy', 'Moving', 'Kept here now.'), sort(false, 'It is not', 'Leaving it', 'It stays in everyday memory.')]));
+        } catch (e) { box.open = false; fail(line, wordsFor(e)); }
+      });
+      return box;
+    }
+
+    const kept1 = h('div', { class: 'keeps' }), more1 = h('div'), find = h('input', Object.assign({ class: 'field', type: 'search', 'aria-label': 'Find in earlier therapy', placeholder: 'Find' }, QUIET));
+    const shelf = h('section', { class: 'part' }, find, kept1, more1), many = h('span'), unsure1 = h('div', { class: 'keeps' }), unsure = h('details', { class: 'fold calm' }, h('summary', null, many, icon('down')),
+      h('p', { class: 'small', text: 'They stay in everyday memory unless you choose.' }), unsure1);
+    const readers = h('details', { class: 'fold calm' }, h('summary', null, 'Who could still read it?', icon('down')),
+      h('p', { text: 'Nobody in everyday use: no chat, search, brief, job or other person. What was moved here also stays where you first wrote it, and whoever can read it there still can.' }),
+      h('p', { text: 'In a session, Anthropic, the company behind Claude, is sent what ' + name + ' looks up here, and may keep it for a while.' }),
+      h('p', { text: 'Somebody who took over the whole machine Rouh runs on could open it. Older backups hold what was moved until they run out.' }));
+    let asked = 0, again = 0;
+    /** `fresh`: drawn again even where something is being read. */
+    async function draw1(fresh) {
+      const turn = ++asked, about = find.value.trim();
+      const e = await openEarlier();
+      if (!here() || turn !== asked) return;
+      if (!e) { say1('It could not be opened now. Try again in a moment.'); return; }
+      let got = { items: [], total: 0, doubtful: [], unsorted: 0 };
+      if (!e.empty) try { got = await ask('private/list', {}); if (about) got.found = (await ask('private/list', { about: about })).items; } catch (x) { fail(line, wordsFor(x)); return; }
+      if (!here() || turn !== asked) return;
+      if (!e.asked) say1('Rouh can look through its memory for what you said in therapy. Only what is clearly therapy moves here, where ' + name + ' can read it and your other chats cannot. Each thing can be put back.',
+        button('main', 'Look for it', (ev) => work(ev.currentTarget, 'Starting', line, async () => { await ask('private/gather', {}); S.open.earlier = null; await draw1(); })));
+      else say1(e.looking ? 'Rouh is looking through its memory. It takes a while, and you can leave.'
+        : got.total ? counted(got.total, 'thing', 'things') + ' that ' + name + ' can read while your locked dreams are open.'
+          : 'Rouh looked, and found nothing that is clearly therapy. It keeps looking at what is new.');
+      // A thing that is being read stays open, and the rest is drawn again round it the next time.
+      const free = (list) => fresh || !list.querySelector('details[open]');
+      const show = got.found || got.items;
+      if (free(kept1)) { kept1.replaceChildren(...(show.length ? show.map((x) => thing(x, true)) : [h('p', { class: 'small', text: 'Nothing here about that.' })])); next1(got.found ? {} : got); }
+      unsure.hidden = readers.hidden = !!about;
+      many.textContent = counted(got.unsorted, 'thing', 'things') + ' Rouh is not sure of';
+      if (free(unsure1)) unsure1.replaceChildren(...got.doubtful.map((x) => thing(x, false)));
+      find.hidden = got.total <= 8 && !about;
+      const parts = [(got.total > 0 || got.unsorted > 0 || !e.asked) && readers, got.total > 0 && shelf, got.unsorted > 0 && unsure].filter(Boolean);
+      if (parts.some((x) => !x.isConnected) || parts.length !== room.children.length) room.replaceChildren(...parts);
+      clearTimeout(again);
+      if (e.looking) again = setTimeout(() => { if (here()) { S.open.earlier = null; draw1(); } }, 8000);
+    }
+    function next1(got) {
+      const b = got.next && button('second', 'Show more', () => work(b, 'Reading', line, async () => { const g = await ask('private/list', { before: got.next }); kept1.append(...g.items.map((x) => thing(x, true))); next1(g); }));
+      more1.replaceChildren(b || '');
+    }
+    let soon = 0;
+    find.addEventListener('input', () => { clearTimeout(soon); soon = setTimeout(() => draw1(true), 300); });
+    draw1();
+    return [page];
   };
 
   /* ---- Opening the locked ones ---- */
@@ -1845,7 +1940,7 @@ const ABOUT = [
       letters.textContent = now === 'text' ? 'Use numbers' : 'Use letters';
       one.focus();
     }, { hidden: !matchMedia('(pointer: coarse)').matches });
-    const go2 = h('button', { class: 'main', type: 'submit' }, a.first ? 'Lock this dream' : 'Save the PIN');
+    const go2 = h('button', { class: 'main', type: 'submit' }, a.first && !a.plain ? 'Lock this dream' : 'Save the PIN');
     const form = h('form', { class: 'stack', on: { submit: (e) => {
       e.preventDefault();
       const bad = pinProblem(one.value) || (one.value !== two.value ? 'The two are not the same.' : '');
@@ -1859,8 +1954,8 @@ const ABOUT = [
     } } },
       h('input', { type: 'text', name: 'username', autocomplete: 'username', value: 'Dream journal', class: 'offscreen', tabindex: '-1', 'aria-hidden': 'true', readonly: true }),
       h('label', { for: 'pass1', text: 'PIN' }), one, letters, h('label', { for: 'pass2', text: 'Type it again' }), two, line, go2);
-    return [h('section', { class: 'wrap told-to' }, h('h1', { text: a.first ? 'Choose a PIN for your locked dreams' : 'Choose a new PIN' }),
-      h('p', { class: 'lede', text: '4 digits or more. ' + (a.first ? backSaid() : 'Longer is safer.') }), a.first && a.back && !S.state.told && h('p', { class: 'small', text: whoDraws() }), form, a.first && h('details', { class: 'fold' }, h('summary', null, 'Who else could open them?', icon('down')), h('p', { class: 'small', text: 'To let you back in, Rouh keeps a spare key on its own machine, apart from your dreams and their backups. Only somebody who took over that whole machine could use it, or work out a short PIN.' })))];
+    return [h('section', { class: 'wrap told-to' }, h('h1', { text: a.plain ? 'Choose a PIN' : a.first ? 'Choose a PIN for your locked dreams' : 'Choose a new PIN' }),
+      h('p', { class: 'lede', text: '4 digits or more. ' + (a.first ? backSaid() : 'Longer is safer.') }), a.first && a.back && !a.plain && !S.state.told && h('p', { class: 'small', text: whoDraws() }), form, a.first && h('details', { class: 'fold' }, h('summary', null, 'Who else could open them?', icon('down')), h('p', { class: 'small', text: 'To let you back in, Rouh keeps a spare key on its own machine, apart from your dreams and their backups. Only somebody who took over that whole machine could use it, or work out a short PIN.' })))];
   };
 
   /** The lock is made, and what waited for it is done at once. Face or finger is offered after that. */

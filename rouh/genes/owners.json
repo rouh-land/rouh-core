@@ -1372,6 +1372,7 @@
     "rouh/models/made_up.py",
     "rouh/migrations/0358_dream_therapist.py",
     "designs/dream-therapist/**",
+    "designs/therapy-memory/**",
     "rouh/web/dream_journal.py",
     "rouh/private_memory.py",
     "rouh/private_moving.py",

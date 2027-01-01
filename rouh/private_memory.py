@@ -211,12 +211,7 @@ def open_(who, proof: str, key: str, section: str = THERAPY) -> dict:
         raise ValueError("That does not open it. Lock the journal and open it again.")
     _talks(who, row)
     here = _Opened(key)
-    private = _private(here.key)
-    for uid, sealed in row.items.values_list("uid", "sealed"):  # bounded: one person's own therapy, opened once
-        try:
-            here.things[uid] = _ready(json.loads(_unseal(private, row.public_key, uid, sealed)))
-        except Exception as exc:  # noqa: BLE001 - one that does not open never hides the others
-            log.error("a private item did not open: %s", type(exc).__name__)
+    _unsealed(row, here, row.items.all())
     _open[row.pk] = here
     _watch()
     threading.Thread(target=_fill, args=(who, row, here), name="private-meaning", daemon=True).start()
@@ -274,7 +269,23 @@ def _readable(row, here) -> dict[str, dict]:
 
     live = set(row.items.filter(Q(dream=None) | ~Q(dream__open="")).values_list("uid", flat=True))  # bounded: one person's own therapy
     with here.lock:
+        new = live - here.things.keys()
+    if new:   # put in by another process since it was opened
+        _unsealed(row, here, row.items.filter(uid__in=new))
+    with here.lock:
         return {uid: t for uid, t in here.things.items() if uid in live}
+
+
+def _unsealed(row, here, items) -> None:
+    """What these items say, into what is open."""
+    private = _private(here.key)
+    for uid, sealed in items.values_list("uid", "sealed"):  # bounded: one person's own therapy, opened once
+        try:
+            thing = _ready(json.loads(_unseal(private, row.public_key, uid, sealed)))
+            with here.lock:
+                here.things.setdefault(uid, thing)
+        except Exception as exc:  # noqa: BLE001 - one that does not open never hides the others
+            log.error("a private item did not open: %s", type(exc).__name__)
 
 
 # ---- putting in ----
@@ -567,7 +578,7 @@ def find(who, proof: str, about: str, most: int = 8, *, section: str = THERAPY) 
     row, here = _reading(who, proof, section)
     if here is None:
         return []
-    things = {u: t for u, t in _readable(row, here).items() if t["kind"] != "doubtful"}
+    things = {u: t for u, t in _readable(row, here).items() if t["kind"] not in ("doubtful", "left")}
     return [_said(u, things[u], piece) for u, piece in _search(who, things, str(about or ""))[:max(1, min(40, int(most)))]]
 
 
@@ -643,7 +654,7 @@ def listing(who, proof: str, *, about: str = "", before: int = 0, section: str =
         return {"items": [], "total": 0, "next": 0, "doubtful": []}
     things = _readable(row, here)
     doubtful = [_said(u, t) for u, t in things.items() if t["kind"] == "doubtful"]
-    kept = {u: t for u, t in things.items() if t["kind"] not in ("doubtful", "exploration")}
+    kept = {u: t for u, t in things.items() if t["kind"] not in ("doubtful", "left", "exploration")}
     if about.strip():
         got = [_said(u, kept[u], piece) for u, piece in _search(who, kept, about)[:PAGE]]
         return {"items": _short(got), "total": len(got), "next": 0, "doubtful": []}

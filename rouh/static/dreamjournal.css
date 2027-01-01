@@ -671,3 +671,26 @@ h1.spoken, .t.spoken { font-family: var(--story); font-weight: 600; letter-spaci
 }
 @media (max-width: 699px) { .ans .answer { padding-left: 18px; padding-right: 10px; } }
 @media (max-width: 699px) { .help a { padding: 5px 0; } }
+
+/* Earlier therapy: each thing on its own shelf, opened in its place. */
+.kept-for { display: flex; flex-direction: column; gap: 22px; }
+.keeps { display: flex; flex-direction: column; gap: 10px; }
+.fold .keeps { margin-top: 16px; }
+.kept { border-radius: 24px 20px 26px 20px; background: var(--cloth); }
+.kept > summary, .fold .kept > summary { color: var(--text); font-weight: 400; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 68px; padding: 12px 20px; cursor: pointer; list-style: none; border-radius: inherit; }
+.kept > summary::-webkit-details-marker { display: none; }
+.kept > summary > span { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.kept > summary b { font-size: 19px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
+.kept > summary .ico { flex: none; color: var(--dim); transition: transform .2s; }
+.fold .kept:not([open]) > summary .ico { transform: none; }
+.kept[open] > summary .ico { transform: rotate(180deg); }
+.kept .whole { padding: 2px 20px 20px; }
+.kept .whole p { margin: 0; font-size: 18px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; max-width: 36em; }
+.kept .whole .acts { margin-top: 18px; }
+.kept .second { background: var(--cloth-2); }
+.kept-for .fold > p + p { margin-top: 10px; }
+.how h1 { font-size: 40px; }
+.fold.calm > summary { color: var(--dim); }
+@media (min-width: 1000px) { .how h1 { font-size: clamp(38px, 5vw, 60px); } }
+.kept { scroll-margin-top: 64px; }
+.kept b { text-wrap: pretty; }

@@ -392,7 +392,10 @@ def sort(who, proof: str, uid: str, private: bool, section: str = "therapy") -> 
             _seal_in(ds, row, item, text)
             threading.Thread(target=_finish, args=(ds, row, item), name="private-move", daemon=True).start()
         else:
+            # Listed no more, and kept here so that the answer can be taken back (`put_back`).
             _set(row, "stays", item["source"], item["source_key"])
+            pm._again(row, pm._open[row.pk], uid, {**t, "kind": "left"})
+            return {"ok": True}
     pm._take(who, section, uid)
     return {"ok": True}
 
@@ -416,8 +419,16 @@ def put_back(who, proof: str, uid: str, section: str = "therapy") -> dict:
     from .models import PrivateMark
     from .synapse import db, ingest
 
-    row, _, t = pm._one(who, proof, uid, section)
+    row, here, t = pm._one(who, proof, uid, section)
     was, ds = t.get("original"), pm._memory(who)
+    if t["kind"] == "left" and ds is not None:   # the answer that it is not therapy, taken back
+        from .synapse.ingest import get_item
+
+        item = get_item(ds["id"], t["item"])
+        if item:
+            row.marks.filter(mark=_mark(row, item["source"], item["source_key"]), what="stays").delete()
+        pm._again(row, here, uid, {**t, "kind": "doubtful"})
+        return {"ok": True}
     if not was or ds is None:
         raise ValueError("That one did not come from ordinary memory.")
     row.refresh_from_db(fields=["moving"])
@@ -433,7 +444,8 @@ def put_back(who, proof: str, uid: str, section: str = "therapy") -> dict:
     if not got.get("ok"):
         _set(row, "out", was["source"], was["source_key"])
         raise ValueError("It could not be put back. It is still here.")
-    pm._take(who, section, uid)
+    # Listed no more, and kept here so that this can be undone: then it is one to sort again.
+    pm._again(row, here, uid, {**{k: v for k, v in t.items() if k != "original"}, "kind": "left", "item": got["item"]})
     return {"ok": True}
 
 
