@@ -6,6 +6,80 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.48.3 - 1 January 2027
+
+Commit `19475f5c5df6`.
+
+- A talk that earlier therapy went into is read only with the journal's lock open, also when its dream is not locked
+
+## Rouh 1.48.2 - 1 January 2027
+
+Commit `4bcdd29b4277`.
+
+- Earlier therapy has its page in the dream journal: read it, find in it, put it back, sort what Rouh was not sure of
+
+## Rouh 1.48.1 - 1 January 2027
+
+Commit `014b4414025e`.
+
+- A dream is never talked over past the Claude plan, and a deleted dream takes its talk out of private memory
+
+## Rouh 1.48.0 - 1 January 2027
+
+Commit `82338b2dea08`. Changes the database: a Rouh saves a copy of it first.
+
+- A dream is explored with a therapist who has a plan, and a closing reading that stands on the dreamer's words
+
+## Rouh 1.47.0 - 1 January 2027
+
+Commit `28d34b1de7e0`. Changes the database: a Rouh saves a copy of it first.
+
+- Import from Notion: a plan he decides on, group by group, and each choice carried out with its own Undo
+
+## Rouh 1.46.1 - 1 January 2027
+
+Commit `e482acf97117`.
+
+- A job's look at the database says nothing of a private table's indexes and counters, and the check of it is steady
+- Travel: the picture of a thing is chosen knowing the group it is under
+
+## Rouh 1.46.0 - 1 January 2027
+
+Commit `34ae56e2f083`. Changes the database: a Rouh saves a copy of it first.
+
+- Travel: painted posters, painted things and the traveller's own suitcase on every page
+- A new screen is set beside the best one the owner has praised, and against what they have said of looks
+- Every recorded conversation and every note kept on purpose is read once for earlier therapy, whatever words it uses
+- Something moves into private memory only when two readings agree, and a page of the workspace never by itself
+- The check of private memory also runs a night of dreaming and a question, and reads what a model was shown
+- Earlier therapy is sorted more carefully, so almost nothing is left for its owner to sort
+- A therapy memory of its own, which ordinary memory never reads
+
+## Rouh 1.45.2 - 1 January 2027
+
+Commit `2cc5634f9914`.
+
+- What is said about a dream in a conversation is no longer in Rouh's ordinary memory
+
+## Rouh 1.45.1 - 1 January 2027
+
+Commit `e15e969ebe82`.
+
+- Import from Notion and the dream journal are heard in Safari, on an iPad and in Rouh for Mac
+
+## Rouh 1.45.0 - 1 January 2027
+
+Commit `55df9b253812`. Changes the database: a Rouh saves a copy of it first.
+
+- The check of the import from Notion no longer depends on the disk it runs on, and a failed check of main says which
+- An export from Notion handed over in a chat is kept and never read
+- The stack test checks Travel
+- Changelog: Rouh 1.44.6 [skip ci]
+- Travel: a packing list for each trip, ready before you go
+- Import from Notion takes the download link from Notion's email too
+- The stack test checks the import from Notion
+- Import from Notion: a private page to upload an export, see that all of it came, and correct its sorting
+
 ## Rouh 1.44.6 - 1 January 2027
 
 Commit `017c25fe0875`.
