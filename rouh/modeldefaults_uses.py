@@ -523,7 +523,8 @@ USES: tuple[Use, ...] = (
     # 1 January 2027: what in the calendar is a trip, and which groups of the packing list fit it (`rouh/travel_read.py`).
     Use("travel_trips", "Goals and the brief", "Travel: trips and what they take",
         "Reads what could be travel in your calendar, only when that changed and only once you use Travel, and says "
-        "where you go, when, in what weather, and which groups of your packing list fit.",
+        "where you go, when, in what weather, and which groups of your packing list fit. Picks the picture of a new "
+        "thing on the list too.",
         purposes=("travel_trips",), claude_code_on_plan=True),
     Use("present_ideas", "Goals and the brief", "Birthdays: present ideas",
         "The run that looks for present ideas before a birthday in your family. It reads the web and what Rouh "

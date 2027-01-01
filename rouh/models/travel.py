@@ -8,7 +8,8 @@ class TravelList(models.Model):
     id = models.BigAutoField(primary_key=True)
     org_id = models.TextField()
     user_id = models.TextField()
-    #: [{"id", "name", "when": always | switch | door, "items": [{"id", "words", "b", "each", "unused"}]}]
+    #: [{"id", "name", "when": always | switch | door, "items": [{"id", "words", "b", "each", "unused", "pic"}], "pic"}]; `pic` is a
+    #: number of `travel_pics.THINGS`, there when the model chose it
     groups = models.JSONField(default=list, blank=True)
     note = models.TextField(blank=True, default="", db_default="")
     #: The last look at the calendar: {"at", "print", "asked_at", "ok"} (`rouh/travel_read.py`).
@@ -48,6 +49,8 @@ class TravelTrip(models.Model):
     off = models.JSONField(default=list, blank=True, db_default=[])
     counts = models.JSONField(default=dict, blank=True, db_default={})
     extra = models.JSONField(default=list, blank=True, db_default=[])
+    #: Its own poster, once it is painted: {"of", "at", "have": [shapes], "tries", "tried"} (`rouh/travel_posters.py`).
+    art = models.JSONField(default=dict, blank=True, db_default={})
     #: open, done (the question after it is answered) or dismissed.
     state = models.TextField(default="open", db_default="open")
     learned = models.JSONField(default=dict, blank=True, db_default={})
@@ -60,3 +63,20 @@ class TravelTrip(models.Model):
     class Meta:
         db_table = "travel_trip"
         indexes = [models.Index(fields=["org_id", "user_id", "start"], name="travel_trip_start")]
+
+
+class TravelPoster(models.Model):
+    """The poster of one trip's own place, in one shape, as WebP."""
+
+    id = models.BigAutoField(primary_key=True)
+    org_id = models.TextField()
+    user_id = models.TextField()
+    trip = models.ForeignKey(TravelTrip, on_delete=models.CASCADE, related_name="posters")
+    #: tall or wide.
+    shape = models.TextField()
+    data = models.BinaryField()
+    at = models.FloatField(default=0, db_default=0)
+
+    class Meta:
+        db_table = "travel_poster"
+        constraints = [models.UniqueConstraint(fields=["trip", "shape"], name="travel_poster_one")]

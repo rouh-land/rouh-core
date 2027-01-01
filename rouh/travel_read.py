@@ -243,6 +243,23 @@ async def choose(who, number: int) -> None:
         await asyncio.to_thread(lambda: travel.rows(who).filter(id=number).update(choosing_at=0))
 
 
+async def ready(who, number: int) -> None:
+    """Everything of a trip begun or moved by hand that is chosen after: what fits it, then its pictures."""
+    await choose(who, number)
+    await pictures(who)
+
+
+async def pictures(who) -> None:
+    """The picture of each new thing, and the poster of the next trip that has none."""
+    from . import travel_pics, travel_posters
+
+    for work in (travel_pics.learn, travel_posters.draw):
+        try:
+            await work(who)
+        except Exception:
+            log.exception("Travel's pictures failed for %s", who.user_id)
+
+
 async def sort(who, number: int) -> None:
     """Puts what was missed into the groups it fits."""
     where: dict[str, str] = {}
@@ -558,6 +575,8 @@ class Travel:
             await read(who)
         for what, row in await asyncio.to_thread(due, who, datetime.now(clock.zone_of(who))):
             await tell(who, what, row, lambda path: self.public_url + path)
+        # Beside the loop: a poster takes a minute, and nobody else waits for it.
+        soon(pictures(who))
 
 
-__all__ = ["Travel", "choose", "due", "opened", "read", "sort", "soon", "tell"]
+__all__ = ["Travel", "choose", "due", "opened", "pictures", "read", "ready", "sort", "soon", "tell"]

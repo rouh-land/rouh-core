@@ -17902,11 +17902,6 @@ function travelMark() {
 // What `travelpage.js` is handed.
 window.RouhTravelHost = { close: travelClose, go: travelOpen };
 
-(function () {
-  var x = $('travelClose');
-  if (x) x.addEventListener('click', function () { travelClose(); });
-})();
-
 /* ------------------------------------------------------------------ ideas
 
    Things Rouh can do for the person, at `/ideas`, and one idea's sheet at `/ideas/<id>`, drawn by

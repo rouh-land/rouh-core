@@ -156,18 +156,26 @@ def choosing(row) -> bool:
 
 def light(row, today: date) -> dict:
     """A trip as a line in a list."""
-    return {"id": row.id, "place": row.place, "when": when_said(row.start, row.end, today), "scene": row.scene,
-            "state": state_of(row, today)}
+    from . import travel_posters
+
+    return {"id": row.id, "place": row.place, "when": when_said(row.start, row.end, today), "start": row.start.isoformat(),
+            "scene": row.scene, "state": state_of(row, today), "poster": travel_posters.address(row)}
 
 
 def seen(row, groups: list[dict], today: date) -> dict:
     """One trip as its page reads it, worked out from the whole list as it is now."""
+    from . import travel_pics
+
     n, on, off, packed = nights(row), set(row.on), set(row.off), row.packed
 
-    def thing(item: dict) -> dict:
+    def thing(item: dict, g: dict) -> dict:
         count = row.counts.get(item["id"]) or many(item.get("each") or 0, n)
         return {"id": item["id"], "words": item["words"], "b": bool(item.get("b")), "n": count,
-                "in": item["id"] in packed}
+                "in": item["id"] in packed, "pic": travel_pics.of(item, g)}
+
+    def added(item: dict, g: dict) -> dict:
+        return {"id": item["id"], "words": item["words"], "b": False, "n": 0, "in": item["id"] in packed, "extra": True,
+                "pic": travel_pics.of(item, g)}
 
     shown, door, out = [], [], []
     for g in groups:
@@ -178,35 +186,40 @@ def seen(row, groups: list[dict], today: date) -> dict:
             # Put aside after an earlier trip, unless this one already has it in.
             aside = item.get("unused") and item["id"] not in packed
             if item["id"] in off or aside:
-                out.append({"id": item["id"], "words": item["words"], "why": "" if item["id"] in off else "unused"})
+                out.append({"id": item["id"], "words": item["words"], "why": "" if item["id"] in off else "unused",
+                            "pic": travel_pics.of(item, g)})
             else:
-                items.append(thing(item))
+                items.append(thing(item, g))
         if g["when"] == DOOR:
             door += items
             continue
-        items += [{"id": x["id"], "words": x["words"], "b": False, "n": 0, "in": x["id"] in packed, "extra": True}
-                  for x in row.extra if x.get("group") == g["id"]]
+        items += [added(x, g) for x in row.extra if x.get("group") == g["id"]]
         shown.append({"id": g["id"], "name": g["name"], "items": items})
     # Something only this trip has, whose group is gone or off since, is still on it.
     placed = {i["id"] for g in shown for i in g["items"]}
     lost = [x for x in row.extra if x["id"] not in placed]
     if lost and shown:
-        shown[0]["items"] += [{"id": x["id"], "words": x["words"], "b": False, "n": 0, "in": x["id"] in packed,
-                               "extra": True} for x in lost]
+        shown[0]["items"] += [added(x, shown[0]) for x in lost]
+    # What this trip is for comes first, under the switches that brought it; the list itself keeps its own order.
+    shown.sort(key=lambda g: g["id"] not in on)
     weather = {k: row.weather.get(k) for k in ("low", "high", "sky", "kind")} if row.weather.get("low") is not None else None
-    return {**light(row, today), "start": row.start.isoformat(), "away": (row.start - today).days, "nights": n,
+    return {**light(row, today), "away": (row.start - today).days, "nights": n,
             "weather": weather, "from": row.source, "choosing": choosing(row),
-            "switches": [{"id": g["id"], "name": g["name"], "on": g["id"] in on} for g in groups if g["when"] == SWITCH],
+            "switches": [{"id": g["id"], "name": g["name"], "on": g["id"] in on, "pic": travel_pics.of_group(g)} for g in groups if g["when"] == SWITCH],
             "groups": shown, "door": door,
-            "door_name": next((g["name"] for g in groups if g["when"] == DOOR), ""), "out": out, "learned": _learned(row)}
+            "door_name": next((g["name"] for g in groups if g["when"] == DOOR), ""), "out": out, "learned": _learned(row, groups)}
 
 
-def _learned(row) -> dict | None:
+def _learned(row, groups: list[dict]) -> dict | None:
+    from . import travel_pics
+
     got = row.learned or {}
     if row.state != DONE or not got:
         return None
-    return {"missed": [{k: m.get(k) for k in ("words", "group", "had")} for m in got.get("missed") or []],
-            "unused": [{"id": u["id"], "words": u["words"]} for u in got.get("unused") or []], "sorting": bool(got.get("sorting"))
+    held = {i["id"]: (i, g) for g in groups for i in g["items"]}
+    return {"missed": [{k: m.get(k) for k in ("id", "words", "group", "had")} for m in got.get("missed") or []],
+            "unused": [{"id": u["id"], "words": u["words"], "pic": travel_pics.of(*held.get(u["id"], (u, None)))}
+                       for u in got.get("unused") or []], "sorting": bool(got.get("sorting"))
             and time.time() - float(got.get("at") or 0) < CHOOSING}
 
 
@@ -294,14 +307,21 @@ def change(who, number: int, op: dict) -> dict:
         elif act == "count":
             row.counts[item] = max(1, min(99, int(op.get("n") or 1)))
         elif act == "out":
+            only_here = _extra(row, item)
             row.extra = [x for x in row.extra if x["id"] != item]
-            row.off = [i for i in row.off if i != item] + ([item] if op.get("on") and not _extra(row, item) else [])
+            row.off = [i for i in row.off if i != item] + ([item] if op.get("on") and not only_here else [])
             row.packed.pop(item, None)
             if not op.get("on"):
                 _find(groups, item)[1]["unused"] = False
                 _save(whole)
                 if row.learned:
                     row.learned["unused"] = [u for u in row.learned.get("unused") or [] if u["id"] != item]
+                    added = [m for m in row.learned.get("missed") or [] if m["id"] == item and not m.get("had")]
+                    if added:   # what this trip put on the list, off it again
+                        row.learned["missed"] = [m for m in row.learned["missed"] if m not in added]
+                        for g in groups:
+                            g["items"] = [i for i in g["items"] if i["id"] != item]
+                        _save(whole)
         elif act == "group":
             group = str(op.get("group") or "")
             if not any(g["id"] == group and g["when"] == SWITCH for g in groups):
@@ -320,7 +340,7 @@ def change(who, number: int, op: dict) -> dict:
             group = next((g for g in groups if g["id"] == kept["group"]), groups[0] if groups else None)
             if group is None:
                 raise Refused("Your list has no group to put it in.")
-            group["items"].append({**_item(kept["words"]), "id": kept["id"]})
+            group["items"].append({**_item(kept["words"]), **{k: kept[k] for k in ("id", "pic") if k in kept}})
             row.extra = [x for x in row.extra if x["id"] != item]
             _save(whole)
         elif act == "days":
@@ -446,7 +466,14 @@ def placed(who, number: int, where: dict[str, str]) -> None:
 
 def listed(who) -> dict:
     whole = the_list(who)
-    return {"groups": whole.groups, "note": whole.note}
+    return {"groups": _pictured(whole.groups), "note": whole.note}
+
+
+def _pictured(groups: list[dict]) -> list[dict]:
+    """The whole list with the picture of each thing, which the page draws."""
+    from . import travel_pics
+
+    return [{**g, "items": [{**i, "pic": travel_pics.of(i, g)} for i in g["items"]]} for g in groups]
 
 
 def change_list(who, op: dict) -> dict:
@@ -475,6 +502,7 @@ def change_list(who, op: dict) -> dict:
             item = _find(groups, str(op.get("item")))[1]
             if "words" in op:
                 item["words"] = _words(op["words"])
+                item.pop("pic", None)
             if "each" in op:
                 item["each"] = max(0.0, min(10.0, float(op["each"] or 0)))
             for key in ("b", "unused"):
@@ -496,6 +524,7 @@ def change_list(who, op: dict) -> dict:
             _restore(groups, op.get("gone") or {}, room)
         elif act == "rename":
             group()["name"] = _words(op.get("name"), 60)
+            group().pop("pic", None)
         elif act == "when":
             if op.get("when") not in (ALWAYS, SWITCH, DOOR):
                 raise Refused("Say when the group comes up.")
@@ -509,12 +538,20 @@ def change_list(who, op: dict) -> dict:
         else:
             raise Refused("That is not something the list can do.")
         _save(whole)
-    return {"groups": whole.groups, "note": whole.note, **extra}
+    return {"groups": _pictured(whole.groups), "note": whole.note, **extra}
 
 
 def _clean(item: dict) -> dict:
     return {"id": str(item.get("id") or _new())[:40], "words": _words(item.get("words")), "b": bool(item.get("b")),
-            "each": max(0.0, min(10.0, float(item.get("each") or 0))), "unused": bool(item.get("unused"))}
+            "each": max(0.0, min(10.0, float(item.get("each") or 0))), "unused": bool(item.get("unused")), **_pic(item)}
+
+
+def _pic(x: dict) -> dict:
+    """The picture a thing or a group was given, when it was."""
+    from . import travel_pics
+
+    n = x.get("pic")
+    return {"pic": n} if isinstance(n, int) and 0 <= n < len(travel_pics.NAMES) else {}
 
 
 def _restore(groups: list[dict], gone: dict, room) -> None:
@@ -528,7 +565,7 @@ def _restore(groups: list[dict], gone: dict, room) -> None:
             return
         groups.insert(at, {"id": str(g.get("id") or _new())[:40], "name": _words(g.get("name"), 60),
                            "when": g.get("when") if g.get("when") in (ALWAYS, SWITCH, DOOR) else SWITCH,
-                           "items": [_clean(i) for i in (g.get("items") or [])[:THINGS]]})
+                           "items": [_clean(i) for i in (g.get("items") or [])[:THINGS]], **_pic(g)})
     elif isinstance(gone.get("item"), dict) and gone["item"].get("id") not in have:
         group = next((g for g in groups if g["id"] == gone.get("group")), groups[0] if groups else None)
         if group is None:

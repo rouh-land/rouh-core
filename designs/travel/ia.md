@@ -1,23 +1,17 @@
 # Structure
 
-One link in the menu, **Travel**, under **Other**, at `/travel`.
+One header on every page, and it is the poster's own. At most one way back, top left, one level up. One press in the foot.
 
-- `/travel`: the trip that matters now, whole: under way, else the next one, else the one just back from, else an open suitcase and "Pack for a trip". Under it: other trips, a new trip, your list, past trips.
-- `/travel/<n>`: one trip. Before and during: the poster (place, days, weather), the switches, the groups, what is left out. The foot stays: how much is packed, and On the door. After: the one question.
-- `/travel/<n>/door`: On the door. Six large lines and nothing else.
-- `/travel/new`: where, when, how many nights.
-- `/travel/list`: your list, by group. A group is Always, or a switch, or On the door.
+| Page | Poster | Then | Foot |
+| --- | --- | --- | --- |
+| `/travel` | the place of the trip that matters now | what the trip is for, the things by group, left out, after that, your suitcase | how many to go, Edit, Last check |
+| `/travel/<n>` | the same, for another trip | the same, without the other trips | the same |
+| `/travel/<n>` once over | the suitcase asleep: Home again | the two questions | Done |
+| `/travel/<n>` once answered | the place | its sticker, for next time | Pack for a trip |
+| `/travel/<n>/door` | the red door | a tag for each thing | what is not in yet, or All in |
+| `/travel/new` | the crossroads, the place written on its sky | the day, the nights | Make the list |
+| `/travel/list` | the open wardrobe | on every trip, when the trip fits, when you leave | how many things |
+| no trip | the suitcase asleep | your suitcase | Pack for a trip |
 
-| Must keep | Where |
-|---|---|
-| Trip from the calendar | `/travel`, with what was read said under the days |
-| Start by hand | `/travel/new`, from the foot of the page or the empty page |
-| Switches | under the poster; those that are off fold away once something is packed |
-| Numbers | on the thing; minus and plus under Change |
-| On the door | the foot's button; its own page |
-| The one question | the trip's own page once it is over, and the top of `/travel` |
-| The whole list | `/travel/list` |
-| One trip only | typed at the end of a group; "Keep for next trips" is offered once |
-| Undoing what was learned | Left out, at the end of the trip: one press puts it back |
-
-Rouh's round button covers the left of the foot on a phone: the foot leaves it 88 px.
+The corner button of a trip holds what is done once: the whole list, another trip, place or days, unpack, not going.
+Names stay as they were: Edit, Last check (the group's own name), Left out, Your list.

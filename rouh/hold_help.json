@@ -252,25 +252,10 @@
     "say": "Short messages, ready to copy, for the birthdays and name days of people you are close to."
    }
   },
-  "tv-close": {
-   "at": [
-    "#travelClose"
-   ],
-   "name": "Close",
-   "say": "Closes Travel and shows the canvas behind it again. What is packed is kept. Escape does the same.",
-   "guide": [
-    "travel"
-   ],
-   "area": "pages",
-   "where": "on the Travel page",
-   "first": {
-    "say": "Closes Travel and shows the canvas behind it again. What is packed is kept. Escape does the same."
-   }
-  },
   "tv-pack": {
    "at": [
-    "#travelView .trv-chip[data-pack]",
-    "#travelView .trv-big[data-pack]"
+    "#travelView .trv-thing[data-pack]",
+    "#travelView .trv-tag[data-pack]"
    ],
    "name": "Packed",
    "say": "Marks this as in the suitcase, or done at the door. Press it again to take it out. Your whole list stays as it is.",
@@ -317,7 +302,7 @@
   },
   "tv-dots": {
    "at": [
-    "#travelView .trv-dots"
+    "#travelView .trv-round.dots"
    ],
    "name": "More for this trip",
    "say": "Change where or when you go, take everything out of the suitcase, open your whole list, or say that you are not going.",
@@ -600,7 +585,7 @@
     "#travelView .trv-date input"
    ],
    "name": "When you leave",
-   "say": "The day you leave. For a day later than a week from now, set the date beside Another day.",
+   "say": "The day you leave. For a day later than a week from now, press the last leaf and pick the date.",
    "guide": [
     "travel"
    ],
@@ -608,7 +593,7 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "The day you leave. For a day later than a week from now, set the date beside Another day."
+    "say": "The day you leave. For a day later than a week from now, press the last leaf and pick the date."
    }
   },
   "tv-nights": {
@@ -629,7 +614,8 @@
   },
   "tv-make": {
    "at": [
-    "#travelView .trv-form [type=\"submit\"]"
+    "#travelView .trv-form [type=\"submit\"]",
+    "#travelFoot [type=\"submit\"]"
    ],
    "name": "Make the list",
    "say": "Makes the trip and its packing list. The basics are there at once; what fits the place comes a few seconds later.",
@@ -875,17 +861,18 @@
   },
   "tv-past": {
    "at": [
-    "#travelView .trv-past summary"
+    "#travelView .trv-suit button"
    ],
-   "name": "Past trips",
-   "say": "Shows the journeys you are back from, the newest first. Open one to see what you answered and what it changed on your list.",
+   "name": "A trip you are back from",
+   "say": "Each trip that is over leaves a sticker on your suitcase. Press one to see what you answered after it and what it changed on your list.",
    "guide": [
     "travel"
    ],
    "area": "pages",
    "where": "on the Travel page",
+   "own_name": true,
    "first": {
-    "say": "Shows the journeys you are back from, the newest first. Open one to see what you answered and what it changed on your list."
+    "say": "Each trip that is over leaves a sticker on your suitcase. Press one to see what you answered after it and what it changed on your list."
    }
   },
   "tv-connect": {
@@ -33414,6 +33401,22 @@
    },
    "area": "chat",
    "where": "in Settings, in the message box"
+  },
+  "tv-takeoff": {
+   "at": [
+    "#travelView [data-off]"
+   ],
+   "name": "Take it off",
+   "say": "Takes this off your whole list again. It was put there because you said you missed it on this trip.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Takes this off your whole list again. It was put there because you said you missed it on this trip."
+   }
   }
  },
  "aside": {

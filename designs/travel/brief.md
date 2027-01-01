@@ -1,13 +1,19 @@
 # Brief: Travel
 
-## The owner's words (1 January 2027)
+## The owner's words
 
-"I honestly keep opening the travel list, which is a preset list for the different types of destinations, summer, winter, whatever, or I can just pack luggage without thinking about what to take."
-Then, of Rouh's proposal below: "build the travel list up."
+Of what it is for (1 January 2027): "I honestly keep opening the travel list, which is a preset list for the different types of destinations, summer, winter, whatever, or I can just pack luggage without thinking about what to take."
 
-The proposal: it starts from the trip (Rouh sees it in the calendar and has the list ready: "New York, 5 nights, cold"; confirmed or changed in one press); it shows only what this trip needs (the basics always, then the groups that fit, which work as switches; socks and T-shirts get a number from the nights); "On the door" comes last, on the phone, when leaving; after the trip it asks one thing, what was missed and what was never used; every trip starts fresh and the whole list stays safe underneath and can be edited.
+Of its first look (the same day): "it is fully ugly ... Notice the dream app how beautiful it is and also find my instructions and rage in the topic and redesign the travel app please. Everything we do needs to be highest design quality".
 
-He wants Rouh to be a more native way to run a life than pages of text, as the dream journal is.
+The rage, of the dream journal's first look (31 December 2026), which this design is held to line by line:
+
+1. "barebones and minimal job ... did the minimum not to fail"
+2. "Titles" 3. "buttons" 4. "alignment" 5. "lack of structure" 6. "no theme" 7. "no unique style" 8. "no personal touch"
+9. "This navigation is crazy." (two headers on top of each other, a way back to the wrong place, things floating over words)
+10. What he wanted instead: "a nice, animated design style", "The point is the image", "all in the same design style".
+
+The dream journal after that is what he calls beautiful. It is the standard: this page is judged beside it, at a phone's size.
 
 ## What this is
 
@@ -23,7 +29,7 @@ In `journeys.md`. The first two are most of the use.
 
 ## Freedom
 
-Everything about the look and the structure. There is no screen today.
+Everything about the look and the structure. A world of its own: its own pictures, letters, ground and shapes, not Rouh's stock look and not the dream journal in other colours.
 
 ## Must keep
 
@@ -38,11 +44,16 @@ Everything about the look and the structure. There is no screen today.
 
 ## Style
 
-**The one picture:** a yellow suitcase, always the same one, standing where the trip goes: in the snow, on a beach, in a city, in green hills, at the red front door, open on the bed when it is home. Flat ink, like an old travel poster.
-**The colour:** each place has one solid ground (glacier blue, coral, violet, green; the door is red). The suitcase's yellow is the one accent: what is packed and what to press.
-**The first second:** "I am going there, and it is nearly done."
+Dreams is night, ink and dread; travel is morning, gouache and setting off: the golden age of the railway poster.
 
-Things are laid out like clothes on a bed: short words, side by side, each pressed as it goes in the suitcase. Not a column of sixty tick boxes.
+**The one picture:** each page is a poster, and the traveller is one old leather suitcase with a red tag, travelling by itself: on the chairlift, in a deckchair, on a wet pavement, on a hilltop, waiting at the door like a dog, asleep in bed when it is home. Where the owner's own plan can draw, it stands before the very place.
+**The one colour:** the red of its tag, for the one thing to press. The page's ground is the ground of the picture: snow, sand, pavement, grass.
+**The headline:** the place, in poster capitals as wide as the sheet.
+**The shape:** tickets for what to press, luggage tags at the door, the suitcase's leather front as the foot.
+
+Things are painted objects lying on that ground, in straight rows, with their number. Pressed, one goes into the suitcase and its print stays.
+
+**Personal:** every trip that is over leaves a sticker on his suitcase, with its name and year.
 
 ## The real counts
 

@@ -1242,6 +1242,7 @@ urlpatterns = [
     path("api/travel", travel_web.page),
     path("api/travel/list", travel_web.whole),
     path("api/travel/<int:number>", travel_web.one),
+    re_path(r"^api/travel/(?P<number>[0-9]{1,9})/poster/(?P<shape>tall|wide)$", travel_web.poster),
     # Birthdays and name days: ready messages and present ideas (`rouh/web/greetings.py`).
     path("api/greetings", greetings_web.page),
     path("api/greetings/people", greetings_web.people),

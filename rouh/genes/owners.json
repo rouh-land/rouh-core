@@ -8555,6 +8555,9 @@
    "files": [
     "rouh/travel.py",
     "rouh/travel_read.py",
+    "rouh/travel_pics.py",
+    "rouh/travel_posters.py",
+    "rouh/migrations/0356_travel_posters.py",
     "rouh/web/travel.py",
     "rouh/models/travel.py",
     "rouh/static/travelpage.*",

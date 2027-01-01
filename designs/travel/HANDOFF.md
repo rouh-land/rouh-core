@@ -1,27 +1,40 @@
 # Travel, as built
 
-`rouh/static/travelpage.js` and `travelpage.css` are both the screen and the prototype: `build.py` puts them in one page with made-up trips.
+`rouh/static/travelpage.js` and `travelpage.css` are both the screen and the prototype: `build.py` puts them, the fonts and the pictures in one page with made-up trips.
 
-## Views
-`/travel` (the next trip, or none), `/travel/<n>` (one trip: ahead, back, done), `/travel/<n>/door` (the last check, under its group's own name), `/travel/new`, `/travel/list`.
+## The world
+Painted railway posters. One suitcase, the traveller's own, goes through every page: on the ski lift, in the deckchair, at the red door, asleep in bed. The page goes on in the colour of the ground it stands on. It is light in both of Rouh's themes, as a printed poster is.
 
-## Tokens
-Rouh is dark; the light values are there for the day it is not, under `.trv-view[data-theme="light"]`.
+## Pictures (`rouh/static/travelart/`)
+| File | What |
+| --- | --- |
+| `<scene>.webp`, `<scene>-tall.webp` | snow, sun, city, hills, door, home, new, list: 16:9 for a computer, 3:4 for a phone |
+| `things-1..15.webp` | the painted things, 12 a sheet; `travel_pics.py` names them |
+| `labels.webp`, `case.webp` | twelve stickers, and the suitcase they go on |
+| `leather.webp`, `brush.webp` | the foot of the page, and the brushed edge of a picture on a computer |
+| `poster.woff2`, `words.woff2` | the letters (open licence, texts beside them) |
 
-| Token | Dark | Light | For |
-|---|---|---|---|
-| `--trv-bg` | Rouh's `--void` | `#faf9f6` | the ground |
-| `--trv-chip` | `#232a34` | `#e9e7e0` | a thing still to pack |
-| `--trv-chip-on` | `#151a21` | `#f3f2ed` | a thing that is in |
-| `--trv-text` | Rouh's `--text` | `#1b1d21` | words, and a switch that is on |
-| `--trv-dim` | `#a5afbd` | `#5b6068` | words that can wait |
-| `--trv-line` | `#3a434f` | `#c9c6bc` | the edge of a switch that is off, and of a field |
-| `--trv-ink` | `#0a0c10` | `#ffffff` | words on `--trv-text` |
+A trip's own place is painted once over its scene by `travel_posters.py`, on the plan of whoever owns this Rouh, and kept in `TravelPoster`. With no plan the scene stays. What is painted is checked to leave the sky calm behind the words.
+A thing's picture is known by its words, or chosen once by a small model for words nobody listed; with neither it is a parcel, never a wrong thing.
 
-The one colour is the suitcase's yellow, `#ffc530`, on the suitcase, the ticks, the numbers and the one main button of a view. Each scene has one solid ground: snow blue, sun teal, city violet, hills green, door red, home plum.
+## Tokens (the same in both themes)
+| Token | Value | For |
+| --- | --- | --- |
+| `--ink` | `#1b1530` | every word on the ground |
+| `--paper` | `#fff8e6` | what can be pressed: tickets, tags, days |
+| `--red` / `--on-red` | `#bd2318` / `#fff4dc` | the one thing to press next; the red of the suitcase's tag |
+| `--leather` | `#c9761a` | the foot |
+| `--print` | ink at 20 % | the shape a packed thing leaves |
+| `--sky` | `#fff4dc`, ink on light skies | words on a poster |
+| `--ground` | snow `#c6d9f4`, sun `#fccb70`, city `#dfa0aa`, hills `#c9da62`, door `#e97f4f`, home `#f29a9a`, new `#fdbd80`, list `#c3d0a2` | the page below its poster |
 
 ## Rules worth keeping
-- What is pressed stays under the finger; it moves and folds only when the trip is next opened.
-- The door button turns yellow only when it is its turn: all packed, or the day of leaving.
+- One header, and it is the poster's. At most one way back, one level up; from the last check it goes where the trip was opened.
+- On a trip, the groups it switched on come first; the list itself keeps its own order.
+- What is pressed stays under the finger: it flies into the suitcase and leaves its print. It moves and folds only when the trip is next opened.
+- The red ticket is red only when it is its turn: all packed, or the day of leaving.
+- "Off you go" only when everything is in.
+- Words never stand on a busy part of a picture; snow starts below them.
+- Everything that moves is a part of the picture itself, cut out by a mask, and stops for whoever asks for less motion.
 - A change on a trip never touches the whole list; "Keep for next trips" is the one way across.
 - Presses are kept on the device until Rouh has them, so packing works with no connection.

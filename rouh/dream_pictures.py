@@ -241,14 +241,15 @@ async def _look(system: str, words: str, pictures: list[bytes], who) -> dict | N
 _turn: asyncio.Lock | None = None
 
 
-async def _asked(m, words: str, source: bytes | None, who) -> bytes:
-    """What `m` draws of `words`, or of `source` changed as they say. Its own model and no other."""
+async def _asked(m, words: str, source: bytes | None, who, *, purpose: str = ROLE, shape: str = "wide") -> bytes:
+    """What `m` draws of `words`, or of `source` changed as they say. Its own model and no other. `purpose` and `shape`
+    are Travel's posters' (`rouh/travel_posters.py`), which are drawn the same way."""
     from . import imaging, llmlog, media
     from .config import config
 
     org = str(getattr(who, "org_id", "") or "") or None
     if m.provider == media.CHATGPT_PLAN:
-        return await _on_plan(words, source, who)
+        return await _on_plan(words, source, who, purpose)
 
     def provider():
         return next((p for p in imaging.providers(org) if p.ready(config) and m.id in {x.id for x in p.models()}), None)
@@ -256,23 +257,23 @@ async def _asked(m, words: str, source: bytes | None, who) -> bytes:
     one = await asyncio.to_thread(provider)
     if one is None:
         raise NoPicture(f"{_name(m)} cannot be reached now, so there is no new picture.")
-    ask = imaging.Ask(prompt=words, shape="wide", quality="medium" if m.provider == media.OPENAI else "auto", model=m.id, title="dream",
-                      source=imaging.Source(source, "image/webp", "dream.webp") if source else None)
+    ask = imaging.Ask(prompt=words, shape=shape, quality="medium" if m.provider == media.OPENAI else "auto", model=m.id, title="dream" if purpose == ROLE else "poster",
+                      source=imaging.Source(source, "image/webp", "source.webp") if source else None)
     try:
-        with llmlog.about(who, purpose=ROLE, private=True):
+        with llmlog.about(who, purpose=purpose, private=True):
             return (await one.make(ask, config))[0].data
     except imaging.ImageFailed:
         # Said without the provider's own words, which can quote the scene.
-        log.warning("a dream's picture was not drawn: %s did not answer with one", m.provider)
+        log.warning("a picture was not drawn: %s did not answer with one", m.provider)
         raise NoPicture(f"{_name(m)} did not draw it. Try again.") from None
 
 
-async def _on_plan(words: str, source: bytes | None, who) -> bytes:
+async def _on_plan(words: str, source: bytes | None, who, purpose: str = ROLE) -> bytes:
     """Drawn by ChatGPT on the owner's own plan, through the one program (`one/codex_draw.py`)."""
     from . import codex_plan, llmlog
     from .one_client import OneClient, OneRefused, OneUnavailable
 
-    began, said = time.time(), {"purpose": ROLE, "org_id": str(who.org_id), "user_id": str(who.user_id)}
+    began, said = time.time(), {"purpose": purpose, "org_id": str(who.org_id), "user_id": str(who.user_id)}
     more = {"image": base64.b64encode(source).decode(), "image_type": "image/webp"} if source else {}
     try:
         got = await OneClient(timeout=460).ask("codex_draw", prompt=words, **more)
