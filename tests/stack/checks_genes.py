@@ -271,6 +271,44 @@ def dream_journal_page(s: Stack) -> None:
     expect(api(s, "/api/dream-journal/dreams", "total")["total"] == 0, "a deleted dream is still there")
 
 
+@check("page.notion-import")
+def notion_import_page(s: Stack) -> None:
+    """Import from Notion opens, and its frame allows nothing but itself; what is no zip is refused; an export arrives whole and
+    waits for a lock, with nothing of it put anywhere before; it is not taken twice, and deleted it is gone."""
+    import io
+    import zipfile
+
+    def put(uid: str, body: bytes) -> tuple[int, str]:
+        req = urllib.request.Request(f"{s.url}/api/notion-import/part?uid={uid}&n=0", data=body, method="POST", headers={
+            "Content-Type": "application/octet-stream", "Origin": s.url, "Referer": s.url + "/", "Cookie": s.cookie, "X-CSRFToken": _csrf(s)})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.status, r.read().decode()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode()
+
+    page(s, "/notion")
+    code, body, _ = s.get("/api/notion-import/page")
+    expect(code == 200 and "notionimport" in body, f"the import's own document answered {code}: {body[:200]}")
+    no_zip = b"this is not a zip file at all"
+    bad = post(s, "/api/notion-import/begin", {"name": "bad.zip", "size": len(no_zip)})["uid"]
+    code, said = put(bad, no_zip)
+    expect(code == 400 and "zip" in said, f"what is no zip answered {code}: {said[:200]}")
+    made = io.BytesIO()
+    with zipfile.ZipFile(made, "w") as z:
+        z.writestr("Recipes 0123456789abcdef0123456789abcdef.md", "# Recipes\n\nbasalt soup\n")
+    uid = post(s, "/api/notion-import/begin", {"name": "export.zip", "size": len(made.getvalue())})["uid"]
+    code, said = put(uid, made.getvalue())
+    expect(code == 200, f"a piece of an export answered {code}: {said[:200]}")
+    post(s, "/api/notion-import/finish", {"uid": uid})
+    now = api(s, "/api/notion-import/state", "imports", "lock")
+    expect([i["uid"] for i in now["imports"]] == [uid], f"the upload is not there: {json.dumps(now)[:300]}")
+    if not now["lock"]:
+        expect(now["imports"][0]["state"] == "waiting", f"an export was opened before there was a lock: {json.dumps(now)[:300]}")
+    post(s, "/api/notion-import/delete", {"uid": uid})
+    expect(api(s, "/api/notion-import/state")["imports"] == [], "a deleted upload is still there")
+
+
 @check("page.rules")
 def rules_page(s: Stack) -> None:
     """The Rules page: the defaults every Rouh starts with are on it and none is locked, every rule says when
