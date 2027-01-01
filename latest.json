@@ -4,12 +4,12 @@
   "stopped": "",
   "said": "",
   "reached": "Rouh's own check (rouh doctor)",
-  "install_seconds": 126,
-  "reply_seconds": 180,
-  "reply": "712",
+  "install_seconds": 125,
+  "reply_seconds": 179,
+  "reply": "664",
   "enter_pressed": 1,
-  "cost_usd": 0.068121,
-  "month_usd": 0.068121,
+  "cost_usd": 0.070375,
+  "month_usd": 0.138496,
   "model_calls": [
     {
       "purpose": "key_check_anthropic",
@@ -48,6 +48,15 @@
       "usd": 0.001218
     },
     {
+      "purpose": "brief_world",
+      "model": "claude-haiku-4-5",
+      "status": "ok",
+      "http_status": 200,
+      "read": 1506,
+      "wrote": 20,
+      "usd": 0.001606
+    },
+    {
       "purpose": "synapse_embed_passages",
       "model": "voyage-4-nano",
       "status": "ok",
@@ -71,30 +80,30 @@
       "status": "ok",
       "http_status": 200,
       "read": 4043,
-      "wrote": 495,
-      "usd": 0.006518
+      "wrote": 568,
+      "usd": 0.006883
     },
     {
       "purpose": "synapse_map_areas",
       "model": "claude-haiku-4-5",
       "status": "ok",
       "http_status": 200,
-      "read": 326,
-      "wrote": 27,
-      "usd": 0.000461
+      "read": 327,
+      "wrote": 30,
+      "usd": 0.000477
     },
     {
       "purpose": "chat, by Claude Code",
       "model": "claude-haiku-4-5-20251001",
       "status": "ok",
       "http_status": 200,
-      "read": 47477,
-      "wrote": 59,
-      "usd": 0.05963875
+      "read": 47583,
+      "wrote": 86,
+      "usd": 0.05990625
     }
   ],
   "broken_on_purpose": "",
-  "seconds": 208,
+  "seconds": 204,
   "steps": [
     {
       "name": "Start the installer",
@@ -119,7 +128,7 @@
     {
       "name": "Install Docker",
       "ok": true,
-      "seconds": 21
+      "seconds": 23
     },
     {
       "name": "Get the updater",
@@ -134,7 +143,7 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 94
+      "seconds": 91
     },
     {
       "name": "Setup opens",
@@ -154,7 +163,7 @@
     {
       "name": "The first page, in a browser",
       "ok": true,
-      "seconds": 10
+      "seconds": 12
     },
     {
       "name": "Your details are taken",
@@ -164,7 +173,7 @@
     {
       "name": "The emailed code",
       "ok": true,
-      "seconds": 9
+      "seconds": 8
     },
     {
       "name": "The account and the birth",
@@ -204,8 +213,8 @@
   "commit": "b0cc5ff468",
   "v": 1,
   "result": "success",
-  "why": "Rouh 1.44.4 came out",
-  "at": "2027-01-01T03:49:07Z",
+  "why": "nightly",
+  "at": "2027-01-01T08:58:05Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/53083881189"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/53115590721"
 }
