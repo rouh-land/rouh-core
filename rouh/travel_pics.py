@@ -287,15 +287,22 @@ async def learn(who) -> bool:
         return False
     _BUSY.add(user)
     try:
-        def read() -> list[dict]:
+        def read() -> tuple[list[dict], dict[str, str]]:
             whole = travel.the_list(who, make=False)
-            return _unknown(whole.groups, list(_trips(who))) if whole else []
+            if not whole:
+                return [], {}
+            trips, names = list(_trips(who)), {g["id"]: g["name"] for g in whole.groups}
+            # The group says which one is meant: a hat under Summer is a cap, under Winter a woolly one.
+            under = {i["id"]: g["name"] for g in whole.groups for i in g["items"]}
+            under.update({x["id"]: names[x["group"]] for t in trips for x in t.extra if x.get("group") in names})
+            return _unknown(whole.groups, trips), under
 
-        left = (await asyncio.to_thread(read))[:AT_ONCE]
+        left, under = await asyncio.to_thread(read)
+        left = left[:AT_ONCE]
         if not left:
             return False
         said = await travel_read._ask(ASK, "\n".join(
-            f"{n}. {x['words']}" if "words" in x else f"{n}. (a group) {x['name']}" for n, x in enumerate(left, 1)),
+            f"{n}. {x['words']}" + (f" (under {under[x['id']]})" if x["id"] in under else "") if "words" in x else f"{n}. (a group) {x['name']}" for n, x in enumerate(left, 1)),
             who, "pictures for a packing list")
         picked = said.get("pictures") if isinstance((said or {}).get("pictures"), dict) else None
         if picked is None:
