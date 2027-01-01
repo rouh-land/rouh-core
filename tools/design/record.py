@@ -14,6 +14,9 @@ the full tier critic rounds until no blocker is left. This tool writes what was 
                                                                 the screen's code changes; designs/<screen>/ is
                                                                 committed with the change
     python3 tools/design/record.py critic --round 1 --blockers 3 [--report path]
+    python3 tools/design/record.py beside --with "the dream journal" --mine 8.5 --theirs 8.5 \
+                                   --complaints 10 --again 0    the last critic's comparison with the best screen the
+                                                                person has praised, and with what they complained of
     python3 tools/design/record.py states "the reply buttons" --state untouched --state answered \
                                    --state "old turn" --shot a.png --shot b.png   every state looked at, not
                                                                 only the first look (both tiers)
@@ -234,7 +237,7 @@ def cmd_skill(_a) -> int:
 def cmd_start(a) -> int:
     rec = {"tier": a.tier, "what": a.what, "started": time.time(), "journeys": [], "designs": [],
            "critic": [], "screens": {}, "files": {}, "cost_usd": None,
-           "version": ds.TASTE, "states": [], "subtract": None}
+           "version": ds.BESIDE, "states": [], "subtract": None}
     found = ds.find_skill()
     rec["skill"] = str(found["path"]) if found["path"] else ""
     rec["guide"] = "private" if found["guide"] else "fallback"
@@ -307,6 +310,19 @@ def cmd_critic(a) -> int:
     rec["critic"].sort(key=lambda c: c["round"])
     save(rec)
     print(f"Critic round {a.round}: {a.blockers} blocker(s).")
+    return 0
+
+
+def cmd_beside(a) -> int:
+    """How the design stood beside the best screen the person has praised (1 January 2027)."""
+    rec = need(load())
+    if a.again > a.complaints:
+        sys.exit("--again cannot be more than --complaints.")
+    rec["beside"] = {"with": a.with_, "mine": a.mine, "theirs": a.theirs, "complaints": a.complaints,
+                     "again": a.again, "report": a.report or "", "at": time.time()}
+    save(rec)
+    print(f"Beside {a.with_}: {a.mine:g} to {a.theirs:g}; {a.again} of {a.complaints} complaint(s) would be made again."
+          + "".join(f" Landing refuses it: {w}." for w in ds.beside_wrong(rec)))
     return 0
 
 
@@ -727,6 +743,14 @@ def main(argv=None) -> int:
     s.add_argument("--blockers", type=int, required=True)
     s.add_argument("--report", default="")
     s.set_defaults(fn=cmd_critic)
+    s = sub.add_parser("beside")
+    s.add_argument("--with", dest="with_", required=True)
+    s.add_argument("--mine", type=float, required=True)
+    s.add_argument("--theirs", type=float, required=True)
+    s.add_argument("--complaints", type=int, required=True)
+    s.add_argument("--again", type=int, required=True)
+    s.add_argument("--report")
+    s.set_defaults(fn=cmd_beside)
     s = sub.add_parser("states")
     s.add_argument("what", help="the element that changed, in a few words")
     s.add_argument("--state", action="append", required=True,
