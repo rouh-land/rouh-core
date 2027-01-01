@@ -39,7 +39,7 @@ def dream_page_talks_only_to_itself() -> None:
         expect(way not in page and way not in lock and way not in voice, f"the dream journal's page uses {way}, by which words could leave it")
     says = re.search(r"const SAYS = Object\.freeze\(\{\n(.*?)\n  \}\);", page, re.S)
     expect("postMessage" not in lock and page.count("postMessage") == 1
-           and "const tell = (which) => window.parent.postMessage(SAYS[which], location.origin);" in page
+           and "const tell = (which) => { window.parent.postMessage(SAYS[which], location.origin); };" in page
            and says and re.fullmatch(r"(?:\s*\w+: \{(?: \w+: (?:'[\w-]+'|true|false),?)+ \},?)+", says.group(1)),
            "the dream journal's frame says more to the page around it than its few fixed words")
     expect("attachShadow({ mode: 'closed' })" in page and "document.body" not in page,

@@ -40,8 +40,9 @@
     busy: { type: 'rouh-notion', word: 'busy' }, idle: { type: 'rouh-notion', word: 'idle' },
     find: { type: 'rouh-page-key', key: 'k', meta: true }
   });
+  // In braces, for Safari: as the last thing a function gives back, the call would seem to come from the page around.
   /** @param {keyof typeof SAYS} which */
-  const tell = (which) => window.parent.postMessage(SAYS[which], location.origin);
+  const tell = (which) => { window.parent.postMessage(SAYS[which], location.origin); };
 
   /* ---- small things ---- */
 
@@ -241,6 +242,7 @@
     await ask(LOCK + 'start', { public_key: b.pub, proof_hash: await L.proofHash(proof), ways: [await L.wrapHeld(pin, b.raw, b.pub),
       { kind: 'account', envelope: await L.wrap('account', secret, b.raw, b.pub), secret: L.b64(secret) }] });
     b.raw.fill(0);
+    S.pin = null;
     await read(); draw();
   }
   function shut() {
@@ -269,7 +271,9 @@
     const imp = S.state.imports.length ? current() : null;
     if (imp) S.uid = imp.uid;
     const view = S.asking || !imp ? empty() : S.deleting === imp.uid ? deleting(imp) : imp.state === 'ready' ? here(imp) : imp.state === 'failed' ? failed(imp) : going(imp);
+    const typing = /** @type {HTMLElement | null} */ (ROOT.activeElement);
     M.replaceChildren(...[].concat(view).filter(Boolean));
+    if (S.pin && typing && S.pin.contains(typing) && M.contains(typing)) typing.focus();   // the upload got on while the PIN was typed
   }
 
   function picker(words) {
@@ -345,7 +349,7 @@
     const words = fetching ? 'You can close this page, it goes on by itself.' : opening ? 'This takes a few minutes for a large export. You can leave, it goes on by itself.' : waiting ? 'Rouh goes through the file once your private pages have a lock to go behind.'
       : left ? 'Choose the same file again, ' + imp.name + ', and it goes on from here.' : up && up.why ? '' : 'You can use the rest of Rouh meanwhile. Keep this tab open and the computer awake.';
     return [...head(imp, title, words), S.bad && h('p', { class: 'wrong', role: 'alert', text: S.bad }),
-      h('div', { class: 'way' }, h('div', { class: 'going' }, fill, num, line, left && h('div', { class: 'drop-in' }, h('div', { class: 'acts' }, picker('Choose the file')))), !S.state.lock && !left && pinForm())];
+      h('div', { class: 'way' }, h('div', { class: 'going' }, fill, num, line, left && h('div', { class: 'drop-in' }, h('div', { class: 'acts' }, picker('Choose the file')))), !S.state.lock && !left && (S.pin = S.pin || pinForm()))];
   }
   function pinForm() {
     const line = errorLine(), field = (id) => h('input', { type: 'password', id: id, class: 'field', autocomplete: 'new-password', inputmode: 'numeric' }), one = field('pin1'), two = field('pin2');

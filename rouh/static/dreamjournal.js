@@ -64,8 +64,9 @@
     find: { type: 'rouh-page-key', key: 'k', meta: true },
     before: { type: 'rouh-page-key', key: 'ArrowLeft', alt: true }, after: { type: 'rouh-page-key', key: 'ArrowRight', alt: true }
   });
+  // In braces, for Safari: as the last thing a function gives back, the call would seem to come from the page around.
   /** @param {keyof typeof SAYS} which */
-  const tell = (which) => window.parent.postMessage(SAYS[which], location.origin);
+  const tell = (which) => { window.parent.postMessage(SAYS[which], location.origin); };
   function h(tag, attrs) {
     const n = document.createElement(tag);
     Object.entries(attrs || {}).forEach(([k, v]) => {

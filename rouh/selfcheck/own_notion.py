@@ -33,7 +33,7 @@ def notion_page_talks_only_to_itself() -> None:
                 "indexedDB", "document.title", "history.", "console.", "import(", "innerHTML", "insertAdjacentHTML", "document.body"):
         expect(way not in page, f"the page of an import uses {way}, by which a title could leave it")
     says = re.search(r"const SAYS = Object\.freeze\(\{\n(.*?)\n  \}\);", page, re.S)
-    expect(page.count("postMessage") == 1 and "const tell = (which) => window.parent.postMessage(SAYS[which], location.origin);" in page
+    expect(page.count("postMessage") == 1 and "const tell = (which) => { window.parent.postMessage(SAYS[which], location.origin); };" in page
            and says and re.fullmatch(r"(?:\s*\w+: \{(?: \w+: (?:'[\w-]+'|true|false),?)+ \},?)+", says.group(1)),
            "the frame of an import says more to the page around it than its few fixed words")
     expect("attachShadow({ mode: 'closed' })" in page, "an import is drawn where a script of the page around it could read it")
@@ -41,6 +41,16 @@ def notion_page_talks_only_to_itself() -> None:
     host = host[host.index("var NOTION = {"):host.index("var DREAM = {")]
     expect("contentDocument" not in host and host.count("contentWindow") == 2, "Rouh's page reaches into the frame of an import")
     expect("if (f.id === 'notionFrame') return;" in (STATIC / "app/address.js").read_text(), "Rouh's page listens inside the frame of an import")
+
+
+def words_between_pages_keep_their_sender() -> None:
+    """In Safari a strict function that gives back what it calls is gone before the call (a tail call), so a message sent
+    that way says it came from the page that gets it, which then does not believe it. 1 January 2027: an import was ready
+    on an iPad, and Rouh said there was no connection."""
+    for path in sorted(STATIC.rglob("*.js")):
+        for n, line in enumerate(path.read_text(errors="replace").split("\n"), 1):
+            expect(not re.search(r"(?:=>\s*(?!\{)|\breturn\s+)[\w$.?\[\]()' ]*\b(?:parent|top|opener|contentWindow|UP|UPPER|up)\)?\.postMessage\(", line),
+                   f"{path.relative_to(STATIC)}:{n} gives back a postMessage to another page: put it in braces, as a statement")
 
 
 def notion_link_goes_only_to_notion() -> None:
