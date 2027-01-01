@@ -6,6 +6,19 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.44.6 - 1 January 2027
+
+Commit `017c25fe0875`.
+
+- Dream journal: taking a dream out of memory takes one second, not nineteen
+
+## Rouh 1.44.5 - 1 January 2027
+
+Commit `5602b6dce261`.
+
+- Dream journal: open dreams are in memory, locked ones leave it whole
+- Changelog: Rouh 1.44.4 [skip ci]
+
 ## Rouh 1.44.4 - 1 January 2027
 
 Commit `b0cc5ff4688a`.
