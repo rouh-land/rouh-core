@@ -304,8 +304,9 @@ def _rows_of(ds_id: str, item_id: str) -> None:
     db.run("DELETE FROM synapse.dream_change WHERE dataset_id = %s AND (old_item = %s OR new_item = %s OR payload::text "
            "LIKE %s OR evidence::text LIKE %s)", (ds_id, item_id, item_id, f"%{item_id}%", f"%{item_id}%"))
     db.run("DELETE FROM synapse.claim_note WHERE dataset_id = %s AND by_item = %s", me)
-    db.run("DELETE FROM synapse.query WHERE dataset_id = %s AND (pack::text LIKE %s OR walk::text LIKE %s)",
-           (ds_id, f"%{item_id}%", f"%{item_id}%"))
+    # What past questions were given is not searched for it: recall is never asked as a dream's reader and `find` keeps
+    # no question, so none of them can hold one, and reading them all took 18 seconds on the real amount.
+    db.run("DELETE FROM synapse.query WHERE dataset_id = %s AND context_item = %s", me)
     db.run("UPDATE synapse.call SET items = array_remove(items, %s::uuid) WHERE items @> ARRAY[%s::uuid]", (item_id, item_id))
     db.run("DELETE FROM synapse.trace WHERE dataset_id = %s AND item_id = %s", me)
     for table in ("topic_proposal", "word_proposal", "claim_note", "derived", "job", "use"):
