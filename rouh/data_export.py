@@ -354,7 +354,8 @@ def settings_of(user_id: str, org_id: str) -> dict:
     packing = TravelList.objects.filter(user_id=str(user_id), org_id=str(org_id)).first()
     if packing is not None:
         mine["travel"] = {"list": packing.groups, "note": packing.note, "trips": [
-            {"place": t.place, "start": t.start.isoformat(), "end": t.end.isoformat()}
+            {"place": t.place, "start": t.start.isoformat(), "end": t.end.isoformat(), "list": t.kept, "only on this trip": t.extra,
+             "packed": list(t.packed), "to do": t.todo}
             for t in TravelTrip.objects.filter(user_id=str(user_id), org_id=str(org_id)).order_by("start")[:1000]]}
     return {"account": account, "settings": _plain(mine),
             "models": _plain({k: v for k, v in model_to_dict(models).items() if k != "org_id"}) if models else {}}

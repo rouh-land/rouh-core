@@ -6,9 +6,16 @@ take". So the list is two things:
 - **The whole list** (`TravelList`), in the person's own words: groups that are on every trip (`always`), groups that
   come up when the trip fits (`switch`: winter, beach, golf), and what is checked at the front door (`door`). A new
   person starts with `STARTER`. Pressing things on a trip never changes it.
-- **Trips** (`TravelTrip`), each worked out from it while it is read (`seen`): the basics, the groups that are on, a
-  number on what goes by nights (`many`), less what is left out, plus what only this trip has. A trip comes from the
-  calendar or is begun by hand (`rouh/travel_read.py`), and every one starts with nothing packed.
+- **Trips** (`TravelTrip`), each with a list of its own (`kept`): a copy of the whole list, made the moment the person
+  first does anything to the trip, and for the others the day they leave at the latest (`_settle`). From then on nothing
+  done to the whole list or to another trip reaches it, and it can be read years later. Until then it follows the whole
+  list. What is on the page is worked out from it (`seen`): the basics, the groups that are on, a number on what goes by
+  nights (`many`), less what is left out, plus what only this trip has. A trip comes from the calendar or is begun by
+  hand (`rouh/travel_read.py`), and every one starts with nothing packed.
+
+‹owner›, the same evening: "there is a list of travels, and they stay there ... Next time I'm going to a similar or the
+same place, I can copy that". So `trips` is every trip, `copy_of` gives one the list of another with the numbers for its
+own nights, and `similar` is the one worth offering. Each trip also has one to-do list, which is never copied.
 
 After a trip that was packed for there is one question: what was missed, and what was never used (`done`). What was missed goes on
 the whole list, what was never used is left out of the next suitcase until it is put back, and a number the person
@@ -19,6 +26,7 @@ pressing at once lose nothing.
 """
 from __future__ import annotations
 
+import copy
 import logging
 import secrets
 import time
@@ -32,7 +40,9 @@ ALWAYS, SWITCH, DOOR = "always", "switch", "door"
 OPEN, DONE, DISMISSED = "open", "done", "dismissed"
 SCENES = ("snow", "sun", "city", "hills")
 #: The most of each a list can hold, so a mistake cannot make a page nobody can open.
-GROUPS, THINGS, EXTRA = 60, 400, 100
+GROUPS, THINGS, EXTRA, TODO = 60, 400, 100, 100
+#: How many trips that are over are read at a time, and how many ahead at the most.
+PAGE = 40
 #: Nobody packs more than this many of one thing by the nights: they wash.
 MOST_DAYS = 10
 #: How long after a trip its question is still asked, and how long Rouh may take to choose the groups.
@@ -162,20 +172,37 @@ def light(row, today: date) -> dict:
             "scene": row.scene, "state": state_of(row, today), "poster": travel_posters.address(row)}
 
 
-def seen(row, groups: list[dict], today: date) -> dict:
-    """One trip as its page reads it, worked out from the whole list as it is now."""
-    from . import travel_pics
+def groups_of(row, whole) -> list[dict]:
+    """The list a trip is packed from: its own, or the whole list while nobody has touched the trip."""
+    return whole.groups if row.kept is None else row.kept
 
+
+def _hold(row, whole) -> None:
+    """From here on this trip's list is its own."""
+    if row.kept is None:
+        row.kept = copy.deepcopy(whole.groups)
+
+
+def _settle(who, whole) -> None:
+    """Before the whole list changes: a trip that has begun or is over keeps the list as it was."""
+    rows(who).filter(kept__isnull=True, start__lte=today_of(who)).exclude(state=DISMISSED).update(kept=whole.groups)
+
+
+def seen(who, row, whole, today: date) -> dict:
+    """One trip as its page reads it."""
+    from . import travel_pics, travel_things
+
+    groups, own = groups_of(row, whole), travel_things.own(who)
     n, on, off, packed = nights(row), set(row.on), set(row.off), row.packed
 
     def thing(item: dict, g: dict) -> dict:
         count = row.counts.get(item["id"]) or many(item.get("each") or 0, n)
         return {"id": item["id"], "words": item["words"], "b": bool(item.get("b")), "n": count,
-                "in": item["id"] in packed, "pic": travel_pics.of(item, g)}
+                "in": item["id"] in packed, **travel_things.face(item, g, own)}
 
     def added(item: dict, g: dict) -> dict:
         return {"id": item["id"], "words": item["words"], "b": False, "n": 0, "in": item["id"] in packed, "extra": True,
-                "pic": travel_pics.of(item, g)}
+                **travel_things.face(item, g, own)}
 
     shown, door, out = [], [], []
     for g in groups:
@@ -187,7 +214,7 @@ def seen(row, groups: list[dict], today: date) -> dict:
             aside = item.get("unused") and item["id"] not in packed
             if item["id"] in off or aside:
                 out.append({"id": item["id"], "words": item["words"], "why": "" if item["id"] in off else "unused",
-                            "pic": travel_pics.of(item, g)})
+                            **travel_things.face(item, g, own)})
             else:
                 items.append(thing(item, g))
         if g["when"] == DOOR:
@@ -205,26 +232,28 @@ def seen(row, groups: list[dict], today: date) -> dict:
     weather = {k: row.weather.get(k) for k in ("low", "high", "sky", "kind")} if row.weather.get("low") is not None else None
     return {**light(row, today), "away": (row.start - today).days, "nights": n,
             "weather": weather, "from": row.source, "choosing": choosing(row),
+            "todo": [{"id": d["id"], "words": d["words"], "done": bool(d.get("done"))} for d in row.todo],
+            "like": similar(who, row, today), "copies": rows(who).exclude(id=row.id).exclude(state=DISMISSED).exists(),
             "switches": [{"id": g["id"], "name": g["name"], "on": g["id"] in on, "pic": travel_pics.of_group(g)} for g in groups if g["when"] == SWITCH],
             "groups": shown, "door": door,
-            "door_name": next((g["name"] for g in groups if g["when"] == DOOR), ""), "out": out, "learned": _learned(row, groups)}
+            "door_name": next((g["name"] for g in groups if g["when"] == DOOR), ""), "out": out, "learned": _learned(row, whole.groups, own)}
 
 
-def _learned(row, groups: list[dict]) -> dict | None:
-    from . import travel_pics
+def _learned(row, groups: list[dict], own: dict) -> dict | None:
+    from . import travel_things
 
     got = row.learned or {}
     if row.state != DONE or not got:
         return None
     held = {i["id"]: (i, g) for g in groups for i in g["items"]}
     return {"missed": [{k: m.get(k) for k in ("id", "words", "group", "had")} for m in got.get("missed") or []],
-            "unused": [{"id": u["id"], "words": u["words"], "pic": travel_pics.of(*held.get(u["id"], (u, None)))}
+            "unused": [{"id": u["id"], "words": u["words"], **travel_things.face(*held.get(u["id"], (u, None)), own)}
                        for u in got.get("unused") or []], "sorting": bool(got.get("sorting"))
             and time.time() - float(got.get("at") or 0) < CHOOSING}
 
 
 def one(who, number: int) -> dict:
-    return seen(get(who, number), the_list(who).groups, today_of(who))
+    return seen(who, get(who, number), the_list(who), today_of(who))
 
 
 def page(who) -> dict:
@@ -235,10 +264,85 @@ def page(who) -> dict:
     states = [(r, state_of(r, today)) for r in over]
     ask = next((r for r, s in states if s == "back"), None)
     now = ahead[0] if ahead else None
-    groups = the_list(who).groups
-    return {"trip": seen(now, groups, today) if now else None, "others": [light(r, today) for r in ahead[1:]],
+    return {"trip": seen(who, now, the_list(who), today) if now else None, "others": [light(r, today) for r in ahead[1:]],
             "ask": light(ask, today) if ask else None,
             "past": [light(r, today) for r, s in states if r is not ask and (s == "back" or r.packed)]}
+
+
+# --- every trip, and one as a copy of another -----------------------------------------------------
+
+
+def _bag(row, groups: list[dict]) -> list[str]:
+    """What goes in the suitcase of a trip, the door's things left out."""
+    on, off = set(row.on), set(row.off)
+    return [i["id"] for g in groups if g["when"] != DOOR and (g["when"] != SWITCH or g["id"] in on) for i in g["items"]
+            if i["id"] not in off and (not i.get("unused") or i["id"] in row.packed)] + [x["id"] for x in row.extra]
+
+
+def line(row, whole, today: date) -> dict:
+    """A trip as it stands among all of them: its days, and how much of it is done."""
+    bag = _bag(row, groups_of(row, whole))
+    took = sum(1 for i in bag if i in row.packed)
+    return {**light(row, today), "nights": nights(row), "away": (row.start - today).days, "left": len(bag) - took, "took": took,
+            "todo": sum(1 for d in row.todo if not d.get("done"))}
+
+
+def trips(who, skip: int = 0) -> dict:
+    """Every trip: the ones ahead, the one to ask about, and the ones that are over, a page at a time."""
+    today, whole = today_of(who), the_list(who)
+    over = rows(who).filter(end__lt=today).exclude(state=DISMISSED).order_by("-end", "-id")
+    ask = next((r for r in over[:10] if state_of(r, today) == "back"), None)
+    if ask is not None:
+        over = over.exclude(id=ask.id)
+    past = list(over[skip:skip + PAGE])
+    ahead = [] if skip else list(rows(who).filter(state=OPEN, end__gte=today).order_by("start", "id")[:PAGE])
+    return {"ahead": [line(r, whole, today) for r in ahead], "ask": line(ask, whole, today) if ask and not skip else None,
+            "past": [line(r, whole, today) for r in past], "total": over.count()}
+
+
+def _country(row) -> str:
+    return row.map_name.rpartition(",")[2].strip().casefold() if "," in row.map_name else ""
+
+
+def similar(who, row, today: date) -> dict | None:
+    """An earlier trip this one is like, while it can still be packed the same way."""
+    if row.state != OPEN or row.end < today or row.packed or row.like or choosing(row):
+        return None
+    place, best = row.place.partition(",")[0].strip().casefold(), (1.9, None)
+    for r in rows(who).filter(kept__isnull=False, start__lt=row.start).exclude(id=row.id).exclude(state=DISMISSED).order_by("-start")[:30]:
+        score = 4 * (r.place.partition(",")[0].strip().casefold() == place) + (bool(_country(r)) and _country(r) == _country(row)) \
+            + (r.scene == row.scene) * (2 if row.scene in ("snow", "sun") else 1) + .5 * bool(r.packed)
+        if score > best[0]:
+            best = (score, r)
+    return {**light(best[1], today), "nights": nights(best[1])} if best[1] else None
+
+
+#: What a copy replaces, kept for its Undo.
+COPIED = ("kept", "on", "off", "counts", "extra", "packed", "chose", "like")
+
+
+def copy_of(who, row, number: int, whole) -> None:
+    """Gives a trip the list of another: unpacked, with the numbers for its own nights, and what that trip taught."""
+    src = get(who, number)
+    if src.id == row.id:
+        raise Refused("That is this trip.")
+    before = {k: getattr(row, k) for k in COPIED}
+    groups, got = copy.deepcopy(groups_of(src, whole)), src.learned or {}
+    held = {i["id"]: i for g in groups for i in g["items"]}
+    for u in got.get("unused") or []:
+        if u["id"] in held:
+            held[u["id"]]["unused"] = True
+    now = {i["id"]: (g["id"], i) for g in whole.groups for i in g["items"]}
+    for m in got.get("missed") or []:   # what was missed then is on the whole list since
+        if m["id"] in held:
+            held[m["id"]]["unused"] = False
+        elif m["id"] in now and groups:
+            at, item = now[m["id"]]
+            next((g for g in groups if g["id"] == at), groups[0])["items"].append(copy.deepcopy(item))
+    was, will = days(nights(src)), days(nights(row))
+    row.kept, row.on, row.off, row.extra, row.packed = groups, list(src.on), list(src.off), copy.deepcopy(src.extra), {}
+    row.counts = {i: max(1, round(n * will / was)) if (held.get(i) or {}).get("each") else n for i, n in src.counts.items()}
+    row.chose, row.like, row.before = True, src.id, before
 
 
 # --- changing a trip -----------------------------------------------------------------------------
@@ -273,14 +377,22 @@ def _find(groups: list[dict], item_id: str) -> tuple[dict, dict]:
     raise Refused("That is not on your list any more.")
 
 
-def begin(who, place, start, n) -> int:
-    """A trip begun by hand. What fits it is chosen after (`travel_read.choose`)."""
+def begin(who, place, start, n, like=0) -> int:
+    """A trip begun by hand, as a copy of another when one is given. What fits it is chosen after (`travel_read.choose`)."""
     from .models import TravelTrip
 
     first = _day(start)
     row = TravelTrip.objects.create(**_mine(who), source="you", place=_words(place, 80), start=first,
                                     end=first + timedelta(days=_nights(n)), moved=True, choosing_at=time.time(),
                                     created_at=time.time())
+    if like:
+        try:
+            copy_of(who, row, int(like), the_list(who))
+        except (Refused, TypeError, ValueError):
+            row.delete()
+            raise Refused("The trip to copy is not here any more.") from None
+        row.before = {}
+        row.save()
     return row.id
 
 
@@ -288,12 +400,21 @@ def change(who, number: int, op: dict) -> dict:
     """One change of one trip, and the trip after it."""
     from django.db import transaction
 
+    from . import travel_things
+
     act, item = str(op.get("act") or ""), str(op.get("item") or "")
     extra: dict = {}
     with transaction.atomic():
         whole = the_list(who, change=act in ("keep", "out", "done", "reopen"))
         row = get(who, number, change=True)
         groups = whole.groups
+        if act in ("keep", "done", "reopen"):
+            _settle(who, whole)
+        if act in ("pack", "repack", "count", "out", "group", "add", "keep", "done") and not (act == "out" and row.state == DONE):
+            _hold(row, whole)
+        if act in ("count", "out", "group", "add", "keep", "days") or act == "pack" and op.get("on"):
+            row.before = {}   # a copy is taken back whole or not at all
+        mine = groups_of(row, whole)
         if act == "pack":
             if op.get("on"):
                 row.packed.setdefault(item, int(time.time()))
@@ -311,7 +432,10 @@ def change(who, number: int, op: dict) -> dict:
             row.extra = [x for x in row.extra if x["id"] != item]
             row.off = [i for i in row.off if i != item] + ([item] if op.get("on") and not only_here else [])
             row.packed.pop(item, None)
-            if not op.get("on"):
+            if not op.get("on") and row.state != DONE:
+                _find(mine, item)[1]["unused"] = False
+            elif not op.get("on"):
+                _settle(who, whole)
                 _find(groups, item)[1]["unused"] = False
                 _save(whole)
                 if row.learned:
@@ -324,8 +448,8 @@ def change(who, number: int, op: dict) -> dict:
                         _save(whole)
         elif act == "group":
             group = str(op.get("group") or "")
-            if not any(g["id"] == group and g["when"] == SWITCH for g in groups):
-                raise Refused("That group is not on your list any more.")
+            if not any(g["id"] == group and g["when"] == SWITCH for g in mine):
+                raise Refused("That group is not on this trip any more.")
             row.on = [g for g in row.on if g != group] + ([group] if op.get("on") else [])
             row.chose, row.choosing_at = True, 0
         elif act == "add":
@@ -333,6 +457,7 @@ def change(who, number: int, op: dict) -> dict:
                 raise Refused("That is as much as one trip can hold.")
             extra["added"] = _new()
             row.extra.append({"id": extra["added"], "group": str(op.get("group") or ""), "words": _words(op.get("words"))})
+            travel_things.want(who, row.extra[-1], next((g for g in mine if g["id"] == row.extra[-1]["group"]), None))
         elif act == "keep":
             kept = next((x for x in row.extra if x["id"] == item), None)
             if kept is None:
@@ -340,8 +465,12 @@ def change(who, number: int, op: dict) -> dict:
             group = next((g for g in groups if g["id"] == kept["group"]), groups[0] if groups else None)
             if group is None:
                 raise Refused("Your list has no group to put it in.")
-            group["items"].append({**_item(kept["words"]), **{k: kept[k] for k in ("id", "pic") if k in kept}})
-            row.extra = [x for x in row.extra if x["id"] != item]
+            held = {**_item(kept["words"]), **{k: kept[k] for k in ("id", "pic") if k in kept}}
+            group["items"].append(held)
+            here = next((g for g in mine if g["id"] == kept["group"]), mine[0] if mine else None)
+            if here is not None:
+                here["items"].append(dict(held))
+                row.extra = [x for x in row.extra if x["id"] != item]
             _save(whole)
         elif act == "days":
             place = _words(op.get("place"), 80)
@@ -354,16 +483,40 @@ def change(who, number: int, op: dict) -> dict:
                     row.ready_told_at = 0
                 row.place, row.start, row.end, row.moved, row.weather = place, start, end, True, {}
                 row.choosing_at = time.time()
+        elif act == "copy":
+            copy_of(who, row, int(op.get("from") or 0), whole)
+        elif act == "uncopy":
+            for key, value in (row.before or {}).items():
+                setattr(row, key, value)
+            row.before = {}
+        elif act == "unlike":
+            row.like = -1
+        elif act in ("todo", "todo_add", "todo_out"):
+            _todo(row, act, item, op)
         elif act in ("dismiss", "undismiss"):
             row.state = DISMISSED if act == "dismiss" else OPEN
         elif act == "done":
-            _learn(row, whole, op)
+            _learn(who, row, whole, op)
         elif act == "reopen":
             extra["was"], extra["missed"] = _unlearn(row, whole)
         else:
             raise Refused("That is not something a trip can do.")
         row.save()
-    return {**seen(row, groups, today_of(who)), **extra}
+    return {**seen(who, row, whole, today_of(who)), **extra}
+
+
+def _todo(row, act: str, item: str, op: dict) -> None:
+    """One change of what is to be done before the trip. The page gives each its id, so one sent twice is there once."""
+    found = next((d for d in row.todo if d["id"] == item), None)
+    if act == "todo_out":
+        row.todo = [d for d in row.todo if d["id"] != item]
+    elif act == "todo" and found:
+        found["done"] = int(time.time()) if op.get("on") else 0
+    elif act == "todo_add" and not found:
+        if len(row.todo) >= TODO:
+            raise Refused("That is as much as one list can hold.")
+        at = op.get("at") if isinstance(op.get("at"), int) else len(row.todo)   # one put back stands where it stood
+        row.todo.insert(max(0, at), {"id": item[:40] or _new(), "words": _words(op.get("words"), 160), "done": int(time.time()) if op.get("on") else 0})
 
 
 def _extra(row, item: str) -> bool:
@@ -378,8 +531,10 @@ def _save(whole) -> None:
 # --- after the trip ------------------------------------------------------------------------------
 
 
-def _learn(row, whole, op: dict) -> None:
+def _learn(who, row, whole, op: dict) -> None:
     """What was missed goes on the list, what was never used is left out next time, and the numbers taken are kept."""
+    from . import travel_things
+
     if row.state == DONE:
         return
     groups, missed, unused, each = whole.groups, [], [], []
@@ -399,6 +554,7 @@ def _learn(row, whole, op: dict) -> None:
             continue
         item = _item(words)
         group["items"].append(item)
+        travel_things.want(who, item, group)
         everything[words.casefold()] = (group, item)
         missed.append({"id": item["id"], "words": words, "group": group["name"], "had": False})
     for item_id in (op.get("unused") or [])[:THINGS]:
@@ -466,24 +622,29 @@ def placed(who, number: int, where: dict[str, str]) -> None:
 
 def listed(who) -> dict:
     whole = the_list(who)
-    return {"groups": _pictured(whole.groups), "note": whole.note}
+    return {"groups": _pictured(who, whole.groups), "note": whole.note}
 
 
-def _pictured(groups: list[dict]) -> list[dict]:
+def _pictured(who, groups: list[dict]) -> list[dict]:
     """The whole list with the picture of each thing, which the page draws."""
-    from . import travel_pics
+    from . import travel_things
 
-    return [{**g, "items": [{**i, "pic": travel_pics.of(i, g)} for i in g["items"]]} for g in groups]
+    own = travel_things.own(who)
+    return [{**g, "items": [{**i, **travel_things.face(i, g, own)} for i in g["items"]]} for g in groups]
 
 
 def change_list(who, op: dict) -> dict:
     """One change of the whole list, and the list after it."""
     from django.db import transaction
 
+    from . import travel_things
+
     act, extra = str(op.get("act") or ""), {}
     with transaction.atomic():
         whole = the_list(who, change=True)
         groups = whole.groups
+        if act != "note":
+            _settle(who, whole)
 
         def group(key="group") -> dict:
             found = next((g for g in groups if g["id"] == op.get(key)), None)
@@ -498,11 +659,13 @@ def change_list(who, op: dict) -> dict:
         if act == "add":
             room()
             group()["items"].append(_item(_words(op.get("words"))))
+            travel_things.want(who, group()["items"][-1], group())
         elif act == "item":
-            item = _find(groups, str(op.get("item")))[1]
-            if "words" in op:
+            within, item = _find(groups, str(op.get("item")))
+            if "words" in op and _words(op["words"]) != item["words"]:
                 item["words"] = _words(op["words"])
                 item.pop("pic", None)
+                travel_things.want(who, item, within)
             if "each" in op:
                 item["each"] = max(0.0, min(10.0, float(op["each"] or 0)))
             for key in ("b", "unused"):
@@ -538,7 +701,7 @@ def change_list(who, op: dict) -> dict:
         else:
             raise Refused("That is not something the list can do.")
         _save(whole)
-    return {"groups": _pictured(whole.groups), "note": whole.note, **extra}
+    return {"groups": _pictured(who, whole.groups), "note": whole.note, **extra}
 
 
 def _clean(item: dict) -> dict:
@@ -573,4 +736,4 @@ def _restore(groups: list[dict], gone: dict, room) -> None:
         group["items"].insert(at, _clean(gone["item"]))
 
 
-__all__ = ["Refused", "begin", "change", "change_list", "get", "listed", "one", "page", "seen", "the_list"]
+__all__ = ["Refused", "begin", "change", "change_list", "get", "listed", "one", "page", "seen", "the_list", "trips"]

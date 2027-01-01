@@ -242,7 +242,7 @@ var ADDR_NOTION = '/notion';
 var ADDR_IDEAS = '/ideas';
 //: Birthdays and name days, one day, and who Rouh writes for (`addressing.BIRTHDAYS`).
 var ADDR_BIRTHDAYS = '/birthdays';
-//: Travel, one trip, its door list, a new trip and the whole list (`addressing.TRAVEL`).
+//: Travel, one trip, its door list, every trip, a new trip and the whole list (`addressing.TRAVEL`).
 var ADDR_TRAVEL = '/travel';
 //: Rmail, the inbox of Rouh's own address, and every place in it (`addressing.RMAIL`).
 var ADDR_RMAIL = '/rmail';
@@ -441,7 +441,7 @@ function addrReadPlace(path, query) {
   if (parts.length <= 2 && '/' + parts[0] === ADDR_BIRTHDAYS && (parts.length === 1 || /^([1-9]\d{0,8}|people)$/.test(parts[1]))) {
     return { kind: '', id: '', chat: chat, birthdays: parts[1] || '' };
   }
-  if ('/' + parts[0] === ADDR_TRAVEL && (parts.length === 1 || /^([1-9]\d{0,8}(\/door)?|new|list)$/.test(parts.slice(1).join('/')))) {
+  if ('/' + parts[0] === ADDR_TRAVEL && (parts.length === 1 || /^([1-9]\d{0,8}(\/door)?|new|list|trips)$/.test(parts.slice(1).join('/')))) {
     return { kind: '', id: '', chat: chat, travel: parts.slice(1).join('/') };
   }
   if ('/' + parts[0] === ADDR_RMAIL) {

@@ -62,3 +62,22 @@ About 120 things in 16 groups; 60 to 75 of them for one trip; 5 to 12 in most gr
 ## Settled words
 
 Trip, your list, pack, packed, nights, On the door, leave out, put back.
+
+## The second round, 1 January 2027, the evening
+
+The owner's words, numbered after the ten above:
+
+11. "The travel app is beautiful ... really good job on the design. I do enjoy it, and I think that's huge progress". So nothing that is there is drawn again: what is new belongs to the same world, at the same quality.
+12. "One thing I noticed is that it has one state and one travel with one setup, and I see the master list."
+13. "I would like you to make it so that there is a list of travels, and they stay there. I can modify a specific list, and it remains in history."
+14. "Next time I'm going to a similar or the same place, I can copy that, or you can copy whatever it was and just change some numbers."
+15. "when I create a new item, you have to generate an image for it. It can come a little later, but you have to give me a signal that it's being generated."
+16. "I need a to-do list feature built in. For every trip, I have additional things to do ... Just make it a tapable feature, with one to-do list per trip."
+
+**What is new:** a page with every trip, ahead and behind; a list of each trip's own, which stays; a new trip, or one from the calendar, as a copy of another; a sheet of paper with what is to do before leaving; a brush at work where a picture is being painted.
+
+**Must keep, besides the list above:** everything that was on the page; the first things to pack in sight without scrolling once packing has begun; packing with no connection.
+
+**Real counts:** 1 to 4 trips ahead, 0 to 60 behind in time; 0 to 8 things to do; a picture takes 30 to 60 seconds and sometimes does not come.
+
+**New words:** All trips, Been, To do, Pack as for (a place), Pack this again, being painted.

@@ -3099,13 +3099,31 @@
       {
        "title": "Pack",
        "text": [
-        "Press each thing as it goes in the suitcase, and its print stays where it lay. The groups at the top switch on and off. Type at the end of a group to add something for this trip only. Press Edit to take more or fewer of something, or to leave it out. Press Last check as you leave: passport, wallet, heating off."
+        "Press each thing as it goes in the suitcase, and its print stays where it lay. The groups at the top switch on and off. Type at the end of a group to add something for this trip only: a brush shows while its picture is being painted, in about half a minute. Press Edit to take more or fewer of something, or to leave it out. Press Last check as you leave: passport, wallet, heating off."
+       ]
+      },
+      {
+       "title": "To do before you go",
+       "text": [
+        "Each trip has one list of things to do, such as Buy boots. Write on it, and press each when it is done. Once you start packing it folds to one line, and a press opens it."
+       ]
+      },
+      {
+       "title": "All your trips",
+       "text": [
+        "Press All trips for every trip ahead and every one you have been on. Each keeps its own list: what you change on one stays on that one, and you can read it years later."
+       ]
+      },
+      {
+       "title": "Pack as for an earlier trip",
+       "text": [
+        "When a trip is like one before it, Rouh offers that list. Press Copy it, or pick any trip with Copy an earlier trip, in the corner of a trip. Nothing is packed, and the numbers follow the new nights."
        ]
       },
       {
        "title": "A trip that is not in your calendar",
        "text": [
-        "Press Another trip, or Pack for a trip, and write where, when and for how many nights. Rouh looks at the weather there and picks the groups."
+        "Press Another trip in the corner of a trip, or Add a trip under All trips, and write where, when and for how many nights. Rouh looks at the weather there and picks the groups."
        ]
       },
       {
@@ -3117,7 +3135,7 @@
       {
        "title": "Your list",
        "text": [
-        "Everything Rouh packs from is under Your list, in your own words. Change a thing, a group or a number there, and every trip after it follows. Packing never changes it."
+        "Everything Rouh packs from is under Your list, in your own words. Change a thing, a group or a number there, and every new trip starts from it. A trip you have begun to pack keeps its own list, and packing never changes this one."
        ]
       }
      ],

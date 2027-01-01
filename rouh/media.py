@@ -194,10 +194,12 @@ ROLES = (
          "The heading picture of each dream in the dream journal. Drawn on your ChatGPT plan or your own picture "
          "server, at no cost more; a paid model draws them only if you pick it. The one picked is the only one asked.",
          (PLAN_PICTURES,), edits=True, free=True),
-    # Travel (`rouh/travel_posters.py`): each trip's poster, painted once for the very place, and never a paid one by itself.
-    Role("travel_poster", IMAGE, "Travel posters",
-         "The poster of each trip in Travel, with the real place behind the suitcase, drawn once for each trip. Drawn on your "
-         "ChatGPT plan, at no cost more; a paid model draws them only if you pick it. Without it a trip has one of Rouh's own.",
+    # Travel (`rouh/travel_posters.py`, `rouh/travel_things.py`): each trip's poster and each new thing's picture, never a
+    # paid one by itself.
+    Role("travel_poster", IMAGE, "Travel pictures",
+         "The poster of each trip in Travel, with the real place behind the suitcase, and the picture of each thing you add that "
+         "has none yet, each painted once. Drawn on your ChatGPT plan, at no cost more; a paid model draws them only if you pick "
+         "it. Without it Rouh's own ready pictures stand there.",
          (PLAN_PICTURES,), edits=True, free=True),
     Role("video_quick", VIDEO, "Quick video clips",
          "A short clip from words or a picture, when it does not need to talk.",

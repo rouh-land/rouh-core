@@ -224,20 +224,29 @@ print(json.dumps({"names": [g["name"] for g in today if "Stack" in g["name"]], "
 
 @check("page.travel")
 def travel_page(s: Stack) -> None:
-    """Travel: a trip begun by hand has the basics, its numbers follow the nights, what is packed stays packed, and a
-    thing added to the whole list is on the trip."""
+    """Travel: a trip begun by hand has the basics, its numbers follow the nights, a thing added to the whole list
+    is on a trip nobody has touched, what is packed stays packed, and another trip begins as its copy, unpacked."""
     start = core_py(s, _owner_py("from rouh import travel\nprint(json.dumps({'day': travel.today_of(who).isoformat()}))\n"))
     day = start.rsplit('"day": "', 1)[1].split('"')[0]
     trip = post(s, "/api/travel", {"act": "new", "place": "Stacktown", "start": day, "nights": 5})
     number, clothes = trip["id"], trip["groups"][0]
     socks = next(i for i in clothes["items"] if i["words"] == "Socks")
     expect(trip["nights"] == 5 and socks["n"] == 6, f"the numbers do not follow the nights: {trip['nights']}, {socks}")
-    post(s, f"/api/travel/{number}", {"act": "pack", "item": socks["id"], "on": True})
     post(s, "/api/travel/list", {"act": "add", "group": clothes["id"], "words": "Stack scarf"})
-    for address in ("/travel", f"/travel/{number}", f"/travel/{number}/door", "/travel/new", "/travel/list"):
+    post(s, f"/api/travel/{number}", {"act": "pack", "item": socks["id"], "on": True})
+    post(s, "/api/travel/list", {"act": "add", "group": clothes["id"], "words": "Later scarf"})
+    post(s, f"/api/travel/{number}", {"act": "todo_add", "item": "stack", "words": "Buy boots"})
+    for address in ("/travel", f"/travel/{number}", f"/travel/{number}/door", "/travel/trips", "/travel/new", "/travel/list"):
         page(s, address)
-    things = {i["words"]: i for g in api(s, f"/api/travel/{number}", "groups", "door")["groups"] for i in g["items"]}
+    now = api(s, f"/api/travel/{number}", "groups", "door", "todo")
+    things = {i["words"]: i for g in now["groups"] for i in g["items"]}
     expect(things["Socks"]["in"] and "Stack scarf" in things, f"what was packed or added is not there: {sorted(things)}")
+    expect("Later scarf" not in things and [d["words"] for d in now["todo"]] == ["Buy boots"], f"the trip did not keep its own list: {now['todo']}")
+    other = post(s, "/api/travel", {"act": "new", "place": "Stackville", "start": day, "nights": 1, "like": number})
+    copied = {i["words"]: i for g in other["groups"] for i in g["items"]}
+    expect("Stack scarf" in copied and not copied["Socks"]["in"] and copied["Socks"]["n"] == 2 and not other["todo"],
+           f"the copy is not the list unpacked, for its own nights: {copied.get('Socks')}")
+    expect({number, other["id"]} <= {t["id"] for t in api(s, "/api/travel/trips", "ahead", "past", "total")["ahead"]}, "a trip is not among all trips")
     api(s, "/api/travel", "trip", "others", "ask", "past")
 
 

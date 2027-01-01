@@ -305,14 +305,14 @@
     "#travelView .trv-round.dots"
    ],
    "name": "More for this trip",
-   "say": "Change where or when you go, take everything out of the suitcase, open your whole list, or say that you are not going.",
+   "say": "Copy the list of an earlier trip, change where or when you go, take everything out of the suitcase, open your whole list, or say that you are not going.",
    "guide": [
     "travel"
    ],
    "area": "pages",
    "where": "on the Travel page",
    "first": {
-    "say": "Change where or when you go, take everything out of the suitcase, open your whole list, or say that you are not going."
+    "say": "Copy the list of an earlier trip, change where or when you go, take everything out of the suitcase, open your whole list, or say that you are not going."
    }
   },
   "tv-days": {
@@ -439,9 +439,183 @@
     "say": "Takes this after all. If it was left out because you never used it last time, it comes up on every trip again."
    }
   },
+  "tv-todo": {
+   "at": [
+    "#travelView [data-todo]"
+   ],
+   "name": "To do before you go",
+   "say": "Ticks this off as done before the trip. Press it again to take the tick away. To take it off the list, press Edit first.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Ticks this off as done before the trip. Press it again to take the tick away. To take it off the list, press Edit first."
+   }
+  },
+  "tv-untodo": {
+   "at": [
+    "#travelView [data-untodo]"
+   ],
+   "name": "Take off",
+   "say": "Takes this off the list of what is to do before the trip, whether it is done or not. Undo puts it back where it was.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Takes this off the list of what is to do before the trip, whether it is done or not. Undo puts it back where it was."
+   }
+  },
+  "tv-todo-add": {
+   "at": [
+    "#travelView [data-todos] input"
+   ],
+   "name": "Add something to do",
+   "say": "Write one thing to do before this trip, such as buying boots, and press Enter. Write the next one straight after.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Write one thing to do before this trip, such as buying boots, and press Enter. Write the next one straight after."
+   }
+  },
+  "tv-todo-fold": {
+   "at": [
+    "#travelView [data-unfold=\"todo\"]"
+   ],
+   "name": "The to-do list, opened or folded",
+   "say": "Opens what is to do before this trip, or folds it to one line while you pack. The number is how many are left.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Opens what is to do before this trip, or folds it to one line while you pack. The number is how many are left."
+   }
+  },
+  "tv-trips": {
+   "at": [
+    "#travelView [data-go=\"trips\"]"
+   ],
+   "name": "All trips",
+   "say": "Shows every trip you have ahead and every one you have been on, each with the list it was packed from.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Shows every trip you have ahead and every one you have been on, each with the list it was packed from."
+   }
+  },
+  "tv-copy": {
+   "at": [
+    "#travelView [data-copy]"
+   ],
+   "name": "Copy that trip's list",
+   "say": "Gives this trip the list of that one: the same things with nothing packed, and the numbers for this trip's nights. Undo brings back what was here.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Gives this trip the list of that one: the same things with nothing packed, and the numbers for this trip's nights. Undo brings back what was here."
+   }
+  },
+  "tv-unlike": {
+   "at": [
+    "#travelView [data-act=\"unlike\"]"
+   ],
+   "name": "Do not copy",
+   "say": "Leaves this trip's list as it is and does not offer that earlier trip again. You can still copy one from the corner menu.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Leaves this trip's list as it is and does not offer that earlier trip again. You can still copy one from the corner menu."
+   }
+  },
+  "tv-copy-menu": {
+   "at": [
+    "#travelView [data-act=\"copy\"]"
+   ],
+   "name": "Copy an earlier trip",
+   "say": "Shows your other trips, to give this one the list of any of them, or closes them again with nothing changed.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Shows your other trips, to give this one the list of any of them, or closes them again with nothing changed."
+   }
+  },
+  "tv-like": {
+   "at": [
+    "#travelView [data-like]"
+   ],
+   "name": "Pack as for that trip",
+   "say": "Begins the new trip with the list of that one, unpacked and with the numbers for the new nights. New list begins with what fits the place instead.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Begins the new trip with the list of that one, unpacked and with the numbers for the new nights. New list begins with what fits the place instead."
+   }
+  },
+  "tv-all": {
+   "at": [
+    "#travelView [data-act=\"all\"]"
+   ],
+   "name": "Show more trips",
+   "say": "Shows the rest of the trips whose list you can copy, further back than the ones here.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Shows the rest of the trips whose list you can copy, further back than the ones here."
+   }
+  },
+  "tv-older": {
+   "at": [
+    "#travelView [data-act=\"older\"]"
+   ],
+   "name": "Show more",
+   "say": "Brings the next trips you have been on, further back in time, under the ones here.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Brings the next trips you have been on, further back in time, under the ones here."
+   }
+  },
   "tv-unfold": {
    "at": [
-    "#travelView [data-unfold]"
+    "#travelView [data-unfold]:not([data-unfold=\"todo\"])"
    ],
    "name": "Packed group",
    "say": "Everything here is in the suitcase, so it is folded to one line. Press to see each thing again, or to take one out.",
@@ -457,7 +631,7 @@
   },
   "tv-go": {
    "at": [
-    "#travelView [data-go]"
+    "#travelView [data-go]:not([data-go=\"trips\"])"
    ],
    "name": "Open",
    "say": "Goes to this page of Travel: a trip, what to check at the door, a new trip, or your whole list.",

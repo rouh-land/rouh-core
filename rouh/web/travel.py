@@ -1,11 +1,14 @@
 """Travel, at /travel: a packing list for each trip (`rouh/travel.py`, `rouh/travel_read.py`).
 
     GET  /api/travel          the trip that matters now, whole; the others, the one to ask about, and past ones
-    POST /api/travel          {"act": "new", "place", "start", "nights"}: a trip begun by hand, answered whole
+    POST /api/travel          {"act": "new", "place", "start", "nights", "like"}: a trip begun by hand, answered whole;
+                              "like" is the trip whose list it copies
+    GET  /api/travel/trips    every trip: {"ahead", "ask", "past", "total"}; ?from=<n> the next of those that are over
     GET  /api/travel/<n>      one trip
     POST /api/travel/<n>      one change of it: pack, count, out, group, add, keep, again, repack, days, dismiss,
-                              undismiss, done, reopen; answers the trip after it
+                              undismiss, done, reopen, copy, uncopy, unlike, todo, todo_add, todo_out; answers the trip after it
     GET  /api/travel/<n>/poster/<tall|wide>   its own poster, a WebP picture
+    GET  /api/travel/thing/<n>   the picture painted for one thing of the person's, a WebP picture
     GET  /api/travel/list     the whole list
     POST /api/travel/list     one change of it: add, item, move, remove, drop, restore, rename, when, newgroup, note
 
@@ -44,7 +47,7 @@ async def page(request: HttpRequest):
 
     async def new(me):
         body = body_of(request)
-        number = await asyncio.to_thread(travel.begin, me, body.get("place"), body.get("start"), body.get("nights"))
+        number = await asyncio.to_thread(travel.begin, me, body.get("place"), body.get("start"), body.get("nights"), body.get("like"))
         travel_read.soon(travel_read.ready(me, number))
         return await asyncio.to_thread(travel.one, me, number)
 
@@ -53,7 +56,7 @@ async def page(request: HttpRequest):
 
 @only("GET", "POST")
 async def one(request: HttpRequest, number: int):
-    from rouh import travel, travel_pics, travel_read
+    from rouh import travel, travel_read, travel_things
 
     async def work(me):
         if request.method == "GET":
@@ -65,7 +68,7 @@ async def one(request: HttpRequest, number: int):
         elif op.get("act") == "done" and (got.get("learned") or {}).get("sorting"):
             travel_read.soon(travel_read.sort(me, number))
         if op.get("act") in ("add", "done"):
-            travel_read.soon(travel_pics.learn(me))
+            travel_read.soon(travel_things.soon(me))
         return got
 
     return await _answer(request, work)
@@ -73,7 +76,7 @@ async def one(request: HttpRequest, number: int):
 
 @only("GET", "POST")
 async def whole(request: HttpRequest):
-    from rouh import travel, travel_pics, travel_read
+    from rouh import travel, travel_read, travel_things
 
     async def work(me):
         if request.method == "GET":
@@ -81,10 +84,34 @@ async def whole(request: HttpRequest):
         op = body_of(request)
         got = await asyncio.to_thread(travel.change_list, me, op)
         if op.get("act") in ("add", "item", "rename", "newgroup"):
-            travel_read.soon(travel_pics.learn(me))
+            travel_read.soon(travel_things.soon(me))
         return got
 
     return await _answer(request, work)
+
+
+@only("GET")
+async def trips(request: HttpRequest):
+    from rouh import travel
+
+    try:
+        skip = max(0, min(100_000, int(request.GET.get("from") or 0)))
+    except ValueError:
+        skip = 0
+    return await _answer(request, lambda me: asyncio.to_thread(travel.trips, me, skip))
+
+
+@only("GET")
+async def thing(request: HttpRequest, number: int):
+    from rouh import travel_things
+
+    me = await asyncio.to_thread(_signed_in, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    data = await asyncio.to_thread(travel_things.kept, me, number)
+    if data is None:
+        return refuse("This thing has no picture of its own.", 404)
+    return HttpResponse(data, content_type="image/webp", headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 @only("GET")

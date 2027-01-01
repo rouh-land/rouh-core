@@ -80,7 +80,7 @@ from .offsite import OffsiteSent
 from .gates import PermissionGate
 from .chiefstaff import ChiefChat, ChiefDraft, ChiefTaste
 from .greetings import Greeting, GreetingPerson
-from .travel import TravelList, TravelPoster, TravelTrip
+from .travel import TravelList, TravelPoster, TravelThing, TravelTrip
 from .controlroom import ControlAway, ControlItem, ControlSlot
 from .holdhelp import HoldHelpEdit, HoldHelpText
 from .buildtime import BuildEstimate
@@ -161,5 +161,5 @@ __all__ = [
     "ConnectionIncident", "ConnectionTrouble",
     "AppCommand", "AppServer", "HostedApp", "HostToken",
     "BuiltMonth",
-    "ChiefChat", "ChiefDraft", "ChiefTaste", "ControlAway", "ControlItem", "ControlSlot", "Greeting", "GreetingPerson", "TravelList", "TravelPoster", "TravelTrip", "HoldHelpEdit", "HoldHelpText", "BuildEstimate",
+    "ChiefChat", "ChiefDraft", "ChiefTaste", "ControlAway", "ControlItem", "ControlSlot", "Greeting", "GreetingPerson", "TravelList", "TravelPoster", "TravelThing", "TravelTrip", "HoldHelpEdit", "HoldHelpText", "BuildEstimate",
 ]

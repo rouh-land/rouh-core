@@ -33,3 +33,23 @@ Rouh's draft, from the owner's words. Most frequent: 1, then 2.
 8. **"Where have we been?"**
    Starts: the foot of Travel. Answer: his suitcase, with a sticker for each trip that is over. Action: press one, and see what came of it.
    Target: 0 presses to see them, 1 to open one.
+
+9. **"Which trips have we got coming, and where have we been?"**
+   Starts: Travel. Answer: every trip ahead as its poster, with its days, how much is left to pack and to do; then every one behind. Action: open one.
+   Target: 1 press to all of them, 1 more to one; the first trip ahead in sight without scrolling.
+
+10. **"What did I take last time?"**
+   Starts: a trip that is over. Answer: its own list as it was packed, whatever has changed since. Action: none, or Pack this again.
+   Target: 2 presses from Travel; the same things and numbers a year later.
+
+11. **"We're skiing again. Same as last time, but three nights."**
+   Starts: a new trip, or one Rouh found in the calendar. Answer: the earlier trips by their stickers, and on a trip like an earlier one the offer itself. Action: press it. Everything comes unpacked, with numbers for these nights.
+   Target: 1 press on a trip where it is offered; 1 press more than usual on a new trip; 1 to undo.
+
+12. **"Before we go: buy boots, buy a helmet."**
+   Starts: the trip, on a phone. Action: type it on the sheet of paper; press it when it is done.
+   Target: 1 press and typing to add, and the next can be typed at once; 1 press to tick; once packing has begun it is one line and 1 press away.
+
+13. **"I added something odd. Is its picture coming?"**
+   Starts: adding a thing nobody has a picture of. Answer: at once a brush at work where its picture will be, then the picture, by itself. When none comes, the nearest one stands there and it is said once.
+   Target: 0 presses; the sign in under a second; nothing else on the page moves.

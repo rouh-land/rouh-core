@@ -5123,13 +5123,13 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
     </article>
 
     {% comment %} Travel (`travelpage.js`, `rouh/travel.py`): a packing list for each trip, at `/travel`, `/travel/<n>`,
-         `/travel/<n>/door`, `/travel/new` and `/travel/list`. The pictures are named here because only the template
+         `/travel/<n>/door`, `/travel/trips`, `/travel/new` and `/travel/list`. The pictures are named here because only the template
          knows what a file is called once it is in the page. {% endcomment %}
     <style>
       @font-face { font-family: "Travel Poster"; font-weight: 900; font-display: swap; src: url("{% asset "travelart/poster.woff2" %}") format("woff2"); }
       @font-face { font-family: "Travel Words"; font-weight: 400 800; font-display: swap; src: url("{% asset "travelart/words.woff2" %}") format("woff2"); }
     </style>
-    <article id="travelView" class="canvas-layer settings-view trv-view" hidden tabindex="-1" aria-label="Travel" style="--hide: url('{% asset "travelart/leather.webp" %}'); --edge: url('{% asset "travelart/brush.webp" %}')">
+    <article id="travelView" class="canvas-layer settings-view trv-view" hidden tabindex="-1" aria-label="Travel" style="--hide: url('{% asset "travelart/leather.webp" %}'); --edge: url('{% asset "travelart/brush.webp" %}'); --tool: url('{% asset "travelart/paintbrush.webp" %}'); --wash: url('{% asset "travelart/wash.webp" %}'); --clip: url('{% asset "travelart/clip.webp" %}')">
       <div class="run-head">
         <div class="run-heading">
           <h3>Travel</h3>
@@ -5144,6 +5144,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
            data-home="{% asset "travelart/home.webp" %}" data-home-tall="{% asset "travelart/home-tall.webp" %}"
            data-new="{% asset "travelart/new.webp" %}" data-new-tall="{% asset "travelart/new-tall.webp" %}"
            data-list="{% asset "travelart/list.webp" %}" data-list-tall="{% asset "travelart/list-tall.webp" %}"
+           data-trips="{% asset "travelart/trips.webp" %}" data-trips-tall="{% asset "travelart/trips-tall.webp" %}"
            data-case="{% asset "travelart/case.webp" %}" data-labels="{% asset "travelart/labels.webp" %}"
            data-things="{% asset "travelart/things-1.webp" %}|{% asset "travelart/things-2.webp" %}|{% asset "travelart/things-3.webp" %}|{% asset "travelart/things-4.webp" %}|{% asset "travelart/things-5.webp" %}|{% asset "travelart/things-6.webp" %}|{% asset "travelart/things-7.webp" %}|{% asset "travelart/things-8.webp" %}|{% asset "travelart/things-9.webp" %}|{% asset "travelart/things-10.webp" %}|{% asset "travelart/things-11.webp" %}|{% asset "travelart/things-12.webp" %}|{% asset "travelart/things-13.webp" %}|{% asset "travelart/things-14.webp" %}|{% asset "travelart/things-15.webp" %}"></div>
       <p id="travelAway" class="trv-away" role="status" hidden>No connection. What you press is kept here and saved when it is back.</p>

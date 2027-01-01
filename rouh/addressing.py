@@ -365,7 +365,7 @@ WATCH = "/watch"
 #: person's day at `/birthdays/<its number>`, and who Rouh writes for at `/birthdays/people`. Since 27 December 2026.
 BIRTHDAYS = "/birthdays"
 #: Travel (`rouh/travel.py`): the packing list of the trip that matters now, at `/travel`, one trip at `/travel/<its number>`,
-#: what is checked at the front door at `/travel/<its number>/door`, a trip begun by hand at `/travel/new`, and the whole
+#: every trip at `/travel/trips`, what is checked at the front door at `/travel/<its number>/door`, a trip begun by hand at `/travel/new`, and the whole
 #: list at `/travel/list`. Since 1 January 2027.
 TRAVEL = "/travel"
 #: Offline (`rouh/offline.py`): what this device keeps for when there is no connection, what

@@ -1,6 +1,6 @@
 """Where Travel's trips come from: the calendar, the weather, and which groups fit (`rouh/travel.py`).
 
-- **The calendar** (`read`). The code picks what could be travel in the next ninety days (something over a night, a
+- **The calendar** (`read`). The code picks what could be travel in the next year (something over a night, a
   flight, a word such as hotel) and only when that changed asks one question of the model the Models page has for
   `travel_trips`: which of these are trips the person makes, where, when, in what weather, and which groups fit. A trip
   already known is matched by its events, and what the person changed or dismissed stays so. With no model, or no
@@ -27,8 +27,10 @@ from . import clock, travel
 log = logging.getLogger("rouh.travel")
 
 USE = "travel_trips"
-AHEAD_DAYS = 90
-MOST = 80
+#: How far ahead trips are looked for, and the days up to which whatever lasts a day is looked at; after them only what is
+#: over a night, a flight or named like travel, so a year of birthdays does not fill the question.
+AHEAD_DAYS, NEAR_DAYS = 365, 90
+MOST = 120
 #: How old the last look at the calendar may be before opening the page looks again, and how often it looks by itself.
 FRESH, EVERY = 10 * 60, 3600
 #: After a question that failed, and after a week with the same calendar, it is asked again.
@@ -251,9 +253,9 @@ async def ready(who, number: int) -> None:
 
 async def pictures(who) -> None:
     """The picture of each new thing, and the poster of the next trip that has none."""
-    from . import travel_pics, travel_posters
+    from . import travel_pics, travel_posters, travel_things
 
-    for work in (travel_pics.learn, travel_posters.draw):
+    for work in (travel_things.draw, travel_pics.learn, travel_posters.draw):
         try:
             await work(who)
         except Exception:
@@ -285,7 +287,7 @@ def _date(value) -> date:
     return value.date() if isinstance(value, datetime) else value
 
 
-def could_be(event: dict) -> bool:
+def could_be(event: dict, far: bool = False) -> bool:
     """Whether an event could be part of a trip: over a night, a flight, or named like one."""
     from . import flight_open
 
@@ -295,7 +297,7 @@ def could_be(event: dict) -> bool:
     if event.get("kind") in ("birthday", "workingLocation", "focusTime") or event.get("contact_uid"):
         return False
     if event.get("all_day"):
-        over = (_date(end) - _date(start)).days >= 1
+        over = (_date(end) - _date(start)).days >= (2 if far else 1)
     else:
         over = end - start >= timedelta(hours=16)
     said = f"{event.get('title') or ''} {event.get('where') or ''}"
@@ -357,7 +359,9 @@ async def read(who) -> None:
                 return
             zone = clock.zone()
             start = datetime(today.year, today.month, today.day, tzinfo=zone)
-            windows = [(start + timedelta(days=d), start + timedelta(days=d + 15)) for d in range(0, AHEAD_DAYS, 15)]
+            # Google counts at most so many events an answer, and refuses a busy calendar over two months.
+            edges = [*range(0, NEAR_DAYS, 15), *range(NEAR_DAYS, AHEAD_DAYS, 55), AHEAD_DAYS]
+            windows = [(start + timedelta(days=a), start + timedelta(days=b)) for a, b in zip(edges, edges[1:])]
             try:
                 answers = [await services.calendar.events(a, b, limit=MAX_EVENTS_LISTED) for a, b in windows]
             except (NotConnected, NeedsReconnect) as exc:
@@ -373,9 +377,10 @@ async def read(who) -> None:
         events, seen = [], set()
         for a in answers:
             for e in a.get("events") or []:
-                if could_be(e) and _key(e) not in seen:
+                if could_be(e, far=(_date(e["start"]) - today).days > NEAR_DAYS) and _key(e) not in seen:
                     seen.add(_key(e))
                     events.append(e)
+        whole = whole and len(events) <= MOST
         events = sorted(events, key=lambda e: (_date(e["start"]), str(e.get("title"))))[:MOST]
         await asyncio.to_thread(forecast, who, today)
         had = (await asyncio.to_thread(travel.the_list, who)).read or {}
@@ -415,7 +420,7 @@ def found(who, trips: list, events: list[dict], whole: bool) -> None:
 
     today, groups = travel.today_of(who), travel.the_list(who).groups
     known = list(travel.rows(who).filter(end__gte=today - timedelta(days=7))[:200])
-    for said in trips[:12]:
+    for said in trips[:40]:
         try:
             start, end = date.fromisoformat(str(said["start"])), date.fromisoformat(str(said["end"]))
             place = " ".join(str(said.get("place") or "").split())[:80]
@@ -447,7 +452,7 @@ def found(who, trips: list, events: list[dict], whole: bool) -> None:
         there = {_key(e) for e in events}
         for r in known:
             if r.source == "calendar" and r.state == travel.OPEN and r.start > today and not (
-                    r.used_at or r.chose or r.moved or r.extra or set(r.events) & there) \
+                    r.used_at or r.chose or r.moved or r.extra or r.kept or r.todo or set(r.events) & there) \
                     and (r.start - today).days < AHEAD_DAYS:
                 travel.rows(who).filter(id=r.id).update(state=travel.DISMISSED)
 

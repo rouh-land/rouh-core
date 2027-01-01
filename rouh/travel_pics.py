@@ -263,9 +263,10 @@ def of(item: dict, group: dict | None = None) -> int:
 
 def _unknown(groups: list[dict], trips: list) -> list[dict]:
     """What has no picture of its own yet, as it stands in the list and on the trips."""
-    out = [x for g in groups for x in (g, *g["items"]) if "pic" not in x
-           and (known(x["words"]) is None if "words" in x else not any(p.search(x.get("name") or "") for p, _ in _GROUPS))]
-    return out + [x for t in trips for x in t.extra if "pic" not in x and known(x.get("words") or "") is None]
+    lists = [groups, *(t.kept for t in trips if t.kept)]
+    out = {x["id"]: x for some in lists for g in some for x in (g, *g["items"]) if "pic" not in x
+           and (known(x["words"]) is None if "words" in x else not any(p.search(x.get("name") or "") for p, _ in _GROUPS))}
+    return [*out.values(), *(x for t in trips for x in t.extra if "pic" not in x and known(x.get("words") or "") is None)]
 
 
 def _trips(who):
@@ -280,7 +281,7 @@ _FAILED: dict[str, float] = {}
 
 async def learn(who) -> bool:
     """Gives what has no picture yet one of its own. True when something was given."""
-    from . import travel, travel_read
+    from . import travel, travel_read, travel_things
 
     user = str(who.user_id)
     if user in _BUSY or time.time() - _FAILED.get(user, 0) < AGAIN:
@@ -295,7 +296,8 @@ async def learn(who) -> bool:
             # The group says which one is meant: a hat under Summer is a cap, under Winter a woolly one.
             under = {i["id"]: g["name"] for g in whole.groups for i in g["items"]}
             under.update({x["id"]: names[x["group"]] for t in trips for x in t.extra if x.get("group") in names})
-            return _unknown(whole.groups, trips), under
+            own = travel_things.own(who)   # one that is painted, or being painted, needs no ready picture
+            return [x for x in _unknown(whole.groups, trips) if "words" not in x or not travel_things.busy(x, own)], under
 
         left, under = await asyncio.to_thread(read)
         left = left[:AT_ONCE]
@@ -337,8 +339,8 @@ def _keep(who, given: dict, was: dict) -> None:
         if any([put(x) for g in whole.groups for x in (g, *g["items"])]):
             travel._save(whole)
         for row in _trips(who).select_for_update():
-            if any([put(x) for x in row.extra]):
-                row.save(update_fields=["extra"])
+            if any([put(x) for g in row.kept or [] for x in (g, *g["items"])] + [put(x) for x in row.extra]):
+                row.save(update_fields=["extra", "kept"])
 
 
 __all__ = ["NAMES", "known", "learn", "of", "of_group"]

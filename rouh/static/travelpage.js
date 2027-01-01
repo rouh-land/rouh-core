@@ -3,7 +3,10 @@
    ‹owner›, 1 January 2027, of the list he kept in Notion: "I can just pack luggage without thinking about what to
    take." `/travel` is the trip that matters now, `/travel/<n>` one trip (once it is over, its one question),
    `/travel/<n>/door` what is checked at the front door, `/travel/new` a trip begun by hand and `/travel/list` the
-   whole list under every trip.
+   whole list a new trip starts from, and `/travel/trips` every trip, ahead and behind.
+
+   Each trip keeps a list of its own, a new one can begin as a copy of an earlier one, and each has one to-do list on the
+   sheet of paper above its things. A thing nobody has a picture of is painted, and a brush works on it until it is there.
 
    ‹owner›, the same day, of its first look: "it is fully ugly ... Notice the dream app how beautiful it is". So every page is
    a travel poster (`designs/travel/`): an old suitcase travels by itself, the page goes on in the colour of the ground it
@@ -17,7 +20,7 @@
   var API = '/api/travel', KEPT = 'rouh-travel-unsaved';
   /** @type {any} */
   var S = { shown: false, view: '', home: null, trip: null, list: null, error: '', seq: 0, change: false, more: false, menu: false,
-    days: false, edit: '', group: '', missed: [], unused: {}, form: null, toast: null, toastTimer: 0, busy: false, offline: false, polls: 0, noteTimer: 0, stuck: 0, folded: null, late: {}, toastAt: 0 };
+    days: false, edit: '', group: '', missed: [], unused: {}, form: null, toast: null, toastTimer: 0, busy: false, offline: false, polls: 0, noteTimer: 0, stuck: 0, folded: null, late: {}, toastAt: 0, trips: null, copy: false, like: 0, all: false };
   /** What was pressed and is not with Rouh yet, oldest first: {trip, op}. @type {any[]} */
   var Q = [];
   var sending = false, retry = 0;
@@ -68,7 +71,10 @@
     else if (op.act === 'out' && one) {
       t.groups.forEach(function (/** @type {any} */ g) { g.items = g.items.filter(function (/** @type {any} */ i) { return i !== one; }); });
       if (!one.extra) t.out.push({ id: one.id, words: one.words, why: '' });
-    } else if (op.act === 'group') t.switches.forEach(function (/** @type {any} */ s) { if (s.id === op.group) s.on = op.on; });
+    } else if (op.act === 'todo') t.todo.forEach(function (/** @type {any} */ d) { if (d.id === op.item) d.done = op.on; });
+    else if (op.act === 'todo_add') { if (!t.todo.some(function (/** @type {any} */ d) { return d.id === op.item; })) t.todo.splice(op.at === undefined ? t.todo.length : op.at, 0, { id: op.item, words: op.words, done: !!op.on }); }
+    else if (op.act === 'todo_out') t.todo = t.todo.filter(function (/** @type {any} */ d) { return d.id !== op.item; });
+    else if (op.act === 'group') t.switches.forEach(function (/** @type {any} */ s) { if (s.id === op.group) s.on = op.on; });
   }
   /** Every thing on a trip, the door's too. @param {any} t @returns {any[]} */
   function all(t) { return t.groups.reduce(function (/** @type {any[]} */ a, /** @type {any} */ g) { return a.concat(g.items); }, []).concat(t.door); }
@@ -91,7 +97,7 @@
       sending = false;
       away(false);
       if (Q.length) { send(); return; }
-      took(t, first.op.act === 'pack' || first.op.act === 'count');
+      took(t, /^(pack|count|todo)/.test(first.op.act));
     }).catch(function (e) {
       sending = false;
       if (e.said) { Q.shift(); keepQ(); toast(e.message); if (Q.length) send(); else load(); return; }
@@ -112,6 +118,7 @@
     S.trip = t;
     if (S.home && S.home.trip && S.home.trip.id === t.id) S.home.trip = t;
     if (same && !t.choosing) count(); else draw();
+    watch();
   }
 
   /* ---- reading ---- */
@@ -120,10 +127,11 @@
     var view = S.view, seq = ++S.seq, n = parseInt(view, 10);
     S.error = '';
     draw();
-    if (view === 'new') return;
-    call(view === 'list' ? '/list' : n ? '/' + n : '').then(function (j) {
+    if (view === 'new') { trips(); return; }
+    call(view === 'list' ? '/list' : view === 'trips' ? '/trips' : n ? '/' + n : '').then(function (j) {
       if (seq !== S.seq) return;
       if (view === 'list') S.list = j;
+      else if (view === 'trips') S.trips = j;
       else {
         if (!n) S.home = j;
         S.trip = n ? j : j.trip;
@@ -131,14 +139,57 @@
       }
       if (S.trip && !S.folded) fold();
       draw();
+      watch();
       // Rouh is choosing the groups, or reading the calendar: look again until it has.
-      if ((S.trip && (S.trip.choosing || S.trip.learned && S.trip.learned.sorting) || !n && j.reading) && S.polls++ < 20) setTimeout(function () { if (S.shown && seq === S.seq && !typing()) load(); }, 3000);
+      if ((S.trip && (S.trip.choosing || S.trip.learned && S.trip.learned.sorting) || !n && view !== 'list' && j.reading) && S.polls++ < 20) setTimeout(function () { if (S.shown && seq === S.seq && !typing()) load(); }, 3000);
     }).catch(function (e) {
       if (seq !== S.seq) return;
       S.error = e.said ? e.message : 'There is no connection to Rouh.';
       draw();
     });
   }
+  /** Every trip, for the ones another can begin as a copy of. */
+  function trips() {
+    call('/trips').then(function (j) { S.trips = j; if (S.shown && (S.view === 'new' || S.copy)) { read(); draw(); } }).catch(function () { /* a new trip begins without them */ });
+  }
+  /** The rest of the trips that are over. */
+  function older() {
+    call('/trips?from=' + S.trips.past.length).then(function (j) { S.trips.past = S.trips.past.concat(j.past); S.trips.total = j.total; draw(); }).catch(function (e) { toast(e.said ? e.message : 'There is no connection to Rouh.'); });
+  }
+
+  /* ---- pictures being painted ---- */
+
+  var watching = 0;
+  /** Everything on the page that has a picture of its own, with how it is found again. @returns {any[]} */
+  function drawn() { return S.view === 'list' ? S.list ? S.list.groups.reduce(function (/** @type {any[]} */ a, /** @type {any} */ g) { return a.concat(g.items); }, []) : [] : S.trip ? all(S.trip) : []; }
+  /** Looks again while something is being painted, and puts each picture where the brush was, with nothing else moved. */
+  function watch() {
+    clearTimeout(watching);
+    if (!S.shown || !/^(\d+|list|)$/.test(S.view) || !drawn().some(function (i) { return i.making; })) return;
+    watching = window.setTimeout(function () {
+      var view = S.view, n = S.trip && S.trip.id;
+      call(view === 'list' ? '/list' : '/' + n).then(function (j) {
+        if (S.view !== view || view !== 'list' && (!S.trip || S.trip.id !== n)) return;
+        var now = /** @type {Record<string, any>} */ ({});
+        (view === 'list' ? j.groups.reduce(function (/** @type {any[]} */ a, /** @type {any} */ g) { return a.concat(g.items); }, []) : all(j)).forEach(function (/** @type {any} */ i) { now[i.id] = i; });
+        drawn().forEach(function (i) {
+          var new_ = now[i.id];
+          if (!i.making || !new_ || new_.making) return;
+          i.making = false;
+          i.pic = new_.pic;
+          document.querySelectorAll('#travelBody [data-of="' + CSS.escape(i.id) + '"]').forEach(function (x) {
+            var box = document.createElement('div');
+            box.innerHTML = pic(i.pic, x.innerHTML.replace(/^<i><\/i>/, ''), 'came', i.id);
+            x.replaceWith(/** @type {any} */ (box.firstChild));
+          });
+          document.querySelectorAll('#travelBody [data-wet="' + CSS.escape(i.id) + '"]').forEach(function (x) { x.remove(); });
+          if (new_.unpainted) toast('No picture came for ' + i.words + '. Rouh tries again later.');
+        });
+        watch();
+      }).catch(watch);
+    }, 3000);
+  }
+
   /** When the trip is opened, what is in already goes after what is not, and a group with everything in is one line. What is
    *  pressed from then on stays where it is, under the finger. */
   function fold() {
@@ -146,6 +197,7 @@
     S.late = {};
     all(S.trip).forEach(function (/** @type {any} */ i) { if (i.in) S.late[i.id] = true; });
     S.trip.groups.forEach(function (/** @type {any} */ g) { if (g.items.length && g.items.every(function (/** @type {any} */ i) { return i.in; })) S.folded[g.id] = true; });
+    if (S.trip.todo.length && (begun(S.trip) || !open(S.trip))) S.folded.todo = true;   // the suitcase comes first once it is being packed
   }
   function typing() { var a = document.activeElement; return !!a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && !!$('travelBody') && $('travelBody').contains(a); }
 
@@ -164,12 +216,19 @@
 
   /** The address of a picture by its name in the page's data. @param {string} name */
   function art(name) { var b = $('travelBody'); return b && b.dataset[name] || ''; }
-  /** One painted thing: twelve stand on a sheet, four by three. @param {any} n @param {string} [inside] @param {string} [cls] */
-  function pic(n, inside, cls) {
+  /** One painted thing: twelve stand on a sheet, four by three, or a picture of its own. @param {any} n @param {string} [inside] @param {string} [cls] @param {string} [of] */
+  function pic(n, inside, cls, of) {
+    var as = of ? ' data-of="' + esc(of) + '"' : '';
+    if (typeof n === 'string') return '<span class="trv-pic own' + (cls ? ' ' + cls : '') + '"' + as + ' style="--s:url(&quot;' + esc(n) + '&quot;)"><i></i>' + (inside || '') + '</span>';
     n = Number(n) || 0;
     var sheet = art('things').split('|')[Math.floor(n / 12)] || '', at = n % 12;
-    return '<span class="trv-pic' + (cls ? ' ' + cls : '') + '" style="--s:url(&quot;' + esc(sheet) + '&quot;);--x:' + (at % 4) * 100 / 3 + '%;--y:' + Math.floor(at / 4) * 50 + '%"><i></i>' + (inside || '') + '</span>';
+    return '<span class="trv-pic' + (cls ? ' ' + cls : '') + '"' + as + ' style="--s:url(&quot;' + esc(sheet) + '&quot;);--x:' + (at % 4) * 100 / 3 + '%;--y:' + Math.floor(at / 4) * 50 + '%"><i></i>' + (inside || '') + '</span>';
   }
+
+  /** A thing's picture, or the brush that is painting it. @param {any} i @param {string} [inside] */
+  function shape(i, inside) { return i.making ? '<span class="trv-pic wet" data-of="' + esc(i.id) + '"><i></i>' + (inside || '') + '</span>' : pic(i.pic, inside, '', i.id); }
+  /** @param {any} i */
+  function wet(i) { return i.making ? '<small class="trv-said" data-wet="' + esc(i.id) + '">, its picture is being painted</small>' : ''; }
 
   var RULER = document.createElement('canvas').getContext('2d');
   /** How wide words are at 100 px in the poster letters. @param {string} words */
@@ -217,7 +276,7 @@
   var BIRDS = '<svg class="trv-birds" viewBox="0 0 120 40" aria-hidden="true"><path d="M8 20q9-10 17 0q8-10 17 0"/><path d="M70 30q7-8 13 0q6-8 13 0"/></svg>';
   /** What moves in each scene, over its picture: the suitcase itself (the same picture again, seen only around it), and the air. @type {Record<string, string>} */
   var ALIVE = { snow: '<i class="trv-moves"></i><i class="trv-snow"></i><i class="trv-snow near"></i>', sun: '<i class="trv-moves"></i>' + BIRDS, city: '<i class="trv-moves"></i><i class="trv-glow"></i><i class="trv-glow two"></i>',
-    hills: '<i class="trv-moves"></i>' + BIRDS, door: '<i class="trv-moves"></i>', home: '<i class="trv-moves"></i><i class="trv-glow"></i>', 'new': '<i class="trv-moves"></i>' + BIRDS, list: '<i class="trv-moves"></i>' };
+    hills: '<i class="trv-moves"></i>' + BIRDS, door: '<i class="trv-moves"></i>', home: '<i class="trv-moves"></i><i class="trv-glow"></i>', 'new': '<i class="trv-moves"></i>' + BIRDS, list: '<i class="trv-moves"></i>', trips: '<i class="trv-moves"></i><i class="trv-steam"></i>' };
   /** The poster a page begins with. @param {string} scene @param {string} title @param {string[]} lines
    *  @param {{back?: string, corner?: string, more?: string, own?: any, title?: string}} [o] */
   function poster(scene, title, lines, o) {
@@ -235,6 +294,7 @@
   function backTo(where, view) { return '<button type="button" class="trv-round" data-go="' + view + '" aria-label="Back to ' + esc(where) + '">' + BACK + '</button>'; }
 
   /** Three stickers for each kind of place, and where on each its words go: left, top and width, in parts of it, and how large they get. */
+  var ALL = '<p class="trv-all">' + btn('', 'All trips', 'data-go="trips"') + '</p>';
   var SCENES = ['snow', 'sun', 'city', 'hills'], BAND = [[20, 71, 60], [27, 69, 46], [17, 73, 66], [24, 63, 52, 0.13], [20, 71, 60], [19, 73, 62], [10, 67, 80, 0.115], [20, 73, 60], [20, 71, 60], [24, 63, 52, 0.13], [24, 69, 52], [18, 73, 64]];
   /** The sticker a trip leaves on the suitcase. @param {any} t @param {string} [cls] @param {string} [at] */
   function sticker(t, cls, at) {
@@ -266,11 +326,11 @@
   function thing(i) {
     var n = i.n ? '<b class="trv-n" data-n="' + i.id + '">' + i.n + '</b>' : '';
     if (S.change) {
-      return '<li class="trv-thing change' + (i.in ? ' in' : '') + '">' + pic(i.pic, i.in ? TICK : '') + '<span class="trv-name">' + esc(i.words) + '</span>' +
+      return '<li class="trv-thing change' + (i.in ? ' in' : '') + '">' + shape(i, i.in ? TICK : '') + '<span class="trv-name">' + esc(i.words) + wet(i) + '</span>' +
         (i.n ? '<span class="trv-more"><button type="button" data-less="' + i.id + '" aria-label="One less: ' + esc(i.words) + '">' + LESS + '</button>' + n + '<button type="button" data-plus="' + i.id + '" aria-label="One more: ' + esc(i.words) + '">' + PLUS + '</button></span>' : '') +
         '<button type="button" class="trv-off" data-out="' + i.id + '" aria-label="Leave out: ' + esc(i.words) + '"><span>' + CROSS + '</span></button></li>';
     }
-    return '<li><button type="button" class="trv-thing" aria-pressed="' + !!i.in + '" data-pack="' + i.id + '">' + pic(i.pic, n + TICK) + '<span class="trv-name">' + esc(i.words) + '</span></button></li>';
+    return '<li><button type="button" class="trv-thing" aria-pressed="' + !!i.in + '" data-pack="' + i.id + '">' + shape(i, n + TICK) + '<span class="trv-name">' + esc(i.words) + wet(i) + '</span></button></li>';
   }
   /** Whether anything was in when the page was drawn. @param {any} t */
   function begun(t) { return all(t).some(function (i) { return i.in; }); }
@@ -291,19 +351,21 @@
   /** @param {any} t */
   function menu(t) {
     if (!S.menu) return '';
-    return '<div class="trv-menu"><div>' + btn('', 'Your whole list', 'data-go="list"') + btn('', 'Another trip', 'data-go="new"') + btn('', 'Change place or days', 'data-act="days" aria-expanded="' + S.days + '"') + btn('', 'Unpack everything', 'data-act="again"') +
+    return '<div class="trv-menu"><div>' + btn('', 'Your whole list', 'data-go="list"') + btn('', 'Another trip', 'data-go="new"') + (t.copies ? btn('', 'Copy an earlier trip', 'data-act="copy"') : '') + btn('', 'Change place or days', 'data-act="days" aria-expanded="' + S.days + '"') + btn('', 'Unpack everything', 'data-act="again"') +
       btn('', t.from === 'calendar' ? 'I am not going' : 'Remove this trip', 'data-act="dismiss"') + '</div>' + (S.days ? form(t) : '') + '</div>';
   }
   /** @param {any} t */
   function bag(t) {
     if (!S.folded) S.folded = {};
-    var h = poster(t.scene, t.place, [esc(t.when), esc(gone(t))], { own: t.poster, back: S.view ? backTo('your trips', '') : '',
+    var h = poster(t.scene, t.place, [esc(t.when), esc(gone(t))], { own: t.poster, back: S.view ? backTo('all trips', 'trips') : '', more: S.view ? '' : ALL,
       corner: '<button type="button" class="trv-round dots" data-act="menu" aria-expanded="' + S.menu + '" aria-label="More for this trip">' + DOTS + '</button>' });
     h = menu(t) + h;   // it hangs over the poster from its corner
     if (!S.view && S.home && S.home.ask) h += '<section class="trv-rest"><ul>' + card(S.home.ask, 'Back from ' + S.home.ask.place, 'What did you miss?', 'home') + '</ul></section>';
+    h += S.copy ? choose(t) : begun(t) ? '' : alike(t);
     h += switches(t) + (t.weather && !t.choosing ? '<p class="trv-small">' + weather(t.weather) + '.</p>' : '');
     // Until the first thing is in, for nothing else says what a press does.
-    if (!begun(t)) h = h.replace(/<\/p>$/, '') + (/<\/p>$/.test(h) ? ' ' : '<p class="trv-small">') + 'Tap what goes in.</p>';
+    if (!begun(t)) h = h.replace(/<\/p>$/, '') + (/<\/p>$/.test(h) ? ' ' : '<p class="trv-small">') + 'Tap what you pack.</p>';
+    h += paper(t);
     h += t.groups.map(function (/** @type {any} */ g) {
       if (S.folded[g.id] && g.items.every(function (/** @type {any} */ i) { return i.in; })) {
         return '<section class="trv-group in"><h3><button type="button" class="trv-h" data-unfold="' + g.id + '" aria-expanded="false">' + esc(g.name) + TICK + '</button></h3></section>';
@@ -317,6 +379,51 @@
       }).join('') + '</section>';
     }
     return h;
+  }
+
+  /** What is to be done before the trip: one sheet of paper, clipped over its things. @param {any} t */
+  function paper(t) {
+    if (S.folded.todo && t.todo.length && !S.change) {
+      return '<section class="trv-paper shut"><h3><button type="button" class="trv-h" data-unfold="todo" aria-expanded="false">To do' + (open(t) ? '<b>' + open(t) + '</b>' : '<small>All done</small>') + PAST + '</button></h3></section>';
+    }
+    return '<section class="trv-paper" aria-label="To do before you go">' + (!t.todo.length ? '' : begun(t) && !S.change ? '<h3><button type="button" class="trv-h" data-unfold="todo" aria-expanded="true">To do' + PAST + '</button></h3>' : '<h3>To do</h3>') + '<ul>' + t.todo.map(function (/** @type {any} */ d) {
+      return '<li>' + errand(d, 'button type="button" aria-pressed="' + !!d.done + '" data-todo="' + esc(d.id) + '"') + (S.change ? '<button type="button" class="trv-round plain" data-untodo="' + esc(d.id) + '" aria-label="Take off: ' + esc(d.words) + '">' + CROSS + '</button>' : '') + '</li>';
+    }).join('') + '</ul><form data-todos="1"><label>' + PLUS + '<input type="text" maxlength="160" autocomplete="off" enterkeyhint="done" placeholder="' + (t.todo.length ? 'Add' : 'To do before you go') + '" aria-label="Add to what is to do"></label></form></section>';
+  }
+  /** How much of it is not done. @param {any} t */
+  function open(t) { return t.todo.filter(function (/** @type {any} */ d) { return !d.done; }).length; }
+  /** One line of the sheet. @param {any} d @param {string} as */
+  function errand(d, as) { return '<' + as + ' class="trv-todo"><span class="trv-box">' + TICK + '</span><span class="trv-what"><span>' + esc(d.words) + '</span></span></' + as.split(' ')[0] + '>'; }
+
+  /** A trip in small: its sticker once it is over, and until then a corner of its poster. @param {any} o */
+  function token(o) { return /^(ahead|away)$/.test(o.state) ? '<img class="trv-mini" src="' + esc(sheets(o.scene, o.poster).wide) + '" alt="">' : sticker(o); }
+  /** Another trip, by the sticker it leaves. @param {any} o @param {string} data @param {boolean} [on] */
+  function stamp(o, data, on) {
+    return '<button type="button" class="trv-stamp" ' + data + (on === undefined ? '' : ' aria-pressed="' + on + '"') + ' aria-label="' + esc('As for ' + o.place + ', ' + o.when + ', ' + many(o.nights, 'night')) + '">' + token(o) + (on ? TICK : '') + '<span><b>' + esc(o.place) + '</b>' + many(o.nights, 'night') + '</span></button>';
+  }
+  /** Every trip one can be a copy of, those to the same place first. @param {string} place @param {number} [but] @returns {any[]} */
+  function sources(place, but) {
+    var s = S.trips, said = place.trim().split(',')[0].toLocaleLowerCase(), near = function (/** @type {any} */ o) { return said.length > 2 && o.place.toLocaleLowerCase().indexOf(said) === 0 ? 0 : 1; };
+    return !s ? [] : (s.ask ? [s.ask] : []).concat(s.past, s.ahead).filter(function (/** @type {any} */ o) { return o.id !== but; }).sort(function (/** @type {any} */ a, /** @type {any} */ b) { return near(a) - near(b); });
+  }
+  /** What the new trip copies, in words. */
+  function as_said() { var o = sources('').find(function (x) { return x.id === S.like; }); return (o ? 'As for ' + o.place + ', with' : 'With') + ' nothing packed.'; }
+  /** Which trip this one is packed as. @param {any} t */
+  function choose(t) {
+    var from = sources(t.place, t.id);
+    return '<section class="trv-group"><h3>Pack as for</h3><div class="trv-stamps">' + from.slice(0, S.all ? 99 : 6).map(function (o) { return stamp(o, 'data-copy="' + o.id + '"'); }).join('') + '</div><p class="trv-acts">' +
+      (from.length > 6 && !S.all ? btn('', 'Show ' + (from.length - 6) + ' more', 'data-act="all"') : '') + btn('', 'Not now', 'data-act="copy"') + '</p></section>';
+  }
+  /** Another trip by its name, and by its month when it went to the same place. @param {any} o @param {any} t */
+  function which(o, t) {
+    if (!o.start || o.place !== t.place) return o.place;
+    var d = new Date(o.start + 'T12:00'), now = new Date();
+    return o.place + ' in ' + d.toLocaleDateString('en-GB', Math.abs(+d - +now) < 300 * 864e5 ? { month: 'long' } : { month: 'long', year: 'numeric' });
+  }
+  /** A trip like this one, offered once. @param {any} t */
+  function alike(t) {
+    var o = t.like;
+    return !o || t.choosing ? '' : '<section class="trv-like">' + token(o) + '<div><h3>Pack as for ' + esc(which(o, t)) + '?</h3><p>That list takes the place of this one, with numbers for ' + many(t.nights, 'night') + '.</p><p class="trv-acts">' + btn('', 'Copy it', 'data-copy="' + o.id + '"') + btn('quiet', 'No', 'data-act="unlike"') + '</p></div></section>';
   }
 
   /** Where a trip's own page is: the first page, when it is the trip that matters now. @param {any} t */
@@ -342,7 +449,7 @@
         return '<li><button type="button" class="trv-thing never" aria-pressed="' + !!S.unused[i.id] + '" data-never="' + i.id + '">' + pic(i.pic, CROSS) + '<span class="trv-name">' + esc(i.words) + '</span></button></li>';
       }).join('') + '</ul>';
     }).join('');
-    return poster('home', 'Home again', ['Back from ' + esc(t.place) + '.'], { back: backTo('your trips', '') }) +
+    return poster('home', 'Home again', ['Back from ' + esc(t.place) + '.'], { back: backTo('all trips', 'trips') }) +
       '<section class="trv-group"><h3><label for="travelMissed">What did you wish you had?</label></h3><form data-missed="1" class="trv-line"><input id="travelMissed" type="text" maxlength="120" autocomplete="off" enterkeyhint="done">' +
       btn('', 'Add', 'data-act="missed"') + '</form>' +
       (S.missed.length ? '<ul class="trv-notes">' + S.missed.map(function (/** @type {string} */ w, /** @type {number} */ n) {
@@ -356,13 +463,37 @@
   }
   /** A trip that is over and answered. @param {any} t */
   function done(t) {
-    var l = t.learned || {}, missed = l.missed || [], unused = l.unused || [], h = '';
+    var l = t.learned || {}, missed = l.missed || [], unused = l.unused || [], packed = bagRows(t).filter(function (/** @type {any} */ i) { return i.in; }), h = '';
     missed.forEach(function (/** @type {any} */ m) { h += '<li><span>' + esc(m.words) + (m.had ? ': on your list already' : ': on your list now') + (l.sorting && !m.had ? '' : ', under ' + esc(m.group)) + '.</span>' + (m.had ? '' : btn('', 'Take it off', 'data-off="' + m.id + '"')) + '</li>'; });
     if (unused.length) h += '<li>' + (unused.length === 1 ? 'This stays' : 'These stay') + ' home next time:</li>';
-    return poster(t.scene, t.place, [esc(t.when)], { own: t.poster, low: true, back: backTo('your trips', '') }) +
-      '<div class="trv-after"><div class="trv-stuck">' + sticker(t, S.stuck === t.id ? 'now' : '') + '</div><section class="trv-group" aria-label="For next time">' + (h ? '' : '<h3>Nothing to change</h3>') + (h ? '<ul class="trv-learned">' + h + '</ul>' : '') +
-      (unused.length ? '<ul class="trv-things">' + unused.map(putBack).join('') + '</ul>' : '') +
-      '<p class="trv-acts">' + btn('', 'Change my answer', 'data-act="reopen"') + '</p></section></div>';
+    var say = packed.length ? many(packed.length, 'thing') + ' packed for ' + many(t.nights, 'night') : many(t.nights, 'night'), said = !t.learned ? '' :
+      '<section class="trv-group trv-next" aria-label="For next time">' + (h ? '<h3>For next time</h3><ul class="trv-learned">' + h + '</ul>' : '<h3>Nothing to change</h3>') +
+      (unused.length ? '<ul class="trv-things">' + unused.map(putBack).join('') + '</ul>' : '') + '<p class="trv-acts">' + btn('', 'Change my answer', 'data-act="reopen"') + '</p></section>';
+    return poster(t.scene, t.place, [esc(t.when), say], { own: t.poster, low: true, back: backTo('all trips', 'trips') }) +
+      '<div class="trv-stuck">' + sticker(t, S.stuck === t.id ? 'now' : '') + '</div>' + (S.told === t.id ? said + went(t) : went(t) + said);   // what was just answered is read first
+  }
+  /** The list of a trip that is over, to read. @param {any} t */
+  function went(t) {
+    var any = bagRows(t).some(function (/** @type {any} */ i) { return i.in; });
+    var lay = function (/** @type {any[]} */ items) { return '<ul class="trv-things">' + items.map(function (i) { return '<li><span class="trv-thing">' + shape(i, i.n ? '<b class="trv-n">' + i.n + '</b>' : '') + '<span class="trv-name">' + esc(i.words) + '</span></span></li>'; }).join('') + '</ul>'; };
+    var left = any ? bagRows(t).filter(function (/** @type {any} */ i) { return !i.in; }) : [];
+    return t.groups.map(function (/** @type {any} */ g) {
+        var in_ = g.items.filter(function (/** @type {any} */ i) { return i.in || !any; });
+        return in_.length ? '<section class="trv-group"><h3>' + esc(g.name) + '</h3>' + lay(in_) + '</section>' : '';
+      }).join('') + (left.length ? '<section class="trv-group trv-left"><h3>Not packed</h3>' + lay(left) + '</section>' : '') +
+      (t.todo.length ? '<section class="trv-paper" aria-label="What was to do"><h3>To do</h3><ul>' + t.todo.map(function (/** @type {any} */ d) { return '<li>' + errand(d, 'span data-done="' + !!d.done + '"') + '</li>'; }).join('') + '</ul></section>' : '');
+  }
+
+  /** Every trip there is: the ones ahead as their posters, the ones behind by their stickers. @param {any} d */
+  function journeys(d) {
+    var ahead_ = d.ahead.length, behind = d.total, say = ahead_ && behind ? ahead_ + ' ahead, ' + behind + ' behind you' : ahead_ ? many(ahead_, 'trip') + ' ahead' : behind ? many(behind, 'trip') + ' behind you' : 'None yet.';
+    return poster('trips', 'All trips', [say], { back: backTo('the next trip', '') }) +
+      (ahead_ || d.ask ? '<section class="trv-rest" aria-label="Ahead"><ul>' + (d.ask ? card(d.ask, 'Back from ' + d.ask.place, 'What did you miss?', 'home') : '') + d.ahead.map(function (/** @type {any} */ t) {
+        return card(t, t.place, '', t.scene, t.when, (t.state === 'away' ? 'Under way' : t.away === 0 ? 'Leaving today' : t.away === 1 ? 'Leaving tomorrow' : 'In ' + t.away + ' days') + ': ' + (t.left ? t.left + ' to pack' : 'all packed') + (t.todo ? ', ' + t.todo + ' to do' : ''));
+      }).join('') + '</ul></section>' : '') +
+      (d.past.length ? '<section class="trv-group trv-been"><h3>Been</h3><ul>' + d.past.map(function (/** @type {any} */ t) {
+        return '<li><button type="button" data-go="' + t.id + '">' + sticker(t) + '<span><b>' + esc(t.place) + '</b><span>' + esc(t.when) + '</span><span>' + (t.took ? many(t.took, 'thing') + ' packed' : many(t.nights, 'night')) + '</span></span></button></li>';
+      }).join('') + '</ul>' + (d.total > d.past.length ? '<p class="trv-acts">' + btn('', 'Show more', 'data-act="older"') + '</p>' : '') + '</section>' : '');
   }
 
   /** @param {any} d */
@@ -370,14 +501,14 @@
     return '<div class="trv-end">' + (d.others.length ? '<section class="trv-rest" aria-label="After that"><ul>' + d.others.map(function (/** @type {any} */ t) { return card(t, t.place, t.when, t.scene); }).join('') + '</ul></section>' : '') +
       suitcase(d.past, d.trip ? '' : btn('', 'Your whole list', 'data-go="list"')) + '</div>';   // on a trip both are in its corner
   }
-  /** Another trip, as a strip of its poster. @param {any} t @param {string} title @param {string} line @param {string} scene */
-  function card(t, title, line, scene) {
-    return '<li><button type="button" class="trv-card ' + esc(scene) + '" data-go="' + t.id + '"><img src="' + esc(sheets(scene, scene === t.scene && t.poster).wide) + '" alt="" loading="lazy"><b>' + esc(title) + '</b><span>' + esc(line) + '</span></button></li>';
+  /** Another trip, as a strip of its poster. @param {any} t @param {string} title @param {string} line @param {string} scene @param {string} [when] what its stub says @param {string} [left] */
+  function card(t, title, line, scene, when, left) {
+    return '<li><button type="button" class="trv-card ' + esc(scene) + '" data-go="' + t.id + '"><img src="' + esc(sheets(scene, scene === t.scene && t.poster).wide) + '" alt="" loading="lazy"><b>' + esc(title) + '</b>' + (line ? '<span>' + esc(line) + '</span>' : '<em><strong>' + esc(when) + '</strong>' + esc(left) + '</em>') + '</button></li>';
   }
   /** @param {any} d */
   function none(d) {
     var say = d.calendar === 'on' ? 'When a trip is in your calendar, its list is ready here.' : d.calendar === 'broken' ? 'Your calendar cannot be read just now.' : 'Connect your calendar, and each trip in it has its list ready here.';
-    return poster('home', d.reading ? 'Looking for your next trip' : 'No trip ahead', [say]) +
+    return poster('home', d.reading ? 'Looking for your next trip' : 'No trip ahead', [say], { more: d.past.length ? ALL : '' }) +
       (d.ask ? '<section class="trv-rest"><ul>' + card(d.ask, 'Back from ' + d.ask.place, 'What did you miss?', 'home') + '</ul></section>' : '') +
       (d.calendar === 'on' ? '' : '<p class="trv-acts"><a class="trv-btn" href="/anatomy/connections">Connections</a></p>');
   }
@@ -396,12 +527,20 @@
       '<fieldset><legend>Which day do you leave?</legend><div class="trv-days">' + quick.map(function (d, n) {
         return '<button type="button" aria-pressed="' + (f.start === iso(d)) + '" data-day="' + iso(d) + '">' + leaf(name(d, n), d.getDate()) + '</button>';
       }).join('') + '<label class="trv-date' + (other ? ' on' : '') + '">' + leaf(other ? far.toLocaleDateString('en-GB', { month: 'short' }) : 'Later', other ? far.getDate() : '…') + '<input type="date" name="start" aria-label="Another day" value="' + esc(f.start) + '"></label></div></fieldset>' +
-      '<fieldset><legend>How many nights?</legend><div class="trv-nights"><button type="button" class="trv-round" data-nights="-1" aria-label="One night less">' + LESS + '</button><output>' + f.nights + '</output><button type="button" class="trv-round" data-nights="1" aria-label="One night more">' + PLUS + '</button></div></fieldset>' +
-      (t ? '<p class="trv-acts"><button type="submit" class="trv-btn go">Save</button></p>' : '') + '</form>';
+      '<fieldset class="trv-long"><legend>How many nights?</legend><div class="trv-nights"><button type="button" class="trv-round" data-nights="-1" aria-label="One night less">' + LESS + '</button><output>' + f.nights + '</output><button type="button" class="trv-round" data-nights="1" aria-label="One night more">' + PLUS + '</button></div></fieldset>' +
+      (t ? '<p class="trv-acts"><button type="submit" class="trv-btn go">Save</button></p>' : as_(f)) + '</form>';
+  }
+  /** What the new trip begins with: what fits the place, or the list of an earlier one. @param {any} f */
+  function as_(f) {
+    var from = sources(f.place), least = S.all ? 99 : 5;
+    if (!from.length) return '';
+    if (S.like) from = from.filter(function (o) { return o.id === S.like; }).concat(from.filter(function (o) { return o.id !== S.like; }));
+    return '<fieldset class="trv-as"><legend>Pack as for another trip?</legend><div class="trv-stamps"><button type="button" class="trv-stamp fresh" data-like="0" aria-pressed="' + !S.like + '"><i>New<br>list</i>' + (S.like ? '' : TICK) + '<span>With what fits</span></button>' +
+      from.slice(0, least).map(function (o) { return stamp(o, 'data-like="' + o.id + '"', S.like === o.id); }).join('') + '</div>' + (from.length > least ? '<p class="trv-acts">' + btn('', 'Show ' + (from.length - least) + ' more', 'data-act="all"') + '</p>' : '') + '</fieldset>';
   }
   /** A new trip: the place is written straight on its poster. */
   function fresh() {
-    return poster('new', '', [], { back: backTo(S.from ? 'the trip' : 'your trips', S.from), title: '<textarea id="travelPlace" aria-label="Where to?" rows="1" maxlength="80" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Where to?" aria-describedby="travelWants">' + esc(S.form && S.form.place || '') + '</textarea><p id="travelWants" role="status"></p>' }) + form();
+    return poster('new', '', [], { back: backTo(!S.from ? 'the next trip' : S.from === 'trips' ? 'all trips' : 'the trip', S.from), title: '<textarea id="travelPlace" aria-label="Where to?" rows="1" maxlength="80" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Where to?" aria-describedby="travelWants">' + esc(S.form && S.form.place || '') + '</textarea><p id="travelWants" role="status">' + (S.like && S.form ? as_said() : '') + '</p>' }) + form();
   }
 
   /* ---- your list ---- */
@@ -430,7 +569,7 @@
         pick(g.when, [['always', 'On every trip'], ['switch', 'When the trip fits'], ['door', 'When you leave']], 'travelWhen', 'Comes up', 'data-when="' + g.id + '"') +
         '<p class="trv-acts">' + btn('', 'Done', 'data-act="shut"') + btn('quiet', 'Remove this group', 'data-drop="' + g.id + '"') + '</p></div>' : '') +
       '<ul class="trv-things">' + g.items.map(function (/** @type {any} */ i) {
-        return '<li><button type="button" class="trv-thing' + (S.edit === i.id ? ' open' : '') + (i.unused ? ' away' : '') + '" aria-expanded="' + (S.edit === i.id) + '" data-edit="' + i.id + '">' + pic(i.pic) + '<span class="trv-name">' + esc(i.words) +
+        return '<li><button type="button" class="trv-thing' + (S.edit === i.id ? ' open' : '') + (i.unused ? ' away' : '') + '" aria-expanded="' + (S.edit === i.id) + '" data-edit="' + i.id + '">' + shape(i) + '<span class="trv-name">' + esc(i.words) + wet(i) +
           (i.unused ? '<small>stays home next time</small>' : '') + '</span></button></li>' + (S.edit === i.id ? '<li class="trv-in">' + panel(g, i) + '</li>' : '');
       }).join('') + adder(g.id, g.name, 'keep') + '</ul>' + '</section>';
   }
@@ -440,8 +579,8 @@
       var gs = l.groups.filter(function (/** @type {any} */ g) { return g.when === when; });
       return gs.length ? '<div class="trv-part"><h2>' + title + '</h2>' + gs.map(kept).join('') + '</div>' : '';
     };
-    return poster('list', 'Your list', [], { back: backTo(S.from ? 'the trip' : 'your trips', S.from) }) +
-      part('always', 'On every trip') + part('switch', 'When the trip fits') + part('door', 'When you leave') +
+    return poster('list', 'Your list', [], { back: backTo(!S.from ? 'the next trip' : S.from === 'trips' ? 'all trips' : 'the trip', S.from) }) +
+      part('always', 'Every new trip') + part('switch', 'When the trip fits') + part('door', 'When you leave') +
       '<form class="trv-line" data-newgroup="1"><input type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="New group" aria-label="Name of a new group">' + btn('', 'Add group', 'data-act="newgroup"') + '</form>' +
       '<p class="trv-note"><label for="travelNote">Notes</label><textarea id="travelNote" rows="2" maxlength="4000">' + esc(l.note) + '</textarea></p>';
   }
@@ -453,12 +592,13 @@
     var bare = function (/** @type {string} */ x) { return '<div class="trv-foot">' + x + '</div>'; };
     if (S.error) return bare(btn('go wide', 'Try again', 'data-act="reload"'));
     if (v === 'new') return bare('<button type="submit" form="travelForm" class="trv-btn go wide">' + (S.form && S.form.nights ? 'Make a ' + S.form.nights + '-night list' : 'Make a list for one day') + '</button>');
+    if (v === 'trips') return S.trips ? bare(btn('go wide', 'Add a trip', 'data-go="new"')) : '';
     if (v === 'list') return S.list ? bare('<p class="trv-count"><b>' + S.list.groups.reduce(function (/** @type {number} */ a, /** @type {any} */ g) { return a + g.items.length; }, 0) + '</b>things</p>') : '';
     if (!t) return !v && S.home ? bare(btn('go wide', 'Pack for a trip', 'data-go="new"')) : '';
     var left = bagLeft(t);
     if (/door$/.test(v)) return left ? bare('<p class="trv-count" role="status"></p>' + btn('paper', left + ' not packed', 'data-go="' + home_(t) + '"')) : bare('<p class="trv-count" role="status"></p>');
     if (t.state === 'back') return '<div class="trv-foot">' + btn('go wide', 'Done', 'data-act="done"') + '</div>';
-    if (t.state === 'done') return bare(btn('paper wide', 'Pack for a trip', 'data-go="new"'));
+    if (t.state === 'done') return bare(btn('go wide', 'Pack this again', 'data-go="new" data-as="' + t.id + '"'));
     return '<div class="trv-foot"><p class="trv-count" role="status"></p>' +
       '<button type="button" class="trv-btn pen" data-act="change" aria-pressed="' + S.change + '" aria-label="' + (S.change ? 'Done changing the list' : 'Change what is on the list') + '">' + (S.change ? 'Done' : 'Edit') + '</button>' +
       (t.door.length && !S.change ? btn(!left || t.away === 0 && t.state === 'ahead' ? 'go' : 'paper', esc(t.door_name), 'data-go="' + t.id + '/door"') : '') + '</div>';
@@ -479,6 +619,7 @@
     if (S.error) return poster('home', 'Not just now', [esc(S.error)]);
     if (v === 'new') return fresh();
     if (v === 'list') return S.list ? list() : '';
+    if (v === 'trips') return S.trips ? journeys(S.trips) : '';
     if (v ? !t : !S.home) return '';
     if (!t) return none(S.home) + rest(S.home);
     return (/door$/.test(v) ? door(t) : t.state === 'back' ? back(t) : t.state === 'done' ? done(t) : bag(t)) + (v ? '' : rest(S.home));
@@ -488,8 +629,8 @@
     if (!b) return;
     // What had the keyboard gets it back, for the page is written anew.
     var a = /** @type {any} */ (document.activeElement), at = a && b.contains(a) ? key(a) : '', top = b.scrollTop, row = b.querySelector('.trv-switches.row'), slid = row ? row.scrollLeft : 0;
-    b.innerHTML = '<div class="trv-page' + (S.trip && !S.view.match(/door|new|list/) && begun(S.trip) ? ' begun' : '') + '">' + page() + '</div>';
-    b.setAttribute('aria-busy', String(!S.error && S.view !== 'new' && !(S.view === 'list' ? S.list : S.view ? S.trip : S.home)));
+    b.innerHTML = '<div class="trv-page' + (S.trip && !S.view.match(/door|new|list|trips/) && begun(S.trip) ? ' begun' : '') + '">' + page() + '</div>';
+    b.setAttribute('aria-busy', String(!S.error && S.view !== 'new' && !(S.view === 'list' ? S.list : S.view === 'trips' ? S.trips : S.view ? S.trip : S.home)));
     b.scrollTop = top;
     if (slid && (row = b.querySelector('.trv-switches.row'))) row.scrollLeft = slid;
     f.innerHTML = foot();
@@ -522,7 +663,7 @@
 
   /** A change of the whole list. @param {any} op @param {(l: any) => void} [then] */
   function listed_(op, then) {
-    return call('/list', op).then(function (l) { S.list = l; draw(); if (then) then(l); }).catch(function (e) { toast(e.said ? e.message : 'That was not saved: there is no connection to Rouh.'); });
+    return call('/list', op).then(function (l) { S.list = l; draw(); watch(); if (then) then(l); }).catch(function (e) { toast(e.said ? e.message : 'That was not saved: there is no connection to Rouh.'); });
   }
   /** A change of the trip that Rouh answers with the trip. @param {any} op @param {(t: any) => void} [then] */
   function asked(op, then) {
@@ -551,6 +692,7 @@
     if (!x) return;
     var d = x.dataset, t = S.trip, one;
     if (d.go !== undefined) {
+      S.as = Number(d.as) || 0;
       go(d.go);
       if (d.go === 'new' && S.view === 'new' && $('travelPlace')) $('travelPlace').focus({ preventScroll: true });   // in the press itself, or an iPhone keeps its keyboard shut
       return;
@@ -580,7 +722,26 @@
       });
     }
     else if (d.in || d.off) asked({ act: 'out', item: d.in || d.off, on: false });
-    else if (d.unfold) { delete S.folded[d.unfold]; draw(); }
+    else if (d.todo) {
+      one = t.todo.find(function (/** @type {any} */ y) { return y.id === d.todo; });
+      push(t, { act: 'todo', item: one.id, on: !one.done });
+      x.setAttribute('aria-pressed', String(!!one.done));
+    } else if (d.untodo) {
+      var off = t.todo.find(function (/** @type {any} */ y) { return y.id === d.untodo; }), stood = t.todo.indexOf(off);
+      push(t, { act: 'todo_out', item: off.id });
+      draw();
+      toast('Off the list: ' + off.words + '.', 'Undo', function () {   // the trip may have been read again since
+        push(S.trip && S.trip.id === t.id ? S.trip : t, { act: 'todo_add', item: off.id, words: off.words, on: off.done, at: stood });
+        draw();
+      });
+    } else if (d.copy) {
+      var src = Number(d.copy), named = t.like && t.like.id === src ? t.like : sources('').find(function (o) { return o.id === src; }) || { place: 'that trip' };
+      asked({ act: 'copy', from: src }, function () {
+        S.copy = false; S.folded = null; fold(); draw();
+        toast('The list is copied from ' + which(named, t) + ': ' + many(bagLeft(S.trip), 'thing') + ', none packed yet.', 'Undo', function () { asked({ act: 'uncopy' }); });
+      });
+    } else if (d.like !== undefined) { read(); S.like = Number(d.like); var src_ = sources('').find(function (o) { return o.id === S.like; }); if (src_ && !S.form.place.trim()) S.form.place = src_.place; draw(); }
+    else if (d.unfold) { if (S.folded[d.unfold]) delete S.folded[d.unfold]; else S.folded[d.unfold] = true; draw(); }
     else if (d.never) { S.unused[d.never] = !S.unused[d.never]; x.setAttribute('aria-pressed', String(S.unused[d.never])); }
     else if (d.unmiss) { S.missed.splice(Number(d.unmiss), 1); draw(); }
     else if (d.day) { read(); S.form.start = d.day; draw(); }
@@ -598,6 +759,10 @@
   /** @param {string} what */
   function act(what) {
     if (what === 'more') { S.more = !S.more; draw(); }
+    else if (what === 'all') { read(); S.all = true; draw(); }
+    else if (what === 'older') older();
+    else if (what === 'unlike') asked({ act: 'unlike' });
+    else if (what === 'copy') { S.copy = !S.copy; S.menu = S.all = false; if (S.copy) trips(); draw(); $('travelBody').scrollTop = 0; }
     else if (what === 'menu') { S.menu = !S.menu; S.days = false; S.form = null; draw(); }
     else if (what === 'days') { S.days = !S.days; S.form = null; draw(); }
     else if (what === 'change') { S.change = !S.change; draw(); }
@@ -612,13 +777,13 @@
       var t = S.trip;
       call('/' + t.id, { act: 'dismiss' }).then(function () {
         S.menu = false; S.trip = null; S.home = null;
-        if (S.view) go(''); else load();
-        toast(t.place + ' is off your trips.', 'Undo', function () { call('/' + t.id, { act: 'undismiss' }).then(function () { if (S.view) go(''); else load(); }).catch(function (e) { toast(e.message); }); });
+        if (S.view) go('trips'); else load();
+        toast(t.place + ' is off your trips.', 'Undo', function () { call('/' + t.id, { act: 'undismiss' }).then(function () { if (S.view && S.view !== 'trips') go('trips'); else load(); }).catch(function (e) { toast(e.message); }); });
       }).catch(function (e) { toast(e.said ? e.message : 'That was not saved: there is no connection to Rouh.'); });
     } else if (what === 'done') {
       var box = $('travelMissed');
       if (box && box.value.trim()) S.missed.push(box.value.trim());
-      asked({ act: 'done', missed: S.missed, unused: Object.keys(S.unused).filter(function (k) { return S.unused[k]; }) }, function (t) { S.stuck = t.id; draw(); S.stuck = 0; $('travelBody').scrollTop = 0; S.polls = 0; if (t.learned && t.learned.sorting) setTimeout(load, 3000); });
+      asked({ act: 'done', missed: S.missed, unused: Object.keys(S.unused).filter(function (k) { return S.unused[k]; }) }, function (t) { S.stuck = S.told = t.id; draw(); S.stuck = 0; $('travelBody').scrollTop = 0; S.polls = 0; if (t.learned && t.learned.sorting) setTimeout(load, 3000); });
     } else if (what === 'reopen') asked({ act: 'reopen' }, function (j) { begin(j); draw(); });
   }
   /** The question as it was last answered. @param {any} t */
@@ -639,7 +804,7 @@
       if (!S.form.place.trim() && $('travelWants')) $('travelWants').textContent = 'Write where you are going first.';
       if (!S.form.place.trim() || S.busy) { $('travelPlace').focus(); return; }
       S.busy = true;
-      var op = { act: d.trip ? 'days' : 'new', place: S.form.place.trim(), start: S.form.start, nights: S.form.nights };
+      var op = { act: d.trip ? 'days' : 'new', place: S.form.place.trim(), start: S.form.start, nights: S.form.nights, like: d.trip ? undefined : S.like || undefined };
       call(d.trip ? '/' + d.trip : '', op).then(function (t) {
         S.form = null; S.busy = S.menu = S.days = false; S.polls = 0;
         if (d.trip) { took(t); if (t.choosing) load(); } else { var now = S.home && S.home.trip; S.home = null; go(!now || t.start < now.start ? '' : String(t.id)); }
@@ -647,11 +812,19 @@
       return;
     }
     if (!words) { box.focus(); return; }
+    if (d.todos) {
+      push(S.trip, { act: 'todo_add', item: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), words: words.replace(/\s+/g, ' ') });
+      draw();
+      var next = $('travelBody').querySelector('[data-todos] input');
+      if (next) { next.value = ''; next.focus(); }
+      return;
+    }
     if (d.missed) { S.missed.push(words); draw(); $('travelMissed').focus(); return; }
     box.value = '';
     if (d.newgroup) { listed_({ act: 'newgroup', name: words }); return; }
     if (d.keep) { listed_({ act: 'add', group: d.keep, words: words }); return; }
     asked({ act: 'add', group: d.add, words: words }, function (t) {
+      watch();
       toast('Only for this trip: ' + words + '.', 'Keep for next trips', function () { asked({ act: 'keep', item: t.added }, function () { toast('On your list: ' + words + '.'); }); });
     });
   }
@@ -673,7 +846,7 @@
     if (x && S.list && x.value !== S.list.note) { S.list.note = x.value; call('/list', { act: 'note', note: x.value }).catch(function () { S.list.note = ''; toast('The note was not saved: there is no connection to Rouh.'); }); }
   }
 
-  /** @param {string} view '' the trip that matters now, '<n>', '<n>/door', 'new' or 'list' */
+  /** @param {string} view '' the trip that matters now, '<n>', '<n>/door', 'new', 'list' or 'trips' */
   function shown(view) {
     var b = $('travelBody');
     if (!b) return;
@@ -685,7 +858,7 @@
       b.addEventListener('change', changed);
       b.addEventListener('keydown', function (/** @type {any} */ e) { if (e.target.id === 'travelPlace' && e.key === 'Enter' && e.target.rows) { e.preventDefault(); e.target.blur(); } });
       b.addEventListener('click', function (/** @type {any} */ e) { if (e.target.name === 'start' && e.target.showPicker) { try { e.target.showPicker(); } catch (x) { /* the browser opens it itself */ } } });
-      b.addEventListener('input', function (/** @type {any} */ e) { if (e.target.id === 'travelPlace' && e.target.rows) { read(); fit(); if (S.form.place.trim()) $('travelWants').textContent = ''; } if (e.target.id === 'travelNote') { clearTimeout(S.noteTimer); S.noteTimer = window.setTimeout(note, 800); } });
+      b.addEventListener('input', function (/** @type {any} */ e) { if (e.target.id === 'travelPlace' && e.target.rows) { read(); fit(); var as = b.querySelector('.trv-as'); if (as && S.form) as.outerHTML = as_(S.form); if (S.form.place.trim()) $('travelWants').textContent = S.like ? as_said() : ''; } if (e.target.id === 'travelNote') { clearTimeout(S.noteTimer); S.noteTimer = window.setTimeout(note, 800); } });
       window.addEventListener('online', send);
       var shut = function () { S.menu = S.days = false; S.form = null; draw(); };
       $('travelView').addEventListener('click', function (/** @type {any} */ e) { if (S.menu && e.target.isConnected && !e.target.closest('.trv-menu, .dots')) { e.preventDefault(); e.stopPropagation(); shut(); } }, true);
@@ -698,9 +871,12 @@
       if (Date.now() - S.toastAt > 600) $('travelToast').hidden = true;
       var same = S.trip && parseInt(view, 10) === S.trip.id;
       // Your list and a new trip are opened from a trip too, and lead back to that one.
-      if (view === 'list' || view === 'new') { if (S.view !== 'list' && S.view !== 'new') S.from = /^\d+$/.test(S.view || '') ? S.view : ''; }
+      if (view === 'new') { S.like = S.as || 0; S.seed = S.like && S.trip && S.trip.id === S.like ? { place: S.trip.place, start: iso(ahead(1)), nights: S.trip.nights } : null; }
+      S.as = S.told = 0;
+      S.copy = S.all = false;
+      if (view === 'list' || view === 'new') { if (S.view !== 'list' && S.view !== 'new') S.from = /^(\d+|trips)$/.test(S.view || '') ? S.view : ''; }
       S.change = S.menu = S.more = S.days = false;
-      S.form = null; S.folded = null; S.edit = S.group = ''; S.polls = 0;
+      S.form = view === 'new' ? S.seed : null; S.folded = null; S.edit = S.group = ''; S.polls = 0;
       if (!same) { S.trip = view ? null : S.home && S.home.trip; S.missed = []; S.unused = {}; }
       b.scrollTop = 0;
     }

@@ -8,12 +8,12 @@ def read(*names):
             return open(n, encoding="utf-8").read()
 sys.path.insert(0, ROOT)
 from rouh import travel_pics  # noqa: E402
-js = read(f"{ROOT}/rouh/static/travelpage.js") if "Travel Poster" in read(f"{ROOT}/rouh/static/travelpage.js") else read(f"{HERE}/a-poster/page.js")
-css = read(f"{ROOT}/rouh/static/travelpage.css") if "Travel Poster" in read(f"{ROOT}/rouh/static/travelpage.css") else read(f"{HERE}/a-poster/page.css")
-ART = f"{ROOT}/rouh/static/travelart" if os.path.exists(f"{ROOT}/rouh/static/travelart/things-1.webp") else f"{HERE}/a-poster/art"
+# A draft beside the prototype is what is being designed; it goes once it is shipped.
+js = read(f"{HERE}/a-poster/page.js", f"{ROOT}/rouh/static/travelpage.js")
+css = read(f"{HERE}/a-poster/page.css", f"{ROOT}/rouh/static/travelpage.css")
 def data(name, kind="image/webp"):
-    return f"data:{kind};base64," + base64.b64encode(open(f"{ART}/{name}", "rb").read()).decode()
-SCENES = ("snow", "sun", "city", "hills", "door", "home", "new", "list")
+    return f"data:{kind};base64," + base64.b64encode(open(next(p for p in (f"{HERE}/a-poster/art/{name}", f"{ROOT}/rouh/static/travelart/{name}") if os.path.exists(p)), "rb").read()).decode()
+SCENES = ("snow", "sun", "city", "hills", "door", "home", "new", "list", "trips")
 art = {**{n: data(n + ".webp") for n in SCENES}, **{n + "Tall": data(n + "-tall.webp") for n in SCENES},
        "case": data("case.webp"), "labels": data("labels.webp"), "things": "|".join(data(f"things-{k}.webp") for k in range(1, 16))}
 
@@ -46,7 +46,7 @@ page = f"""<!doctype html>
 @media (max-width: 760px) {{ .orb {{ display: block; position: fixed; left: 16px; bottom: 14px; width: 62px; height: 62px; border-radius: 50%; background: #12151c; z-index: 5; }} }}
 {css}
 </style></head><body>
-<article id="travelView" class="layer trv-view" aria-label="Travel" style="--hide: url({data("leather.webp")}); --edge: url({data("brush.webp")})">
+<article id="travelView" class="layer trv-view" aria-label="Travel" style="--hide: url({data("leather.webp")}); --edge: url({data("brush.webp")}); --tool: url({data("paintbrush.webp")}); --wash: url({data("wash.webp")}); --clip: url({data("clip.webp")})">
 <div id="travelBody" class="trv-body"></div><p class="trv-away" id="travelAway" role="status" hidden>No connection. What you press is kept here and saved when it is back.</p>
 <div id="travelFoot"></div><div class="trv-toast" id="travelToast" role="status" hidden></div><span class="orb" aria-hidden="true"></span></article>
 <script>
@@ -54,7 +54,7 @@ var UMB = {travel_pics.known('umbrella')}, RUN = {travel_pics.known('running kit
 for (var k in ART) document.getElementById('travelBody').dataset[k] = ART[k];
 function copy(x) {{ return JSON.parse(JSON.stringify(x)); }}
 function make(id, place, when, away, nights, scene, weather, on, extra) {{
-  return Object.assign({{ id: id, place: place, when: when, start: '2027-02-06', away: away, nights: nights, scene: scene, weather: weather, state: 'ahead', from: 'calendar', choosing: false, on: on, packed: {{}}, outs: [], adds: [], learned: null }}, extra || {{}});
+  return Object.assign({{ id: id, place: place, when: when, start: '2027-02-06', away: away, nights: nights, scene: scene, weather: weather, state: 'ahead', from: 'calendar', choosing: false, on: on, packed: {{}}, outs: [], adds: [], learned: null, todo: [], like: null, copies: true }}, extra || {{}});
 }}
 function trip(t) {{
   var gs = copy(GROUPS), pick = function (g) {{ g.items.forEach(function (i) {{ i.in = !!t.packed[i.id]; }}); return g.items.filter(function (i) {{ return !i.unused && t.outs.indexOf(i.id) < 0; }}); }};
@@ -72,8 +72,11 @@ put(make(2, 'New York', 'Thu 4 to Tue 9 March', 62, 5, 'city', null, ['Winter', 
 put(make(3, 'Lisbon', 'Fri 4 to Mon 7 December', -25, 3, 'sun', null, ['Summer'], {{ state: 'done', learned: {{ missed: [{{ id: 'm1', words: 'Plug for two pins', group: 'Electronics', had: false }}], unused: [{{ id: 'u1', words: 'Umbrella', pic: UMB }}, {{ id: 'u2', words: 'Running kit', pic: RUN }}] }} }}));
 [['Naxos', 'sun', '2026-07-03'], ['Ljubljana', 'hills', '2026-05-12'], ['Copenhagen', 'city', '2026-03-20']].forEach(function (p, n) {{ put(make(4 + n, p[0], 'Fri 3 to Fri 10 July', -200 - n, 7, p[1], null, [], {{ state: 'done', start: p[2], learned: {{ missed: [], unused: [] }} }})); }});
 T[3].start = '2026-12-04';
+main.todo = [{{ id: 't1', words: 'Buy ski boots', done: false }}, {{ id: 't2', words: 'Book the transfer from the airport', done: false }}];
+T[3].todo = [{{ id: 't3', words: 'Ask Mira to water the plants', done: true }}];
+T[2].like = {{ id: 6, place: 'Copenhagen', when: 'Fri 20 to Fri 27 March 2026', start: '2026-03-20', scene: 'city', nights: 7 }};
 var first = [].concat.apply([], GROUPS.filter(function (g) {{ return g.when === 'always' || g.name === 'Winter' || g.name === 'Ski'; }}).map(function (g) {{ return g.items; }}));
-function pack(n) {{ first.slice(0, n).forEach(function (i, k) {{ if (k % 7 !== 5 || n > 90) main.packed[i.id] = true; }}); main.away = 1; main.weather = {{ low: -7, high: 0, sky: 'snow', kind: 'forecast' }}; }}
+function pack(n) {{ first.slice(0, n).forEach(function (i, k) {{ if (k % 7 !== 5 || n > 90) main.packed[i.id] = true; }}); main.away = 1; if (n > 30) main.todo.forEach(function (d) {{ d.done = true; }}); else main.todo[0].done = true; main.weather = {{ low: -7, high: 0, sky: 'snow', kind: 'forecast' }}; }}
 if (/half|change|off|menu/.test(mode)) pack(24);
 if (/packed|door|gone/.test(mode)) pack(99);
 if (/door|gone/.test(mode)) {{ main.away = 0; view = '1/door'; }}
@@ -88,13 +91,24 @@ if (mode === 'left') GROUPS[4].items.forEach(function (i) {{ main.outs.push(i.id
 if (mode === 'sun') {{ main.place = 'Naxos'; main.scene = 'sun'; main.on = ['Summer', 'Beach']; main.weather = {{ low: 24, high: 31, sky: 'sun', kind: 'usual' }}; }}
 if (mode === 'choosing') {{ main.choosing = true; main.on = []; main.weather = null; }}
 if (mode === 'none' || mode === 'alone') {{ T = {{ 3: T[3] }}; if (mode === 'alone') {{ T = {{}}; H.calendar = 'off'; }} }}
-if (mode === 'new') view = 'new';
+if (mode === 'new' || mode === 'newlike') view = 'new';
+if (/^trips/.test(mode)) view = 'trips';
+if (mode === 'tripsnone') T = {{}};
+if (mode === 'tripsmany') for (var q = 0; q < 52; q++) put(make(20 + q, ['Oslo', 'Porto', 'Kotor', 'Bath'][q % 4], 'Fri 3 to Mon 6 May 2025', -600 - q, 3, ['city', 'sun', 'hills', 'snow'][q % 4], null, [], {{ state: 'done', start: '2025-05-03' }}));
+if (mode === 'like' || mode === 'copied') view = '2';
+if (mode === 'pick') view = '1';
+if (mode === 'notodo') main.todo = [];
+if (mode === 'wet') main.adds = [{{ id: 'x1', group: 'gwinter', words: 'Gymnastic rings', pic: PARCEL, n: 0, extra: true, making: true }}];
+T[3] && first.slice(0, 40).forEach(function (i) {{ T[3].packed[i.id] = true; }});
 if (mode === 'list' || mode === 'edit') view = 'list';
 function home() {{
   var all = Object.keys(T).map(function (k) {{ return trip(T[k]); }}).filter(function (t) {{ return t.state !== 'gone'; }}), ahead = all.filter(function (t) {{ return t.state === 'ahead'; }});
+  ahead.sort(function (a, b) {{ return a.start < b.start ? -1 : 1; }});
   return Object.assign({{}}, H, {{ trip: ahead[0] || null, others: ahead.slice(1), past: all.filter(function (t) {{ return t.state === 'done'; }}), ask: all.filter(function (t) {{ return t.state === 'back'; }})[0] || null }});
 }}
-var fake = 100;
+var fake = 100, RINGS = {json.dumps("data:image/webp;base64," + base64.b64encode(open(f"{HERE}/a-poster/made.webp", "rb").read()).decode())};
+function line(t) {{ var w = trip(t), b = [].concat.apply([], w.groups.map(function (g) {{ return g.items; }})); return {{ id: t.id, place: t.place, when: t.when, start: t.start, scene: t.scene, state: t.state, nights: t.nights, away: t.away, left: b.filter(function (i) {{ return !i.in; }}).length, took: b.filter(function (i) {{ return i.in; }}).length, todo: t.todo.filter(function (d) {{ return !d.done; }}).length }}; }}
+function every(from) {{ var all = Object.keys(T).map(function (k) {{ return T[k]; }}), over = all.filter(function (t) {{ return t.state === 'done'; }}); return {{ ahead: all.filter(function (t) {{ return t.state === 'ahead'; }}).sort(function (a, b) {{ return a.start < b.start ? -1 : 1; }}).map(line), ask: null, past: over.slice(from, from + 40).map(line), total: over.length }}; }}
 function span(s, n) {{ var d = new Date(s + 'T12:00'), e = new Date(s + 'T12:00'); e.setDate(e.getDate() + n); var f = function (x, m) {{ return x.toLocaleDateString('en-GB', m ? {{ weekday: 'short', day: 'numeric', month: 'long' }} : {{ weekday: 'short', day: 'numeric' }}).replace(',', ''); }}; return f(d, d.getMonth() !== e.getMonth()) + ' to ' + f(e, true); }}
 window.fetch = function (path, o) {{
   var p = path.replace('/api/travel', '').slice(1), op = o && o.body ? JSON.parse(o.body) : null, out;
@@ -113,7 +127,8 @@ window.fetch = function (path, o) {{
       if (op.act === 'move') {{ var it = rows(op.item); GROUPS.forEach(function (g) {{ g.items = g.items.filter(function (i) {{ return i !== it; }}); }}); of(op.group).items.push(it); }}
     }}
     out = {{ groups: GROUPS, note: 'Airport transfer: 555 0142', gone: gone }};
-  }} else if (!p && op) out = trip(put(make(++fake, op.place, span(op.start, op.nights), Math.round((new Date(op.start) - new Date(new Date().toDateString())) / 864e5), op.nights, 'city', null, ['City'], {{ from: 'you' }})));
+  }} else if (/^trips/.test(p)) out = every(Number((/from=(\\d+)/.exec(p) || [0, 0])[1]));
+  else if (!p && op) out = trip(put(make(++fake, op.place, span(op.start, op.nights), Math.round((new Date(op.start) - new Date(new Date().toDateString())) / 864e5), op.nights, 'city', null, ['City'], {{ from: 'you', start: op.start, on: op.like ? T[op.like].on : ['City'] }})));
   else if (!p) out = home();
   else {{
     var t = T[parseInt(p, 10)];
@@ -121,7 +136,13 @@ window.fetch = function (path, o) {{
       if (op.act === 'pack') t.packed[op.item] = op.on;
       if (op.act === 'group') {{ var nm = GROUPS.find(function (g) {{ return g.id === op.group; }}).name; t.on = t.on.filter(function (x) {{ return x !== nm; }}).concat(op.on ? [nm] : []); }}
       if (op.act === 'out') {{ t.outs = t.outs.filter(function (x) {{ return x !== op.item; }}).concat(op.on ? [op.item] : []); GROUPS.forEach(function (g) {{ g.items.forEach(function (i) {{ if (i.id === op.item && !op.on) i.unused = false; }}); }}); }}
-      if (op.act === 'add') t.adds.push({{ id: 'x' + ++fake, group: op.group, words: op.words, pic: PARCEL, n: 0, extra: true }});
+      if (op.act === 'add') t.adds.push({{ id: 'x' + ++fake, group: op.group, words: op.words, pic: PARCEL, n: 0, extra: true, making: true, born: Date.now() }});
+      if (op.act === 'todo') t.todo.forEach(function (d) {{ if (d.id === op.item) d.done = op.on; }});
+      if (op.act === 'todo_add') t.todo.push({{ id: op.item, words: op.words, done: !!op.on }});
+      if (op.act === 'todo_out') t.todo = t.todo.filter(function (d) {{ return d.id !== op.item; }});
+      if (op.act === 'copy') {{ t.had = {{ on: t.on, like: t.like, packed: t.packed }}; t.on = T[op.from].on; t.like = null; t.packed = {{}}; }}
+      if (op.act === 'uncopy') Object.assign(t, t.had);
+      if (op.act === 'unlike') t.like = null;
       if (op.act === 'again') t.packed = {{}};
       if (op.act === 'dismiss') t.state = 'gone';
       if (op.act === 'undismiss') t.state = 'ahead';
@@ -130,6 +151,7 @@ window.fetch = function (path, o) {{
       var was = t.learned; if (op.act === 'reopen') {{ t.state = 'back'; t.learned = null; }}
       if (op.act === 'out' && t.learned) t.learned.unused = t.learned.unused.filter(function (u) {{ return u.id !== op.item; }}), t.learned.missed = t.learned.missed.filter(function (m) {{ return m.id !== op.item; }});
     }}
+    t.adds.forEach(function (a) {{ if (a.making && a.born && Date.now() - a.born > 6000) {{ a.making = false; a.pic = RINGS; if (/fail/i.test(a.words)) {{ a.pic = PARCEL; a.unpainted = true; }} }} }});
     out = trip(t); out.added = 'x' + fake;
     if (op && op.act === 'reopen') {{ out.missed = was.missed.map(function (m) {{ return m.words; }}); out.was = was.unused.map(function (u) {{ return u.id; }}); }}
   }}
@@ -144,6 +166,9 @@ window.RouhTravel.shown(view);
 var click = function (q) {{ var b = document.querySelector(q); if (b) b.click(); }};
 setTimeout(function () {{
   if (mode === 'change') click('[data-act="change"]');
+  if (mode === 'pick') click('[data-act="copy"]') || (click('[data-act="menu"]'), click('.trv-menu [data-act="copy"]'));
+  if (mode === 'copied') click('[data-copy]');
+  if (mode === 'newlike') setTimeout(function () {{ click('[data-like]:not([data-like="0"])'); }}, 200);
   if (mode === 'menu') click('[data-act="menu"]');
   if (mode === 'off') click('[data-pack][aria-pressed="false"]');
   if (mode === 'edit') click('[data-edit]');

@@ -49,6 +49,15 @@ class TravelTrip(models.Model):
     off = models.JSONField(default=list, blank=True, db_default=[])
     counts = models.JSONField(default=dict, blank=True, db_default={})
     extra = models.JSONField(default=list, blank=True, db_default=[])
+    #: The list it is packed from, in the shape of `TravelList.groups`, from the moment it is its own; null while it
+    #: still follows the whole list.
+    kept = models.JSONField(null=True, blank=True, default=None)
+    #: What is to be done before it: [{"id", "words", "done": when, or 0}].
+    todo = models.JSONField(default=list, blank=True, db_default=[])
+    #: The trip its list is a copy of, 0 for none, -1 when the person said no to the one that was offered; and what the copy
+    #: replaced, for its Undo.
+    like = models.BigIntegerField(default=0, db_default=0)
+    before = models.JSONField(default=dict, blank=True, db_default={})
     #: Its own poster, once it is painted: {"of", "at", "have": [shapes], "tries", "tried"} (`rouh/travel_posters.py`).
     art = models.JSONField(default=dict, blank=True, db_default={})
     #: open, done (the question after it is answered) or dismissed.
@@ -80,3 +89,25 @@ class TravelPoster(models.Model):
     class Meta:
         db_table = "travel_poster"
         constraints = [models.UniqueConstraint(fields=["trip", "shape"], name="travel_poster_one")]
+
+
+class TravelThing(models.Model):
+    """The picture of one thing on somebody's list, painted for its words (`rouh/travel_things.py`)."""
+
+    id = models.BigAutoField(primary_key=True)
+    org_id = models.TextField()
+    user_id = models.TextField()
+    #: The words as they are compared, and as the person wrote them.
+    key = models.TextField()
+    words = models.TextField()
+    #: A square WebP picture with nothing around the thing, once it is there, and since when.
+    data = models.BinaryField(null=True)
+    at = models.FloatField(default=0, db_default=0)
+    #: Since when the page shows a brush at work on it (0: it does not), and how often it was tried, and last when.
+    since = models.FloatField(default=0, db_default=0)
+    tries = models.IntegerField(default=0, db_default=0)
+    tried = models.FloatField(default=0, db_default=0)
+
+    class Meta:
+        db_table = "travel_thing"
+        constraints = [models.UniqueConstraint(fields=["org_id", "user_id", "key"], name="travel_thing_one")]
