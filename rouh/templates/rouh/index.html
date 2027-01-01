@@ -297,6 +297,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "musicpage.css" %}">
 <link rel="stylesheet" href="{% asset "ideaspage.css" %}">
 <link rel="stylesheet" href="{% asset "greetingspage.css" %}">
+<link rel="stylesheet" href="{% asset "travelpage.css" %}">
 <link rel="stylesheet" href="{% asset "rmailpage.css" %}">
 <link rel="stylesheet" href="{% asset "homevacuum.css" %}">
 <link rel="stylesheet" href="{% asset "approvalspage.css" %}">
@@ -5121,6 +5122,25 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
       <div id="notionBody" class="dream-body" aria-busy="false"></div>
     </article>
 
+    {% comment %} Travel (`travelpage.js`, `rouh/travel.py`): a packing list for each trip, at `/travel`, `/travel/<n>`,
+         `/travel/<n>/door`, `/travel/new` and `/travel/list`. The pictures are named here because only the template
+         knows what a file is called once it is in the page. {% endcomment %}
+    <article id="travelView" class="canvas-layer settings-view trv-view" hidden tabindex="-1" aria-label="Travel">
+      <div class="run-head">
+        <div class="run-heading">
+          <h3>Travel</h3>
+        </div>
+        <button id="travelClose" class="layer-x" type="button"
+                data-about="Close (Esc)" aria-label="Close and go back to the canvas">&times;</button>
+      </div>
+      <div id="travelBody" class="trv-body" data-snow="{% asset "travelart/snow.webp" %}" data-sun="{% asset "travelart/sun.webp" %}"
+           data-city="{% asset "travelart/city.webp" %}" data-hills="{% asset "travelart/hills.webp" %}"
+           data-door="{% asset "travelart/door.webp" %}" data-home="{% asset "travelart/home.webp" %}"></div>
+      <p id="travelAway" class="trv-away" role="status" hidden>No connection. What you press is kept here and saved when it is back.</p>
+      <div id="travelFoot"></div>
+      <div id="travelToast" class="trv-toast" role="status" hidden></div>
+    </article>
+
     {% comment %} Birthdays and name days (`greetingspage.js`, `rouh/greetings.py`): a ready message for each person
          who matters, at `/birthdays`, one person's day at `/birthdays/<n>` and who Rouh writes for at
          `/birthdays/people`. {% endcomment %}
@@ -6931,6 +6951,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 <script defer src="{% asset "musicpage.js" %}"></script>
 <script defer src="{% asset "ideaspage.js" %}"></script>
 <script defer src="{% asset "greetingspage.js" %}"></script>
+<script defer src="{% asset "travelpage.js" %}"></script>
 <script defer src="{% asset "rmailpage.js" %}"></script>
 <script defer src="{% asset "homevacuum.js" %}"></script>
 <script defer src="{% asset "approvalspage.js" %}"></script>

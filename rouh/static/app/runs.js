@@ -17856,6 +17856,57 @@ window.RouhGreetingsHost = { close: greetingsClose, go: greetingsOpen };
   if (x) x.addEventListener('click', function () { greetingsClose(); });
 })();
 
+/* ------------------------------------------------------------------ travel
+
+   A packing list for each trip (`rouh/travel.py`), at `/travel`, `/travel/<n>`, `/travel/<n>/door`, `/travel/new` and
+   `/travel/list`, drawn by `travelpage.js`. This is the layer's side. */
+
+var TRAVEL = { open: false, view: '' };
+
+function travelViewing() { return TRAVEL.open; }
+function travelAddress() { return '/travel' + (TRAVEL.view ? '/' + TRAVEL.view : ''); }
+
+/** @param {string} [view] '' for the trip that matters now, '<n>', '<n>/door', 'new' or 'list' */
+function travelOpen(view) {
+  if (ORBX.open) orbExpand(false);
+  TRAVEL.view = String(view || '');
+  if (TRAVEL.open) {
+    if (window.RouhTravel) window.RouhTravel.shown(TRAVEL.view);
+    showLayer('travelView');
+    addrTouch();
+    return;
+  }
+  TRAVEL.open = true;
+  showLayer('travelView');
+  if (window.RouhTravel) window.RouhTravel.shown(TRAVEL.view);
+  travelMark();
+  if (!narrow()) $('travelView').focus({ preventScroll: true });
+}
+
+function travelClose() {
+  if (!TRAVEL.open) return;
+  TRAVEL.open = false;
+  TRAVEL.view = '';
+  if (window.RouhTravel) window.RouhTravel.hidden();
+  showLayer(null);
+  travelMark();
+}
+
+function travelMark() {
+  var b = $('nav-travel');
+  if (!b) return;
+  b.classList.toggle('on', TRAVEL.open);
+  if (TRAVEL.open) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+}
+
+// What `travelpage.js` is handed.
+window.RouhTravelHost = { close: travelClose, go: travelOpen };
+
+(function () {
+  var x = $('travelClose');
+  if (x) x.addEventListener('click', function () { travelClose(); });
+})();
+
 /* ------------------------------------------------------------------ ideas
 
    Things Rouh can do for the person, at `/ideas`, and one idea's sheet at `/ideas/<id>`, drawn by
@@ -18853,7 +18904,7 @@ export { WS, crumbStepRow, APPS, chatHome, appsAddress, appsClose, appsOpen, app
   WORK, workClose, workOpen, workViewing,
   DECIDE, decisionsClose, decisionsHeard, decisionsOpen, decisionsViewing, ACTS, actionsClose, actionsOpen, actionsViewing,
   HOLD, handholdingAddress, handholdingClose, handholdingOpen, handholdingViewing,
-  receiptsClose, receiptsOpen, receiptsViewing, HOME, homeClose, homeOpen, homeViewing, MUSIC, musicClose, musicOpen, musicViewing, dreamClose, dreamOpen, dreamViewing, notionClose, notionOpen, notionViewing, greetingsAddress, greetingsClose, greetingsOpen, greetingsViewing, IDEAS, ideasAddress, ideasClose, ideasOpen, ideasViewing, rmlAddress, rmlClose, rmlOpen, rmlViewing, SOURCES, sourcesClose, sourcesOpen, sourcesViewing, LIVE, liveClose, liveOpen, liveViewing,
+  receiptsClose, receiptsOpen, receiptsViewing, HOME, homeClose, homeOpen, homeViewing, MUSIC, musicClose, musicOpen, musicViewing, dreamClose, dreamOpen, dreamViewing, notionClose, notionOpen, notionViewing, greetingsAddress, greetingsClose, greetingsOpen, greetingsViewing, travelAddress, travelClose, travelOpen, travelViewing, IDEAS, ideasAddress, ideasClose, ideasOpen, ideasViewing, rmlAddress, rmlClose, rmlOpen, rmlViewing, SOURCES, sourcesClose, sourcesOpen, sourcesViewing, LIVE, liveClose, liveOpen, liveViewing,
   APPROVALS, approvalsClose, approvalsOpen, approvalsViewing,
   EVO, evolutionClose, evolutionOpen, evolutionViewing, incubatorHeard,
   THOUGHTS, thoughtsClose, thoughtsHeard, thoughtsOpen, thoughtsShown, thoughtsViewing, settingsShown,

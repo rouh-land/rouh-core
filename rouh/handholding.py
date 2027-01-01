@@ -261,7 +261,7 @@ def _vocabulary(who) -> bool:
 
 def _checks(who) -> dict:
     """What each detector looks at: a few cheap reads, each on its own."""
-    from .models import (AppServer, Artifact, Box, Decision, DreamJournal, HostedApp, Reminder, Run, Task, Thought,
+    from .models import (AppServer, Artifact, Box, Decision, DreamJournal, HostedApp, Reminder, Run, Task, Thought, TravelTrip,
                          TrustedContact)
 
     me = {"user_id": str(who.user_id), "org_id": str(who.org_id or "")}
@@ -281,6 +281,7 @@ def _checks(who) -> dict:
         "thought": (lambda: Thought.objects.filter(**me).exists(), "You have kept a thought."),
         "box": (lambda: Box.objects.filter(**me).exists(), "You have a box."),
         "dream-journal": (lambda: DreamJournal.objects.filter(**me).exists(), "You have a dream journal."),
+        "travel": (lambda: TravelTrip.objects.filter(**me, used_at__gt=0).exists(), "You have packed for a trip."),
         "trusted": (lambda: TrustedContact.objects.filter(**me, trusted=True).exists(),
                     "You have a trusted contact."),
         "rule": (lambda: _owner_rule(who), "You have given Rouh a rule of your own."),

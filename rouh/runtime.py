@@ -61,7 +61,7 @@ from . import (accounts as auth, addressing, answered_in_chat, answering, artifa
                redaction, reminder_titles, reminders, runs,
                sandbox, searching, self_update, sharing, sent_by_you, source_check, starting, stopping,
                subtasknotes, task_origin, telegram,
-               telegram_account, telegram_chat, thoughts, triage, turnmarks, uploads)
+               telegram_account, telegram_chat, thoughts, travel_read, triage, turnmarks, uploads)
 from .config import config, luna_ready
 from .encryption import NotEncryptable, SecretBox
 from .apple_contacts import AppleStore, ContactDesk
@@ -958,6 +958,9 @@ mornings = morning_brief.Mornings(tenancy=tenancy, google=brief_google, mailboxe
 #: Birthdays and name days: the ready messages, the present ideas and telling the person of them
 #: (`rouh/greetings.py`).
 greetings_beat = greetings.Greetings(tenancy=tenancy, public_url=config.public_url)
+
+#: Travel: the calendar read for trips, and telling the person that a packing list is ready (`rouh/travel_read.py`).
+travel_beat = travel_read.Travel(tenancy=tenancy, public_url=config.public_url)
 
 #: Before you meet: each outside meeting's note on the phone an hour before it
 #: (`rouh/meeting_prep.py`, behind its switch `meeting_prep`).
@@ -4325,6 +4328,8 @@ async def startup() -> None:
     mornings.start()
     # Birthdays and name days with a ready message (`rouh/greetings.py`).
     greetings_beat.start()
+    # The trips in the calendar, each with its packing list (`rouh/travel_read.py`).
+    travel_beat.start()
     # Before you meet, an hour before each outside meeting (`rouh/meeting_prep.py`).
     meeting_notes.start()
     # What to raise, an hour before each outside meeting (`rouh/meeting_brief.py`).
@@ -4870,6 +4875,7 @@ async def _stop_all() -> None:
     await code_updates.stop()
     await mornings.stop()
     await greetings_beat.stop()
+    await travel_beat.stop()
     await meeting_notes.stop()
     await meeting_raises.stop()
     await meeting_followups.stop()

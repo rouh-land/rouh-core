@@ -50,6 +50,7 @@ from rouh.web import teams as teams_web
 from rouh.web import calls as calls_web
 from rouh.web import music as music_web
 from rouh.web import greetings as greetings_web
+from rouh.web import travel as travel_web
 from rouh.web import ideas as ideas_web
 from rouh.web import shop as shop_web
 from rouh.web import rmail as rmail_web
@@ -1228,6 +1229,10 @@ urlpatterns = [
     # Ideas: things Rouh can do for the person, and the ones they hid (`rouh/web/ideas.py`).
     path("api/ideas", ideas_web.page),
     path("api/ideas/hidden", ideas_web.hidden),
+    # Travel: a packing list for each trip (`rouh/web/travel.py`).
+    path("api/travel", travel_web.page),
+    path("api/travel/list", travel_web.whole),
+    path("api/travel/<int:number>", travel_web.one),
     # Birthdays and name days: ready messages and present ideas (`rouh/web/greetings.py`).
     path("api/greetings", greetings_web.page),
     path("api/greetings/people", greetings_web.people),
@@ -1403,6 +1408,9 @@ urlpatterns = [
     path(addressing.NOTION.lstrip("/"), views.index),
     # Rmail, and every list, conversation and sender in it, which its page reads out of the address.
     re_path(r"^" + addressing.RMAIL.lstrip("/") + r"(?:/(?P<rest>[a-z-]{1,20}(?:/.{0,400})?))?$", views.index),
+    # Travel, one trip, its door list, a new trip and the whole list (`rouh/travel.py`).
+    path(addressing.TRAVEL.lstrip("/"), views.index),
+    re_path(r"^" + addressing.TRAVEL.lstrip("/") + r"/(?:[1-9][0-9]{0,8}(?:/door)?|new|list)$", views.index),
     # Birthdays and name days, one person's day, and who Rouh writes for (`rouh/greetings.py`).
     path(addressing.BIRTHDAYS.lstrip("/"), views.index),
     re_path(r"^" + addressing.BIRTHDAYS.lstrip("/") + r"/(?:[1-9][0-9]{0,8}|people)$", views.index),

@@ -1118,6 +1118,24 @@
         ]
       }
     },
+    "travel_trips": {
+      "tier": "smart",
+      "why": "Telling a trip of the person's own from a child's, a colleague's or an idea in a calendar takes judgement, and it is asked only when something like travel changed there, a few times a month.",
+      "order": {
+        "cheaper": [
+          "openai",
+          "anthropic",
+          "google",
+          "xai"
+        ],
+        "smart": [
+          "anthropic",
+          "openai",
+          "google",
+          "xai"
+        ]
+      }
+    },
     "greeting_words": {
       "tier": "smart",
       "why": "A short message in somebody's own language and way of writing, with a wink that must never be invented. A few a week, so what it costs hardly counts.",

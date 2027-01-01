@@ -1,0 +1,44 @@
+{
+  "id": "travel",
+  "name": "Travel",
+  "title": "Travel: a packing list for each trip, ready before you go",
+  "aliases": [
+    "packing list",
+    "travel list",
+    "packing",
+    "what to pack",
+    "suitcase",
+    "luggage",
+    "trip",
+    "trips",
+    "багаж",
+    "списък за пътуване",
+    "куфар"
+  ],
+  "group": "other",
+  "route": "/travel",
+  "icon": "<rect x=\"5\" y=\"7.5\" width=\"14\" height=\"12\" rx=\"2\"/><path d=\"M9.5 7.5V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2.5M9.5 11v5M14.5 11v5M8 19.5V21M16 19.5V21\"/>",
+  "attaches_to": [],
+  "maturity": "accepted",
+  "origin": "requested",
+  "nav": {
+    "place": "list",
+    "order": 15,
+    "opens": "address"
+  },
+  "touches": {
+    "permissions": [
+      "reads the person's calendars for the next ninety days, once they have opened Travel, only to find trips; it writes nothing there",
+      "asks the model the Models page has for Travel which of those events are trips, and which groups of the packing list fit, only when they changed; on the person's own Claude plan where there is one",
+      "looks a trip's place up on OpenStreetMap and asks Open-Meteo for its forecast",
+      "tells the person twice a trip at the most: the list is ready, and the one question after it"
+    ],
+    "accounts": [],
+    "tables": [
+      "travel_list",
+      "travel_trip"
+    ],
+    "jobs": [],
+    "remove": "Delete rouh/travel.py, rouh/travel_read.py, rouh/web/travel.py and its routes in rouh/project/urls.py, rouh/models/travel.py, addressing.TRAVEL, rouh/static/travelpage.js/.css, rouh/static/travelart/ and their lines and article in rouh/templates/rouh/index.html, the travel layer in app/runs.js, app/address.js, app/cards.js, app/helpers.js and app/globals.d.ts, travel_beat in rouh/runtime.py, the use travel_trips in rouh/modeldefaults_uses.py and rouh/model_standard.json, the tv- entries and nav:travel in rouh/hold_help.json, the topic travel in rouh/handholding.json and its check in rouh/handholding.py, designs/travel/, and this manifest. Drop the tables travel_list and travel_trip with a migration."
+  }
+}

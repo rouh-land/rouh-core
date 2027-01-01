@@ -520,6 +520,11 @@ USES: tuple[Use, ...] = (
     Use("greeting_words", "Goals and the brief", "Birthdays: the ready messages",
         "Writes the short message for the birthday or name day of somebody you are close to, for you to copy and "
         "send yourself.", purposes=("greeting_words",), **_TRIALS_ON_CLAUDE_CODE),
+    # 1 January 2027: what in the calendar is a trip, and which groups of the packing list fit it (`rouh/travel_read.py`).
+    Use("travel_trips", "Goals and the brief", "Travel: trips and what they take",
+        "Reads what could be travel in your calendar, only when that changed and only once you use Travel, and says "
+        "where you go, when, in what weather, and which groups of your packing list fit.",
+        purposes=("travel_trips",), claude_code_on_plan=True),
     Use("present_ideas", "Goals and the brief", "Birthdays: present ideas",
         "The run that looks for present ideas before a birthday in your family. It reads the web and what Rouh "
         "knows of them, and buys nothing.",

@@ -3089,6 +3089,50 @@
      "glyph": "globe"
     },
     {
+     "id": "travel",
+     "title": "Pack without thinking",
+     "minutes": 2,
+     "summary": [
+      "Travel has a packing list ready for each trip in your calendar: the basics, and the groups that fit, such as Winter or Beach, with as many socks and T-shirts as the nights need. It is in the menu, under Other."
+     ],
+     "sections": [
+      {
+       "title": "Pack",
+       "text": [
+        "Press each thing as it goes in the suitcase. The groups at the top switch on and off. Type at the end of a group to add something for this trip only. Press Edit to take more or fewer of something, or to leave it out. Press Last check as you leave: passport, wallet, heating off."
+       ]
+      },
+      {
+       "title": "A trip that is not in your calendar",
+       "text": [
+        "Press Another trip, or Pack for a trip, and say where, when and for how many nights. Rouh looks at the weather there and picks the groups."
+       ]
+      },
+      {
+       "title": "After the trip",
+       "text": [
+        "Rouh asks one thing: what did you wish you had, and what did you never use? The next list is better for it. If there is nothing to say, just press Done."
+       ]
+      },
+      {
+       "title": "Your list",
+       "text": [
+        "Everything Rouh packs from is under Your list, in your own words. Change a thing, a group or a number there, and every trip after it follows. Packing never changes it."
+       ]
+      }
+     ],
+     "says": [
+      "What is on my packing list for the next trip?"
+     ],
+     "open": {
+      "label": "Travel",
+      "href": "/travel"
+     },
+     "detect": "travel",
+     "talk": false,
+     "glyph": "calendar"
+    },
+    {
      "id": "birthdays",
      "title": "Have a birthday message ready",
      "minutes": 2,

@@ -335,7 +335,7 @@ def settings_of(user_id: str, org_id: str) -> dict:
     from django.forms.models import model_to_dict
 
     from . import signin
-    from .models import ModelDefaults, User, UserSetting
+    from .models import ModelDefaults, TravelList, TravelTrip, User, UserSetting
 
     user = User.objects.filter(pk=user_id, org_id=org_id).first()
     account = {}
@@ -351,6 +351,11 @@ def settings_of(user_id: str, org_id: str) -> dict:
         except (TypeError, ValueError):
             mine[s.name] = s.value
     models = ModelDefaults.objects.filter(org_id=str(org_id)).first()
+    packing = TravelList.objects.filter(user_id=str(user_id), org_id=str(org_id)).first()
+    if packing is not None:
+        mine["travel"] = {"list": packing.groups, "note": packing.note, "trips": [
+            {"place": t.place, "start": t.start.isoformat(), "end": t.end.isoformat()}
+            for t in TravelTrip.objects.filter(user_id=str(user_id), org_id=str(org_id)).order_by("start")[:1000]]}
     return {"account": account, "settings": _plain(mine),
             "models": _plain({k: v for k, v in model_to_dict(models).items() if k != "org_id"}) if models else {}}
 
@@ -372,7 +377,7 @@ def _readme(counts: dict, left: list[str], made: str) -> str:
         f"tasks/       {counts['tasks']} tasks and projects as a table (tasks.csv) and as data with their steps (tasks.json),",
         f"             and {counts['docs']} documents of your workspace (notes, pages, tables) under tasks/workspace/.",
         f"files/       {counts['files']} files kept in Rouh, as they are.",
-        "settings/    settings.json: your account, your settings and which models answer.",
+        "settings/    settings.json: your account, your settings, your packing list and its trips, and which models answer.",
         "",
         "Not in here, on purpose:",
         "- passwords, keys, tokens and saved logins, and any setting that holds one;",

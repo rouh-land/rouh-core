@@ -8544,6 +8544,20 @@
     "rouh/genes/manifests/greetings.json"
    ]
   },
+  "travel": {
+   "name": "Travel",
+   "what": "A packing list that knows which trip it is for: the trip comes from the calendar or is begun by hand, it takes the basics and the groups that fit, with numbers from the nights, a last check at the front door, and one question afterwards that makes the next list better.",
+   "files": [
+    "rouh/travel.py",
+    "rouh/travel_read.py",
+    "rouh/web/travel.py",
+    "rouh/models/travel.py",
+    "rouh/static/travelpage.*",
+    "rouh/static/travelart/**",
+    "designs/travel/**",
+    "rouh/genes/manifests/travel.json"
+   ]
+  },
   "ideas": {
    "name": "Ideas",
    "what": "A page of things Rouh can do for the person, each in Rouh's own words: each idea shows what you get, what Rouh needs and its state, and starts in a chat with one press; Not for me hides it.",

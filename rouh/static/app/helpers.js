@@ -40,7 +40,7 @@ function esc(s) {
 /** @type {Record<string, {min?: number[], max?: number[]}>} */
 var CQ_LINES = {
   settings: { max: [560] }, rules: { min: [1000], max: [559, 719] }, rulelist: { max: [600] },
-  clock: { min: [600], max: [460, 520] }, gree: { max: [330, 620] }, readingpop: { min: [500] },
+  clock: { min: [600], max: [460, 520] }, gree: { max: [330, 620] }, trv: { max: [720] }, readingpop: { min: [500] },
   mu: { min: [470] }, mr: { min: [470] }, prov: { min: [760] }, pm: { min: [440] },
   pa: { max: [420] }, pl: { max: [440, 460] }, pr: { max: [420] },
   acbody: { min: [760], max: [520] }, dcbody: { min: [760] }, nf: { max: [760] },
@@ -56,7 +56,7 @@ var CQ_HERE = {
   settings: '#settingsView', rules: '#memoryView', rulelist: '#memoryBody', clock: '.clock-body',
   readingpop: '.reading-pop', mu: '.mu-list', mr: '.mr-list', prov: '.prov-list', acbody: '#actionsBody',
   dcbody: '#decisionsBody', nf: '#nfBody', hhbody: '#handholdingBody', hb: '#heartbeatBody, #beatsBody',
-  chathead: '#chatCol .crumb', rml: '.rml-wrap', syn: '#synBody', wl: '#watchBody', gree: '#greetingsBody', lvp: '.lv-people', lvs: '.lv-start',
+  chathead: '#chatCol .crumb', rml: '.rml-wrap', syn: '#synBody', wl: '#watchBody', gree: '#greetingsBody', trv: '#travelBody', lvp: '.lv-people', lvs: '.lv-start',
 };
 /** @type {Record<string, number>} */
 var CQ_LAST = {};

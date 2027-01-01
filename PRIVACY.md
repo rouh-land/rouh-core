@@ -41,7 +41,7 @@ Only to a service the owner set up, on the owner's own account or key (`rouh/ser
 | Notion | the download link of an export, when the owner pastes it, to fetch the file | `rouh/notion_link.py` |
 | iCloud | contacts, synced both ways | `rouh/apple_contacts.py` |
 | Apify, YouTube, Reddit | the names and words looked up | `rouh/linkedin.py`, `rouh/service_keys.py` |
-| Open-Meteo, OpenStreetMap Nominatim | a location, for the weather and the place's name | `rouh/location.py`, `rouh/morning_brief.py` |
+| Open-Meteo, OpenStreetMap Nominatim | a location, for the weather and the place's name; the place of a trip in Travel, for its forecast | `rouh/location.py`, `rouh/morning_brief.py`, `rouh/travel_read.py` |
 | Brevo | letters sent from Rouh's own address (a shared page, a password reset) | `rouh/mailer.py` |
 | Stripe, Cloudflare, GitHub | what the owner asks Rouh to do there, with the owner's token | `rouh/payments.py`, `rouh/cloudflare.py`, `service_keys.py` (`github_runs`, `workspace`) |
 | An S3 bucket of the owner's (daily copy off the machine) | the whole Rouh: database, keys, data folder, workspace and own code, encrypted with age to the owner's key or passphrase; 7 daily, 4 weekly and 3 monthly kept unless changed | `rouh/offsite.py` |
