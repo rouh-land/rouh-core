@@ -111,15 +111,16 @@ def _candidates(ds: dict, since: float, whole: bool) -> list[dict]:
     found = {r["id"]: r for r in db.rows(
         f"SELECT {_COLUMNS} FROM synapse.item i WHERE i.dataset_id = %s AND i.deleted_at IS NULL AND NOT i.kind = ANY(%s) "
         "AND greatest(i.stored_at, i.updated_at) > to_timestamp(%s) AND (%s OR NOT i.source = ANY(%s)) AND (i.title ~* %s OR i.body ~* %s "
-        "OR (i.kind = 'meeting' AND EXISTS (SELECT 1 FROM synapse.passage p WHERE p.dataset_id = i.dataset_id AND p.item_id = i.id AND p.text ~* %s))) "
+        # A conversation that was recorded, and what its owner told memory to keep, need not say the word. They are few.
+        "OR i.kind = 'meeting' OR i.source IN ('rouh-memory', 'rouh-thoughts')) "
         "ORDER BY i.stored_at DESC LIMIT %s",
-        (ds["id"], list(NEVER), since, whole, list(NOT_NEW), WORDS, WORDS, WORDS, MOST))}
-    # What is tied to an appointment with a therapist, whatever words it uses.
+        (ds["id"], list(NEVER), since, whole, list(NOT_NEW), WORDS, WORDS, MOST))}
+    # What is tied to a therapist, or to an appointment with one, whatever words it uses.
     for r in db.rows(
             f"SELECT DISTINCT {_COLUMNS} FROM synapse.item e JOIN synapse.link l ON l.dataset_id = e.dataset_id AND e.id IN (l.src, l.dst) "
-            "JOIN synapse.item i ON i.dataset_id = e.dataset_id AND i.id IN (l.src, l.dst) AND i.id <> e.id WHERE e.dataset_id = %s AND e.kind = 'event' "
-            "AND e.deleted_at IS NULL AND e.title ~* %s AND i.deleted_at IS NULL AND i.kind IN ('meeting', 'note', 'mail', 'doc', 'file') "
-            "AND i.source <> 'rouh-file' AND greatest(i.stored_at, i.updated_at) > to_timestamp(%s) LIMIT %s", (ds["id"], WORDS, since, MOST)):
+            "JOIN synapse.item i ON i.dataset_id = e.dataset_id AND i.id IN (l.src, l.dst) AND i.id <> e.id WHERE e.dataset_id = %s AND "
+            "e.deleted_at IS NULL AND ((e.kind = 'event' AND e.title ~* %s) OR (e.kind = 'person' AND (e.title ~* %s OR e.body ~* %s))) AND i.deleted_at IS NULL AND i.kind IN ('meeting', 'note', 'mail', 'doc', 'file') "
+            "AND i.source <> 'rouh-file' AND greatest(i.stored_at, i.updated_at) > to_timestamp(%s) LIMIT %s", (ds["id"], WORDS, WORDS, WORDS, since, MOST)):
         found.setdefault(r["id"], r)
     if whole:
         settings = datasets.settings(ds)
