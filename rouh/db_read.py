@@ -29,7 +29,7 @@ the core answers with one SELECT. Nothing about it can write, and nothing secret
   Metabolism, and a line in Rouh's log.
 - **Nothing private.** The dream journal and the private sections of memory (`PRIVATE`, `rouh/private_memory.py`)
   are not read here at all, not even how many rows they have: PostgreSQL says which tables a query would read before
-  it runs, and a row of the catalogues that is about one of them is left out.
+  it runs, and a row of the catalogues that is about one of them, or about its indexes and counters, is left out.
 - **Somebody else's words.** Rows quote mail, pages and messages, so the answer is boxed
   (`rouh/untrusted.py`).
 
@@ -206,13 +206,19 @@ def _origins(cursor) -> tuple[list[bool], dict, list[int]]:
     return [sensitive(c) for c in cols], wanted, [pg.ftype(i) for i in range(len(cols))]
 
 
-def _private_oids(c) -> set[str]:
-    """The numbers the catalogues know those tables, their indexes and their long values by."""
+def _private_known(c) -> tuple[set[str], set[str]]:
+    """The numbers and the names the catalogues know those tables by, and everything that is part of one: its indexes,
+    its long values, its counters and its constraints. An index or a counter says how many rows its table has."""
     c.execute("WITH t AS (SELECT c.oid, c.reltoastrelid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
               "WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname ~ '^(private_(section|item|mark)|dream|dream_(journal|way|part|picture))$'), "
               "u AS (SELECT oid FROM t UNION SELECT reltoastrelid FROM t WHERE reltoastrelid <> 0) "
-              "SELECT oid::bigint FROM u UNION SELECT indexrelid::bigint FROM pg_index WHERE indrelid IN (SELECT oid FROM u)")
-    return {str(r[0]) for r in c.fetchall()}
+              "SELECT oid::bigint FROM u UNION SELECT indexrelid::bigint FROM pg_index WHERE indrelid IN (SELECT oid FROM u) "
+              "UNION SELECT d.objid::bigint FROM pg_depend d JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S' "
+              "WHERE d.classid = 'pg_class'::regclass AND d.refclassid = 'pg_class'::regclass AND d.refobjid IN (SELECT oid FROM t)")
+    oids = [r[0] for r in c.fetchall()]
+    c.execute("SELECT relname::text FROM pg_class WHERE oid = ANY(%s::oid[]) "
+              "UNION SELECT conname::text FROM pg_constraint WHERE conrelid = ANY(%s::oid[])", [oids, oids])
+    return {str(o) for o in oids}, {r[0].lower() for r in c.fetchall()}
 
 
 def _relations(plan, found: set) -> set:
@@ -229,20 +235,23 @@ def _relations(plan, found: set) -> set:
     return found
 
 
-def _not_private(c, text: str) -> None:
-    """Refuse a query that would read one of the private tables, however it names it: asked of PostgreSQL's own plan."""
+def _not_private(c, text: str) -> bool:
+    """Refuse a query that would read one of the private tables, however it names it: asked of PostgreSQL's own plan.
+    Says whether the query reads the catalogues, where "dream" is a table and not a kind of memory."""
     inner = re.sub(r"^\s*explain\s*(\([^)]*\)|(analyze\b|verbose\b|\s)*)\s*", "", text, flags=re.I)
     c.execute("EXPLAIN (VERBOSE, FORMAT JSON) " + inner)
     plan = c.fetchone()[0]
     reads = _relations(plan if isinstance(plan, list) else json.loads(plan), set())
+    catalogue = any(schema == "pg_catalog" for schema, _ in reads)
     if any(schema == "public" and PRIVATE.fullmatch(name) for schema, name in reads) or PRIVATE_NAMED.search(json.dumps(plan)) \
-            or PRIVATE_NAMED.search(text) or (any(schema == "pg_catalog" for schema, _ in reads) and re.search(r"'dream'", json.dumps(plan) + text)):
+            or PRIVATE_NAMED.search(text) or (catalogue and re.search(r"'dream'", json.dumps(plan) + text)):
         raise Refused(PRIVATE_WORDS)
+    return catalogue
 
 
-def _about_private(row, oids: set[str]) -> bool:
-    """Whether a row of the catalogues is about one of them: its name, or its number."""
-    return any((isinstance(v, str) and PRIVATE.fullmatch(v.rpartition(".")[2].strip('"')) and v.lower() != "dream") or
+def _about_private(row, oids: set[str], names: set[str]) -> bool:
+    """Whether a row of the catalogues is about one of them, or about a part of one: its name, or its number."""
+    return any((isinstance(v, str) and v.rpartition(".")[2].strip('"').lower() in names) or
                (isinstance(v, int) and not isinstance(v, bool) and v > 16383 and str(v) in oids) for v in row)
 
 
@@ -263,7 +272,7 @@ def run(sql: str, most: int = ROWS) -> dict:
                 c.execute(f"SET LOCAL statement_timeout = {int(SECONDS * 1000)}")
                 c.execute("SET LOCAL lock_timeout = 2000")
                 try:
-                    _not_private(c, text)
+                    catalogue = _not_private(c, text)
                     c.execute(text)
                 except Refused:
                     raise
@@ -287,12 +296,14 @@ def run(sql: str, most: int = ROWS) -> dict:
                               "OR t.typname IN ('record', '_record'))", [sorted(set(types))])
                     whole = {r[0] for r in c.fetchall()}
                     masked = [m or types[i] in whole for i, m in enumerate(masked)]
-                oids = _private_oids(c)
+                oids, names = _private_known(c)
                 transaction.set_rollback(True)
     finally:
         dbwork.release()
     more = len(rows) > most
-    rows = [r for r in rows if not _about_private(r, oids)]
+    if not catalogue:
+        names.discard("dream")   # the kind of an item of memory, in an ordinary row
+    rows = [r for r in rows if not _about_private(r, oids, names)]
     rows = [[MASK if masked[i] else _cell(v) for i, v in enumerate(r)] for r in rows[:most]]
     return {"columns": columns, "rows": rows, "more": more, "masked": [c for c, m in zip(columns, masked) if m],
             "ms": int((time.monotonic() - began) * 1000)}

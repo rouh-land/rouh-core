@@ -24,6 +24,7 @@ def _least(schema) -> object:
 
 def private_therapy_is_met_by_nothing_ordinary() -> None:
     import json
+    import re
     from types import SimpleNamespace
     from unittest import mock
 
@@ -54,7 +55,7 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
             got = db_read.run(sql)
         except db_read.Refused:
             return True
-        return not any("private_" in str(c) or "dream_part" in str(c) for r in got["rows"] for c in r)
+        return not any(re.match(r"private_|dream$|dream_(journal|way|part|picture|id_seq|uid_once)", str(c)) for r in got["rows"] for c in r)
 
     def raises(kind, run) -> bool:
         try:
@@ -129,10 +130,16 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
             for sql in ("SELECT count(*) FROM private_item", 'SELECT * FROM "private_item"', r'SELECT 1 FROM U&"priv\0061te_item"', "TABLE private_mark",
                         "EXPLAIN SELECT * FROM private_item", "WITH x AS (SELECT uid FROM public.dream_part p JOIN dream d ON d.id = p.dream_id) SELECT * FROM x",
                         "SELECT relname, reltuples FROM pg_class", "SELECT pg_relation_size('private_item')",
-                        "SELECT n_live_tup FROM pg_stat_user_tables WHERE relname = 'private_item'", "SELECT most_common_vals FROM pg_stats WHERE tablename = 'private_' || 'item'"):
+                        "SELECT n_live_tup FROM pg_stat_user_tables WHERE relname = 'private_item'", "SELECT most_common_vals FROM pg_stats WHERE tablename = 'private_' || 'item'",
+                        # Their indexes and counters say how many rows too. Asked by the first letters, so that they are always among the rows read.
+                        "SELECT relname, reltuples FROM pg_class WHERE relname ~ '^(pri|dream)'", "SELECT sequencename, last_value FROM pg_sequences WHERE sequencename ~ '^(pri|dream)'",
+                        "SELECT indexrelname, idx_tup_read FROM pg_stat_user_indexes WHERE indexrelname ~ '^(pri|dream)'"):
                 expect(refused(sql), f"a job's query reads a private part of memory: {sql}")
             expect(db_read.run("SELECT count(*) FROM synapse.item WHERE kind = 'dream'")["rows"], "an ordinary query is refused")
-            expect(not [t for t in table_sizes.measure(200)["tables"] if db_read.PRIVATE.fullmatch(t["table"])], "the sizes of private tables are told")
+            expect(any(r[0] == "dreame_connections" for r in db_read.run("SELECT relname FROM pg_class WHERE relname ~ '^dreame'")["rows"]),
+                   "a table that only sounds private is kept from a job")   # the robot vacuum's
+            told = [t["table"] for t in table_sizes.measure(100_000)["tables"]]   # all of them: a private one can be among the smallest
+            expect("users" in told and not [t for t in told if db_read.PRIVATE.fullmatch(t)], "the sizes of private tables are told")
             # A dream: what was said about it comes in, and leaves when it is locked.
             ds.write(me, "P" * 22, {"date": "2026-12-30", "words": "A river.", "title": ""})
             pm.exploration(me, "P" * 22, f"I said: the river is the {RARE}.\n\nConcluded: let it pass.")
