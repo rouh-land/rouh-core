@@ -624,6 +624,8 @@ async def say(who, proof: str, uid, said: str, act) -> dict:
             raise Locked("Open the journal first.")
         body = d.parts.filter(kind="talk").values_list("body", flat=True).first()
         talk = dream_talk.whole(json.loads(_read(body))) if body else dream_talk.fresh()
+        if talk.get("private"):
+            _opened(who, proof)
         if words:
             if len(talk["turns"]) >= dream_talk.MOST_TURNS:
                 raise ValueError("This talk is as long as it can be. Bring it together, and it is kept.")
@@ -658,7 +660,10 @@ def talk_of(who, proof: str, uid) -> dict:
     d = _dream(who, uid, proof)
     row, now = d.parts.filter(kind="talk").first(), dream_sessions.running(who, d.uid) or {}
     if d.open:
-        return {**dream_sessions.page(dream_talk.whole(json.loads(_read(row.body))) if row else dream_talk.fresh()), **now}
+        talk = dream_talk.whole(json.loads(_read(row.body))) if row else dream_talk.fresh()
+        if talk.get("private"):   # the therapist was given earlier therapy for it
+            _opened(who, proof)
+        return {**dream_sessions.page(talk), **now}
     return {"sealed": row.body if row else "", "rev": row.rev if row else 0, **now}
 
 

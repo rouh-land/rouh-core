@@ -272,7 +272,7 @@ def whole(talk) -> dict:
         out["heard"] = [{"image": _line(x.get("image"), 80), "said": _line(x.get("said"), 400)} for x in _dicts(t.get("heard"))[-MOST_HEARD:] if x.get("said")]
         out["look"] = [_line(x, 60) for x in _list(t.get("look"))[-12:] if isinstance(x, str) and x.strip()]
         out["with"] = _line(t.get("with"), 60)
-    for flag in ("intro", "ready", "forgotten"):
+    for flag in ("intro", "ready", "forgotten", "private"):
         if t.get(flag) is True:
             out[flag] = True
     readings = [{"head": _said(r.get("head"), 400), "claims": [_claim(c) for c in _dicts(r.get("claims"))[:8]], "open": _said(r.get("open"), 500),

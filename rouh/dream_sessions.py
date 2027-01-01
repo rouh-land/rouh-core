@@ -38,6 +38,10 @@ _jobs: dict[str, dict] = {}
 
 # ---- what the therapist is told ----
 
+#: What a line says of itself when it comes from the private section.
+EARLIER = ", from earlier therapy"
+
+
 def _line(text, most: int) -> str:
     return " ".join(str(text or "").split())[:most]
 
@@ -70,16 +74,28 @@ def _session(date: str, title: str, talk: dict) -> str:
     return f"- {date}, \"{_line(title, 80)}\": {got[:1200]}" if got else ""
 
 
-def _open_talks(who, but: str = "") -> list[tuple]:
-    """The open dreams with a talk, newest talk first: (dream, its words, the talk)."""
+def _unlocked(who, proof: str) -> bool:
+    from .dream_journal import Gone, Locked, _opened
+
+    try:
+        return bool(proof and _opened(who, proof))
+    except (Gone, Locked):
+        return False
+
+
+def _open_talks(who, proof: str = "", but: str = "") -> list[tuple]:
+    """The open dreams with a talk, newest talk first: (dream, its words, the talk). One that was given earlier therapy
+    (`private`) only while the journal is open."""
     from .dream_stories import _read
     from .models import DreamPart
 
-    out = []
+    out, may = [], _unlocked(who, proof)
     for part in (DreamPart.objects.filter(dream__journal__org_id=str(who.org_id), dream__journal__user_id=str(who.user_id), kind="talk", picture=None)
                  .exclude(dream__open="").exclude(dream__uid=but).select_related("dream").order_by("-changed_at")[:40]):
         try:
-            out.append((part.dream, json.loads(_read(part.dream.open)), dream_talk.whole(json.loads(_read(part.body)))))
+            talk = dream_talk.whole(json.loads(_read(part.body)))
+            if may or not talk.get("private"):
+                out.append((part.dream, json.loads(_read(part.dream.open)), talk))
         except Exception as exc:  # noqa: BLE001 - one that cannot be read never stops a talk about another
             log.error("a talk about a dream could not be read: %s", type(exc).__name__)
     return out
@@ -124,18 +140,20 @@ def _remembered(who, proof: str, dream: dict, look: list[str], wrong: set[str]) 
                 # As long as what is kept of it in the talk, so that what is shown, and said to be wrong, is this very line.
                 what = _line(f["what"] or f["title"], 400)
                 if what and what not in wrong and what not in got:
-                    got[what] = {"what": what, "when": _line(f["when"] + (", from earlier therapy" if where == "therapy" else ""), 40)}
+                    got[what] = {"what": what, "when": _line(f["when"] + (EARLIER if where == "therapy" else ""), 40)}
     return [{"id": f"m{n}", **m} for n, m in enumerate(list(got.values())[:LINES], start=1)]
 
 
 def known(who, proof: str, uid: str, dream: dict, talk: dict, locked: list | None = None) -> dict:
     """What the therapist is given to know for this step. `locked`: the talks about other locked dreams, from the device."""
-    mine = _open_talks(who, uid)
+    mine = _open_talks(who, proof, uid)
     wrong = {r["what"] for _, _, t in [(0, 0, talk), *mine] for x in t["turns"] for r in x.get("recalls") or [] if r.get("wrong")}
     told = [(str(x.get("date") or "")[:10], x.get("title"), dream_talk.whole(x.get("talk"))) for x in (locked or [])[:TALKS] if isinstance(x, dict)]
     told += [(w["date"], w.get("title"), t) for _, w, t in mine]
     lines = [s for s in (_session(*x) for x in told) if s][:TALKS]
-    return {"lines": _remembered(who, proof, dream, talk.get("look") or [], wrong), "sessions": lines, "dreams": _others(who, uid)}
+    lent = _remembered(who, proof, dream, talk.get("look") or [], wrong)
+    private = any(m["when"].endswith(EARLIER) for m in lent) or any(t.get("private") for _, _, t in mine)
+    return {"lines": lent, "private": private, "sessions": lines, "dreams": _others(who, uid)}
 
 
 # ---- one step ----
@@ -151,6 +169,8 @@ async def step(who, proof: str, uid: str, dream: dict, talk: dict, *, said: bool
     if said and not who_["met"]:
         await asyncio.to_thread(therapist.met, who)
     it = await asyncio.to_thread(known, who, proof, uid, dream, talk, locked)
+    if it["private"]:
+        talk["private"] = True   # from now on its words may hold earlier therapy, so it is read only with the lock open
     if not planned:
         return await dream_talk.plan(dream, talk, who_, it, who=who)
     if bring:
@@ -199,10 +219,10 @@ async def later(who, uid: str, ident: str) -> dict:
 
 # ---- what is kept in mind, for its owner ----
 
-def kept(who) -> dict:
+def kept(who, proof: str = "") -> dict:
     """What earlier talks about open dreams left, for the therapist's page."""
     return {"notes": [{"uid": d.uid, "title": w.get("title") or "", "date": w["date"], "lines": [TO_THEM[x["is"]] + x["said"] for x in n]}
-                      for d, w, t in _open_talks(who) if (n := notes(t))]}
+                      for d, w, t in _open_talks(who, proof) if (n := notes(t))]}
 
 
 def forget(who, uid: str) -> dict:

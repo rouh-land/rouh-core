@@ -2636,6 +2636,7 @@ Reading asks for the journal's proof every time. Saving asks for nothing, so a n
 The therapist's whole interface is `save`, `exploration`, `find`, `threads`, `settle` and `life`; `life` reads ordinary memory and writes the question down nowhere.
 What moved stays out by its kept key, and a whole chat's messages by a keyed hash that `ingest.store` asks for (`private_moving.kept_out`).
 A job's `database_read` and the sizes of tables say nothing of these tables or of the journal's, not even how many rows they have (`db_read.PRIVATE`).
+A talk about a dream that is not locked is kept under Rouh's own key, so that it works with no lock; once the therapist was given earlier therapy for it (`private` in the talk), it is read, gone on with and learned from only with the journal open.
 Its owner reads it on the journal's page "Earlier therapy", from the therapist's page: finds in it, puts a thing back, and sorts what Rouh was not sure of, and each of those answers can be undone.
 Nobody's therapy is looked for until its owner asks; from then on what is new is looked at each hour, and a model is asked only when its words or its appointment make it worth it.
 

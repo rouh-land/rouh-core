@@ -288,10 +288,11 @@
     const was = S.open || S.raw, at = S.arg && S.arg.uid && S.dreams.get(S.arg.uid);
     if (was && waiting().some((w) => w.rev && !w.dream)) await sendWaiting();
     if (S.raw) S.raw.fill(0);
-    const inside = MAKING.indexOf(S.view) >= 0 || S.view === 'settings' || S.view === 'stories' || !!(at && at.locked);
+    const inside = MAKING.indexOf(S.view) >= 0 || S.view === 'settings' || S.view === 'stories' || !!(at && (at.locked || (S.talks.get(at.uid) || {}).private));
     if (was && was.earlier) ask('private/close', {}).catch(() => {});   // what was lent to Rouh is taken back
     S.open = null; S.raw = null; PICS.clear();
     [...S.dreams.values()].filter((x) => x.locked).forEach((x) => { put(shutRow(x.uid, x.date, x.savedAt)); S.talks.delete(x.uid); });
+    [...S.talks].filter(([, t]) => t.private).forEach(([uid]) => S.talks.delete(uid));
     if (S.answer && at && at.locked) S.answer = null;
     if (!was && !half) return;
     if (why === 'half') { S.note = 'What you had begun is kept, locked.'; go('tonight'); }
@@ -1306,6 +1307,12 @@ const ABOUT = [
     S.talks.set(d.uid, t);
     return t;
   }
+  /** An open dream's talk that earlier therapy went into is read with the lock open: the lock first, then here again. */
+  function lockFirst(d, e) {
+    if (d.locked || S.open || e.status !== 403) return false;
+    go('unlock', { next: { view: S.view, arg: S.arg } });
+    return true;
+  }
   /** What leads to a question, and the question, which is set larger. */
   function asked(words) {
     const m = words.match(/^([\s\S]*[.!?…][”"“»)]?\s+)([^.!?…]+\?[”"“»)]?)\s*$/);
@@ -1485,7 +1492,7 @@ const ABOUT = [
     }
     setTimeout(async () => {
       fit();
-      if (d.talked && (!t || !d.locked)) { try { t = await readTalk(d); } catch (e) { if (!t) { fail(line, wordsFor(e)); return; } } }
+      if (d.talked && (!t || !d.locked)) { try { t = await readTalk(d); } catch (e) { if (lockFirst(d, e)) return; if (!t) { fail(line, wordsFor(e)); return; } } }
       if (!said.isConnected) return;
       if (t && t.working) {
         if (t.bring) { go('bringing', { uid: d.uid, working: t.working }); return; }
@@ -1533,7 +1540,7 @@ const ABOUT = [
   VIEWS.reading = function (arg) {
     const d = S.dreams.get(arg.uid), line = errorLine(), t = d && S.talks.get(d.uid);
     if (!d) return VIEWS.stories();
-    if (!t) { readTalk(d).then(() => { if (S.view === 'reading') draw(); }, (e) => fail(line, wordsFor(e))); return [line]; }
+    if (!t) { readTalk(d).then(() => { if (S.view === 'reading') draw(); }, (e) => { if (!lockFirst(d, e)) fail(line, wordsFor(e)); }); return [line]; }
     const r = t.readings && t.readings[t.readings.length - 1], older = (t.readings || []).slice(0, -1).reverse();
     if (!r) return VIEWS.dream({ uid: d.uid });
     const foot = footOf(), feet = () => {

@@ -437,6 +437,20 @@ def a_dream_talk_says_only_what_it_can_show() -> None:
 
             key = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
             DreamJournal.objects.filter(user_id="905").update(public_key=dj._b64(key), proof_hash=dj._hashed("p"))
+            # A talk about an open dream that was given earlier therapy is read, gone on with and learned from only with the lock open.
+            expect(ds.talk_of(me, "", "Q" * 22)["turns"], "a talk that earlier therapy never went into asks for the lock")
+            before = [{"kind": "note", "title": "", "what": "I am eight years old on Sundays.", "when": "2026-05-02"}]
+            with mock.patch.object(private_memory, "find", lambda who, proof, about, most=8: before if proof == "p" else []):
+                t = asyncio.run(ds.say(me, "p", "Q" * 22, "They go down.", None))
+            expect("eight years old" in json.dumps(t) and ds.talk_of(me, "p", "Q" * 22)["turns"], "the therapist is not given earlier therapy, or its talk is lost")
+            for read in (lambda: ds.talk_of(me, "", "Q" * 22), lambda: say("More.", uid="Q" * 22)):
+                try:
+                    read()
+                    expect(False, "earlier therapy is read in a talk with the lock shut")
+                except dj.Locked:
+                    pass
+            expect(all(x["uid"] != "Q" * 22 for x in dream_sessions.kept(me)["notes"]) and any(x["uid"] == "Q" * 22 for x in dream_sessions.kept(me, "p")["notes"]),
+                   "what a talk with earlier therapy left is shown with the lock shut, or never")
             ds.lock(me, "P" * 22)
             expect("aunt" not in json.dumps(dream_sessions.known(me, "", "Q" * 22, {"words": "x"}, {"turns": []})), "a locked dream's talk is told in another")
             expect(_refused(lambda: asyncio.run(ds.ask(me, "", "P" * 22, {}, {}, None, None)), dj.Locked), "a locked dream is talked about without opening it")
