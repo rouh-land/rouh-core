@@ -370,6 +370,7 @@ def a_dream_talk_says_only_what_it_can_show() -> None:
     be wrong is not used again, a locked dream's talk is nobody's, and the therapist is no tester."""
     import asyncio
     import json
+    import time
     from types import SimpleNamespace
     from unittest import mock
 
@@ -377,7 +378,7 @@ def a_dream_talk_says_only_what_it_can_show() -> None:
     from cryptography.hazmat.primitives.asymmetric import ec
 
     from rouh import dream_journal as dj
-    from rouh import dream_sessions, dream_talk, llm, private_memory, therapist
+    from rouh import dream_sessions, dream_talk, llm, plan_state, private_memory, therapist
     from rouh import dream_stories as ds
     from rouh.models import Dream, DreamJournal, Therapist, TrialTester
 
@@ -417,6 +418,14 @@ def a_dream_talk_says_only_what_it_can_show() -> None:
                    "a reading says what nobody's words support")
             say(act={"do": "mark", "claim": 0, "fits": True, "his": "Yes, for her."})
             expect(len(say(act={"do": "bring"})["readings"]) == 2, "an earlier reading was lost")
+            n = len(asked)
+            with mock.patch.dict(plan_state._ROOM, {}, clear=False):
+                plan_state.heard(plan_state.CLAUDE, 100, time.time() + 3600)
+                try:
+                    say("And the stairs?")
+                    expect(False, "a dream is talked over past the plan, at extra cost")
+                except dream_talk.NoAnswer as exc:
+                    expect(len(asked) == n and "used up until" in str(exc), "the page is not told that the plan is used up")
 
             write("Q" * 22, "Stairs again.")
             say(uid="Q" * 22)

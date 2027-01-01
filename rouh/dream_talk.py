@@ -363,13 +363,26 @@ def last_object(text: str, must: str) -> dict:
     return found
 
 
+def _until(at: float) -> str:
+    """When the plan is new again, on the owner's clock, with the day when it is not today."""
+    from . import clock
+
+    day = clock.moment(at)
+    return f"until {clock.clock(at)}" + ("" if day.date() == clock.now().date() else f" on {day:%A}")
+
+
 async def _ask(use: str, system: str, words: str, most: int, *, who, timeout: float) -> str:
     """One private question, on this Rouh's own Claude plan and nothing else. The strongest model first where the use
     has one of its own (`dream_plan`, `dream_reading`), and the model of the questions when that one is not to be had."""
-    from . import llm
+    from . import llm, plan_state
 
     got = None
     for which in (use, USE):
+        # With extra usage on, Anthropic answers past the plan and bills it. The answer that crosses the edge is the
+        # last one (`llm` hears it there); nothing more is asked until the plan is new again.
+        until = plan_state.full_until(plan_state.CLAUDE)
+        if until:
+            raise NoAnswer(f"Your Claude plan is used up {_until(until)}, and a dream is never talked over at extra cost. What you wrote is kept.")
         try:
             got = await llm.ask(which, system=system, messages=words, max_tokens=most, who=who, timeout=timeout, past_refusal=which == USE)
         except llm.Cannot:

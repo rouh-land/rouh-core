@@ -140,6 +140,16 @@ def room(provider: str, spare: float = 0.0) -> str:
     return ""
 
 
+def full_until(provider: str) -> float:
+    """Until when a plan is used up, as its last answer said, or 0: for work that is never paid for on top of it. A
+    plan that did not say when it is new again is asked once more after an hour."""
+    with _LOCK:
+        got = dict(_ROOM.get(provider, {}))
+    now, heard_ago = time.time(), time.monotonic() - float(got.get("at") or 0)
+    return max([resets or now - heard_ago + 3600 for used, resets in got.get("windows") or []
+                if used >= 100 and (resets > now or (not resets and heard_ago < 3600))], default=0.0)
+
+
 def room_again(provider: str) -> float:
     """When the windows that hold memory off are all new again, or 0 when nothing holds it off or one does not say."""
     with _LOCK:
@@ -149,4 +159,4 @@ def room_again(provider: str) -> float:
     return max(held) if held and all(held) else 0.0
 
 
-__all__ = ["CLAUDE", "CODEX", "FRESH", "HOLD", "heard", "keep", "last", "look", "room", "room_again", "silent"]
+__all__ = ["CLAUDE", "CODEX", "FRESH", "HOLD", "full_until", "heard", "keep", "last", "look", "room", "room_again", "silent"]

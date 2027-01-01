@@ -245,6 +245,7 @@ def leaving(who) -> int:
 def delete(who, proof: str, uid) -> dict:
     from django.db import transaction
 
+    from . import private_memory
     from .synapse import sleepdreams
 
     with transaction.atomic():
@@ -252,6 +253,7 @@ def delete(who, proof: str, uid) -> dict:
         task = _tasks.pop(_key(d), None)
         if task is not None:
             task.get_loop().call_soon_threadsafe(task.cancel)
+        private_memory.dream_locked(who, d.uid)   # what was said about it goes with it
         d.delete()
         out = sleepdreams.lock_out(who, uid)
     if not out:
