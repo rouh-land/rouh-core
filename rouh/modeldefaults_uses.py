@@ -232,6 +232,13 @@ USES: tuple[Use, ...] = (
         needs="You are told who reads a dream, so only Claude may, on your own Claude plan.",
         only=ANTHROPIC, needs_key=False, subscription=True, claude_code_on_plan=True, plan_only=True, private=True,
         purposes=("dream_reading",)),
+    # ‹owner›, 1 January 2027: a group of an import from Notion read when its owner presses for it (`rouh/notion_look.py`).
+    Use("notion_read", "Pages", "Import from Notion: reading a group",
+        "Reads the pages of a group you pressed Read for, says in a line what each is about, and suggests what becomes of it. "
+        "It has no tools, never sees a locked page, and nothing it reads or answers is written down outside the import.",
+        needs="You are told who reads your pages, so only Claude may, on your own Claude plan.",
+        only=ANTHROPIC, needs_key=False, subscription=True, claude_code_on_plan=True, plan_only=True, private=True,
+        purposes=("notion_read",)),
     # Petar, 17 November 2026: a picture dropped into the chat put on a contact, cut square round the face
     # (`rouh/contact_picture.py`).
     Use("contact_picture", "Chats", "Contact pictures",

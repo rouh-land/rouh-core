@@ -65,6 +65,15 @@ class NotionItem(models.Model):
     topic = models.TextField(blank=True, default="", db_default="")
     want = models.TextField(blank=True, default="", db_default="")
     ran = models.BigIntegerField(default=0, db_default=0)
+    #: What Claude made of its words, when its owner asked for that (`notion_look.py`): the way it fits (a word of
+    #: `notion_plan`), "" while nobody has read it; and the rest (what it is about, why) sealed with its own key.
+    fits = models.TextField(blank=True, default="", db_default="")
+    found = models.TextField(blank=True, default="", db_default="")
+    #: Its marks (`notion_marks.py`): of its words, and of Notion's own number for it. Neither can be read back.
+    mark = models.TextField(blank=True, default="", db_default="")
+    ident = models.TextField(blank=True, default="", db_default="")
+    #: The `NotionTaken` that says it went into Rouh from an earlier upload; below zero where it was changed in Notion since.
+    past = models.BigIntegerField(default=0, db_default=0)
     size = models.BigIntegerField(default=0)
     #: What was wrong with it: damaged, password, unknown, part, words, empty, missing, or "".
     problem = models.TextField(blank=True, default="")
@@ -101,3 +110,52 @@ class NotionRun(models.Model):
     class Meta:
         db_table = "notion_run"
         indexes = [models.Index(fields=["made_from", "-id"], name="notion_run_of")]
+
+
+class NotionLook(models.Model):
+    """One reading by Claude that its owner asked for: a group, or one page with what is inside it (`notion_look.py`)."""
+
+    id = models.BigAutoField(primary_key=True)
+    made_from = models.ForeignKey(NotionImport, on_delete=models.CASCADE, related_name="looks")
+    topic = models.TextField()
+    #: The page it was asked for, or -1 for the whole group.
+    under = models.IntegerField(default=-1)
+    #: waiting, doing, done, failed or stopped.
+    state = models.TextField(default="waiting")
+    done = models.IntegerField(default=0)
+    total = models.IntegerField(default=0)
+    #: The way the whole group fits, a word of `notion_plan`; "" where only a page was read.
+    way = models.TextField(blank=True, default="")
+    #: What all of it is about, and why it fits that way, sealed with the upload's key.
+    said = models.TextField(blank=True, default="")
+    error = models.TextField(blank=True, default="")
+    claim = models.TextField(blank=True, default="")
+    beat = models.FloatField(default=0)
+    made_at = models.FloatField()
+
+    class Meta:
+        db_table = "notion_look"
+        indexes = [models.Index(fields=["made_from", "-id"], name="notion_look_of")]
+
+
+class NotionTaken(models.Model):
+    """One page that went into Rouh, by marks nobody can read, so that a later upload of the same pages knows it
+    (`notion_marks.py`). It outlives the upload, and goes when what was made is undone."""
+
+    id = models.BigAutoField(primary_key=True)
+    org_id = models.TextField()
+    user_id = models.TextField()
+    mark = models.TextField()
+    ident = models.TextField(blank=True, default="")
+    #: How it went (copy, app, task, people or memory), what was made of it, and where that opens.
+    way = models.TextField()
+    ref = models.TextField(blank=True, default="")
+    link = models.TextField(blank=True, default="")
+    run = models.BigIntegerField(default=0)
+    made_at = models.FloatField()
+
+    class Meta:
+        db_table = "notion_taken"
+        indexes = [models.Index(fields=["org_id", "user_id", "mark"], name="notion_taken_mark"),
+                   models.Index(fields=["org_id", "user_id", "ident"], name="notion_taken_ident"),
+                   models.Index(fields=["run"], name="notion_taken_run")]

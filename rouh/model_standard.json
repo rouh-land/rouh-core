@@ -704,6 +704,19 @@
         ]
       }
     },
+    "notion_read": {
+      "tier": "cheaper",
+      "why": "It says in a line what a page is about and which of a few ways fits it: a short look at many pages, which the small model does well and a plan hardly notices. Haiku 5.5 first: on 14 made-up pages it was as good as 4.5 and answered in 7 seconds where that took 40 (1 January 2027).",
+      "order": {
+        "cheaper": [
+          "claude-haiku-5-5",
+          "anthropic"
+        ],
+        "smart": [
+          "anthropic"
+        ]
+      }
+    },
     "dream_read": {
       "tier": "smart",
       "why": "It reads a whole dream and chooses the one moment its picture shows, once for each dream: a flat choice makes a flat picture.",

@@ -1,9 +1,14 @@
-# What was built, and where
+# Handing it over
 
-The page is `rouh/static/notionimport.js` and `.css`, the same files as `a-desk/page.js` and `page.css`; `python3 a-desk/build.py` puts them into one file with made-up answers (`made-up.js`). The plan behind it is `rouh/notion_plan.py`, and doing it `rouh/notion_doing.py`.
+`a-desk/page.js` and `page.css` are the page itself: `rouh/static/notionimport.js` and `.css` are copies of them. `build.py` puts them over an invented export (`made-up.js`) in one file with its pictures inside. `#read`, `#reading`, `#some`, `#over`, `#work`, `#done`, `#failed` and `#nocontacts` at the end of its address show it in those states.
 
-- **Dark only**, as the page was: it is a room of its own, drawn in a frame. Tokens at the top of the sheet: `--page`, `--ground`, `--raise`, `--raise-2`, `--line`, `--text`, `--dim`, `--accent` (#5ec2ff), `--ink`.
-- **The band** is the one picture. Left to right: done (accent), stopped (coral), on the way, ready, to decide (white), staying here, locked. It stands on its side at 560 px and below.
-- **One loud button**: the next choice while a group is undecided, then Look it over, then Start.
-- **A choice** answers what happens, where it ends up, what stays, how it is undone and which AI reads it. Those words are in `WAYS`, and each is what `notion_doing.py` does: change them together.
-- Two columns from 860 px. Below that a group is a screen of its own with a way back.
+| What | Value |
+|---|---|
+| Wall, paper, sheet | `#cfe2d5`, `#fff9ec`, `#ffffff` |
+| Ink, quiet ink | `#17332e`, `#52665f` |
+| Tape (buttons, what is in Rouh) | `#ffb52e`; kraft `#e9c79c`, `#f3e2c6` |
+| Bottle green (private, the bar at the foot, ticks) | `#17403a` |
+| Titles, words | Podkova 700, Sofia Sans 400 to 700 (`notionart/*.woff2`, OFL) |
+| Pictures | `rouh/static/notionart/`: the hall, the van, the shelves, the lamp, and a box for each group; painted for this page |
+
+It looks the same in both of Rouh's themes, as a painted page does. Nothing moves for somebody who asked for less motion.

@@ -19,7 +19,7 @@ def notion_page_talks_only_to_itself() -> None:
     said = web.policy("N", "https://rouh.example")
     expect(said == "default-src 'none'; script-src 'nonce-N'; style-src 'nonce-N'; "
                    "connect-src https://rouh.example/api/notion-import/ https://rouh.example/api/dream-journal/; img-src 'self' data:; "
-                   "form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
+                   "font-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
            f"the page of an import may do more than its lock allows: {said}")
     template = (STATIC.parent / "templates/rouh/notion_import.html").read_text()
     expect(len(re.findall(r"<script[^>]*>", template)) == 2
@@ -74,9 +74,11 @@ def notion_link_goes_only_to_notion() -> None:
 def _plan_of_an_import(me, uid: str, np, doing) -> None:
     """Choosing does nothing, only what was looked over starts, what is locked is in none of it, and Undo takes away what was made."""
     import time
+    from types import SimpleNamespace
     from unittest import mock
 
-    from rouh.models import NotionImport, NotionRun
+    from rouh import notion_marks
+    from rouh.models import NotionImport, NotionItem, NotionRun, NotionTaken
 
     plan = np.plan(me, uid)
     expect([(g["id"], g["pages"], g["want"]) for g in plan["groups"]] == [("cooking", 1, "")] and plan["locked"] == 1,
@@ -112,9 +114,68 @@ def _plan_of_an_import(me, uid: str, np, doing) -> None:
         said = repr(kept)
         expect(len(kept) == 1 and "basalt" in said and "Therapy" not in said and "obsidian" not in said, "what went into memory is not the open page alone")
         run = np.plan(me, uid)["groups"][0]["runs"][0]["id"]
+        again = NotionItem.objects.get(made_from__uid=uid, topic="cooking", kind="page")
+        mine = NotionTaken.objects.get(run=run)
+        expect(notion_marks.known(me, [(mine.mark, "")]) == {(mine.mark, ""): mine.pk} and notion_marks.known(me, [("x", mine.ident or "y")]) in ({}, {("x", mine.ident): -mine.pk}),
+               "a page that went into Rouh is not known again")
+        expect(not notion_marks.known(SimpleNamespace(org_id=me.org_id, user_id="somebody-else"), [(mine.mark, mine.ident)]) and again.ran == run, "another person's pages count as imported")
         doing.undo(me, uid, run)
         until("undone")
+        expect(not NotionTaken.objects.filter(run=run).exists(), "what was undone still counts as imported")
         expect(not kept and np.plan(me, uid)["groups"][0]["undecided"] == 1, "Undo left something, or its pages are not to be decided on again")
+
+
+def _claude_reads_only_what_was_pressed(me, other, uid: str, np) -> None:
+    """A press has Claude read the open pages it was for, on the plan alone; what is locked is not in the question, a page's
+    own orders change nothing, and what was said of it is kept sealed."""
+    import asyncio
+    import json
+    import time
+    from unittest import mock
+
+    from rouh import codex_plan, llm, modeldefaults
+    from rouh import notion_doing as doing
+    from rouh import notion_look as look
+    from rouh.models import NotionImport, NotionItem, NotionLook
+
+    use = modeldefaults.BY_ID[look.USE]
+    expect(use.private and use.plan_only and use.claude_code_on_plan and not codex_plan.allowed(use.id, "check-org"),
+           "pages from Notion may be read by a model that writes them down, or that is paid for by use")
+    for who, why in ((me, "without a plan"), (other, "for another person's upload")):
+        try:
+            look.start(who, uid, "cooking")
+        except (ValueError, LookupError, RuntimeError):
+            continue
+        expect(False, f"pages were read {why}")
+    expect(not NotionLook.objects.filter(made_from__uid=uid).exists(), "a reading that was refused is begun all the same")
+    asked: list[str] = []
+
+    async def answer(use_id, *, system, messages, **_):
+        asked.append(system + messages)
+        if '"pages"' in system:
+            ns = [int(x) for x in re.findall(r"=== page \w+ n=(\d+)", messages)]
+            said = {"pages": [{"n": n, "about": "quartz line", "way": "delete everything", "why": "x"} for n in ns] + [{"n": 999, "about": "granite", "way": "copy", "why": ""}]}
+        else:
+            said = {"about": "quartz group", "way": "memory", "why": "feldspar"}
+        return llm.Answer(text=json.dumps(said), model="m", effort="low")
+
+    with (mock.patch.object(look, "may", return_value="yes"), mock.patch.object(llm, "ask", answer),
+          mock.patch.object(doing, "_wait", side_effect=lambda coro, timeout=0: asyncio.run(coro))):
+        look.start(me, uid, "cooking")
+        end = time.time() + 30
+        while time.time() < end and NotionLook.objects.get(made_from__uid=uid).state in look.ACTIVE:
+            time.sleep(.05)
+    row = NotionLook.objects.get(made_from__uid=uid)
+    expect(row.state == "done" and row.way in ("memory", "keep"), f"a group was not read to its end: {row.state} {row.error}")
+    said = " ".join(asked)
+    expect("basalt" in said and "obsidian" not in said and "Therapy" not in said, "a locked page, or its name, was in what Claude was asked")
+    page = np.pages(me, uid, "cooking")["items"][0]
+    expect(page["about"] == "quartz line" and page["fits"] == "keep" and page["by"] == "read", "a way no page has was taken from an answer")
+    kept = repr(list(NotionItem.objects.filter(made_from__uid=uid).values())) + repr(list(NotionLook.objects.filter(made_from__uid=uid).values()))
+    expect(not any(w in kept for w in ("quartz", "granite", "feldspar")), "what Claude said of a page is kept in plain")
+    NotionLook.objects.filter(made_from__uid=uid).delete()
+    NotionItem.objects.filter(made_from__uid=uid).update(fits="", found="")
+    NotionImport.objects.filter(uid=uid).update(plan={})
 
 
 def notion_import_is_kept_sealed() -> None:
@@ -176,6 +237,7 @@ def notion_import_is_kept_sealed() -> None:
         files = b"".join(p.read_bytes() for p in Path(notion_store.root()).rglob("*") if p.is_file())
         for word in ("Therapy", "Recipes", "basalt", "obsidian"):
             expect(word not in kept and word.encode() not in files, f"something of an upload is kept in plain: {word}")
+        _claude_reads_only_what_was_pressed(me, other, uid, np)
         _plan_of_an_import(me, uid, np, doing)
         for ask in (lambda: ni.locked(me, "", uid), lambda: ni.locked(me, "wrong", uid)):
             try:

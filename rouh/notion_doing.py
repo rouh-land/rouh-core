@@ -165,7 +165,7 @@ def _tasks_in(row, title: str, text: str, has_inside: bool) -> tuple[list[dict],
 def _which(all_: np.Titles, imp, topic: str, want: str) -> list:
     """The things a choice is about that have not gone anywhere yet, in the order of Notion."""
     whole = np.want_of(imp, topic)
-    return [r for r in all_.rows.values() if r.topic == topic and not r.ran and (r.want or whole) == want]
+    return [r for r in all_.rows.values() if r.topic == topic and not r.ran and r.past <= 0 and (r.want or whole) == want]
 
 
 def _entries(all_: np.Titles, rows: list, want: str, who) -> tuple[list[dict], dict]:
@@ -220,14 +220,16 @@ def _said_before(name: str, want: str, c: dict) -> tuple[str, str]:
     if want == "task":
         return f"{_n(c['makes'], 'new task')} in the project From Notion.", f"{_n(c['skipped'], 'thing is', 'things are')} done in Notion and left out." if c["skipped"] else ""
     if want == "people":
-        return f"Up to {_n(c['makes'], 'person', 'people')} added to your iCloud contacts.", "Whoever is there already is left alone." + (
+        known = c.get("known", 0)
+        return f"{_n(c['makes'] - known, 'person is', 'people are')} added to your iCloud contacts.", (
+            f"{_n(known, 'more is', 'more are')} there already and left alone." if known else "Nobody of them is there yet.") + (
             f" {_n(c['skipped'], 'page has', 'pages have')} no phone, email or birthday, so no contact is made from {'it' if c['skipped'] == 1 else 'them'}." if c["skipped"] else "")
     return f"{_n(c['makes'], 'note')} in Rouh’s memory.", f"{_n(c['skipped'], 'page has', 'pages have')} no words and {'is' if c['skipped'] == 1 else 'are'} left out." if c["skipped"] else ""
 
 
 def _choices(imp) -> list[tuple[str, str]]:
     """Every (group, way into Rouh) chosen and not done yet."""
-    got = imp.items.filter(apart=False, ran=0, kind__in=ni.PAGE_KINDS).exclude(topic="").values_list("topic", "want").distinct()
+    got = imp.items.filter(np.LEFT, apart=False, kind__in=ni.PAGE_KINDS).exclude(topic="").values_list("topic", "want").distinct()
     found = {(t, w or np.want_of(imp, t)) for t, w in got[:5000]}
     return sorted((t, w) for t, w in found if w in np.ROUH)
 
@@ -238,14 +240,20 @@ def look(who, uid) -> dict:
     todo = _choices(imp)
     all_ = np.Titles(imp) if todo else None
     parts, ways = [], can(who)
+    from .notion_gives import Gives
+
+    says = Gives(imp, all_, who, set())
     for topic, want in todo:
         name = np.name_of(imp, topic)
-        _, counts = _entries(all_, _which(all_, imp, topic, want), want, who)
+        entries, counts = _entries(all_, _which(all_, imp, topic, want), want, who)
+        if want == "people" and ways[want]:
+            counts["known"] = sum(says.in_contacts(e["card"]) for e in entries)
         said, note = _said_before(name, want, counts)
         makes = counts["pages"] if want in ("copy", "app") else counts["makes"]
+        goes = counts["pages"] if want in ("copy", "app") else len({e["row"].n for e in entries if want != "people" or not says.in_contacts(e["card"])})
         if not ways[want]:
-            makes, said, note = 0, "This does not work on this Rouh just now.", "Choose something else for it, or try later."
-        parts.append({"topic": topic, "want": want, "name": name, "makes": makes, "pages": counts["pages"], "said": said, "note": note})
+            makes, goes, said, note = 0, 0, "This does not work on this Rouh just now.", "Choose something else for it, or try later."
+        parts.append({"topic": topic, "want": want, "name": name, "makes": makes, "pages": counts["pages"], "goes": goes, "said": said, "note": note})
     return {"parts": parts}
 
 
@@ -270,7 +278,7 @@ def start(who, uid, parts) -> dict:
                 continue   # changed on another screen since it was looked over
             run = NotionRun.objects.create(made_from=imp, topic=topic, want=want, made_at=time.time())
             which = Q(want=want) | Q(want="") if np.want_of(imp, topic) == want else Q(want=want)
-            imp.items.filter(which, topic=topic, apart=False, ran=0).update(ran=run.id)
+            imp.items.filter(which, np.LEFT, topic=topic, apart=False).update(ran=run.id)
     wake(imp, who)
     return np.plan(who, uid)
 
@@ -351,6 +359,9 @@ def said(imp, run, kept) -> dict:
     else:
         out["said"] = f"{_n(n, 'note')} in Rouh’s memory."
         out["undo"] = f"{_n(n, 'note is', 'notes are')} taken out of Rouh’s memory. They are then only in Rouh’s backups, for a while."
+    if run.state == "done" and (left := c.get("left", 0)):
+        because = {"task": "there was nothing to do on", "people": "there is no phone number, email address or birthday on", "memory": "there are too few words on"}.get(want)
+        out["note"] = " ".join(x for x in (out["note"], f"{_n(left, 'page stays', 'pages stay')} on this page, because {because} {'it' if left == 1 else 'them'}." if because else "") if x)
     if run.state == "done" and not n and not task:
         out["undo"] = "Nothing was made, so nothing is taken away."
     return out
@@ -383,9 +394,11 @@ def after_start(loop) -> None:
     def look_back() -> None:
         from django.db import close_old_connections
 
+        from . import notion_look
         from .models import NotionRun
 
         try:
+            notion_look.after_start()
             for imp in {r.made_from_id: r.made_from for r in NotionRun.objects.filter(state__in=ACTIVE).select_related("made_from")[:200]}.values():
                 wake(imp, imp)
         except Exception as exc:  # noqa: BLE001 - the page starts it too, when it is opened
@@ -444,6 +457,8 @@ class _Going:
         self.imp, self.run, self.mine, self.kept = imp, run, mine, kept
         self.made = _made(imp, run, kept)
         self.things: list = self.made.setdefault("things", [])
+        self.marks: dict[int, tuple[str, str]] = {}
+        self.missed: set[int] = set()
 
     def keep(self, done: int | None = None, **more) -> None:
         _keep_made(self.imp, self.run, self.kept, self.made)
@@ -460,7 +475,7 @@ def _do(imp, run, mine, who) -> None:
     kept = store.Store(imp.uid)
     go = _Going(imp, run, mine, kept)
     all_ = np.Titles(imp, kept)
-    rows = [r for r in all_.rows.values() if r.ran == run.pk]
+    rows = _unknown(go, all_, [r for r in all_.rows.values() if r.ran == run.pk], who)
     entries, counts = _entries(all_, rows, run.want, who)
     name = np.name_of(imp, run.topic)
     counts["known"] = run.counts.get("known", 0)
@@ -471,7 +486,9 @@ def _do(imp, run, mine, who) -> None:
             _build(go, name, who)
     else:
         {"task": _tasks, "people": _people, "memory": _remember}[run.want](go, all_, entries, counts, name, who)
+    _let_go(go, all_, rows, entries, counts)
     go.keep(done=len(entries), state="done", counts=counts)
+    _write_down(go, rows, who)
 
 
 def _project() -> str:
@@ -530,6 +547,92 @@ def _own(path: Path, root: Path) -> None:
     from . import steps
 
     steps.own_as_workspace(path, root)
+
+
+def _marked(all_: np.Titles, r, make) -> tuple[str, str]:
+    """A page's marks (`notion_marks.py`), made now where the upload was opened before there were any."""
+    if r.mark:
+        return r.mark, r.ident
+    return np.mark_of(make, r.kind, all_.titles[r.n], all_.titles.get(r.up, ""), _pieces(all_, r)), r.ident
+
+
+def _pieces(all_: np.Titles, r):
+    some = [r] if r.kind != "database" else [t for t in all_.rows.values() if t.up == r.n and t.kind == "table"]
+    for t in some:
+        with contextlib.suppress(FileNotFoundError):
+            yield from all_.kept.item(t.n, all_.keys[t.n])
+
+
+def _unknown(go: _Going, all_: np.Titles, rows: list, who) -> list:
+    """These without what went into Rouh from an earlier upload, which is marked as being there."""
+    from . import notion_marks
+
+    make = notion_marks.maker(who)
+    go.marks = {r.n: _marked(all_, r, make) for r in rows if r.kind in ("page", "row", "database")}
+    before = notion_marks.known(who, list(set(go.marks.values())))
+    was = {n: before[m] for n, m in go.marks.items() if before.get(m, 0) > 0}
+    was.update({r.n: was[r.up] for r in rows if r.kind in ("image", "file") and r.up in was})
+    for n, past in was.items():
+        go.imp.items.filter(n=n, ran=go.run.pk).update(ran=0, past=past)
+    return [r for r in rows if r.n not in was]
+
+
+def _let_go(go: _Going, all_: np.Titles, rows: list, entries: list[dict], counts: dict) -> None:
+    """What nothing was made of is not called imported: it stays on the page, and is not asked about again."""
+    used, left, pages, parents = {e["row"].n for e in entries} - go.missed, [], 0, {r.up for r in all_.rows.values()}
+    for r in sorted(rows, key=lambda r: -r.n):
+        if go.run.want in ("copy", "app"):
+            stays = r.kind in ("image", "file") and r.size > BIG
+        elif r.n in used or r.kind not in ni.PAGE_KINDS:
+            stays = False
+        else:   # one of its own, or one that only holds others, with such a one inside it
+            stays = (bool(left) and left[-1] <= r.last) or (r.kind in ("page", "row") and (r.n not in parents or bool(all_.text(r.n).strip())))
+        if stays:
+            left.append(r.n)
+            pages += r.kind in ("page", "row")
+    counts["left"] = pages
+    go.made["left"] = left
+    for at in range(0, len(left), 1000):
+        go.imp.items.filter(n__in=left[at:at + 1000], ran=go.run.pk).update(ran=0, want="keep")
+
+
+def _write_down(go: _Going, rows: list, who) -> None:
+    """The marks of what is in Rouh now, for the next upload."""
+    from . import notion_marks
+
+    left, task, by = set(go.made.get("left") or []), go.made.get("task") or {}, {}
+    for t in go.things:
+        by.setdefault(t[0].split(".")[0], t)
+    lines = []
+    for r in rows:
+        if r.n in left or r.n not in go.marks:
+            continue
+        t = by.get(str(r.n)) or []
+        ref = str(task.get("id") or (t[1] if t else ""))
+        number = task.get("number") or (t[2] if t and go.run.want == "task" else 0)
+        lines.append((*go.marks[r.n], ref, f"/task/{number}" if number else ""))
+    notion_marks.keep(who, go.run, lines)
+
+
+def went(imp, who, rows: list, kept) -> dict[int, dict]:
+    """Of each of these pages that is in Rouh: how it went, where that opens, and when."""
+    from . import notion_marks
+
+    runs = {r.pk: (r, _made(imp, r, kept)) for r in imp.runs.filter(pk__in={r.ran for r in rows if r.ran})}   # bounded: of one page of a list
+    past = notion_marks.those(who, [r.past for r in rows if r.past > 0])
+    out = {}
+    for r in rows:
+        if r.ran in runs:
+            run, made = runs[r.ran]
+            task = made.get("task") or {}
+            mine = next((t for t in made.get("things") or [] if t[0].split(".")[0] == str(r.n)), None)
+            number = task.get("number") or (mine[2] if mine and run.want == "task" else 0)
+            out[r.n] = {"went": run.want, "link": f"/task/{number}" if number else "", "at": run.made_at, "state": run.state, "before": False,
+                        "known": run.want == "people" and run.state == "done" and mine is None and r.kind in ("page", "row")}
+        elif r.past > 0:
+            t = past.get(r.past)
+            out[r.n] = {"went": t.way if t else "", "link": t.link if t else "", "at": t.made_at if t else 0, "state": "done", "before": True, "known": False}
+    return out
 
 
 def _copy(go: _Going, all_: np.Titles, entries: list[dict], counts: dict, name: str) -> None:
@@ -690,6 +793,7 @@ def _people(go: _Going, all_: np.Titles, entries: list[dict], counts: dict, name
         if row is None:
             if "is not a phone number" in str(got.text) or "is not a birthday" in str(got.text):
                 counts["skipped"] += 1
+                go.missed.add(e["row"].n)
                 continue
             raise _Stop("iCloud did not take a contact. Look at Apple Contacts in Settings, then go on with it. What is done is kept.")
         go.things.append([e["k"], row["href"], row["etag"]])
@@ -721,6 +825,7 @@ def _remember(go: _Going, all_: np.Titles, entries: list[dict], counts: dict, na
 def _undo(imp, run, mine, who) -> None:
     from django.db import transaction
 
+    from . import notion_marks
     from .models import NotionImport
 
     kept = store.Store(imp.uid)
@@ -749,10 +854,13 @@ def _undo(imp, run, mine, who) -> None:
         go.things.remove(thing)
         go.keep(done=i + 1)
     _empty_project()
+    notion_marks.forget(who, run=run.pk)   # before it says it is undone: the next upload may ask the moment after
     with transaction.atomic():
         now = NotionImport.objects.select_for_update().get(pk=imp.pk)
         imp.items.filter(ran=run.pk).exclude(want="").update(ran=0, want="")
         imp.items.filter(ran=run.pk).update(ran=0)
+        for at in range(0, len(left := go.made.get("left") or []), 1000):
+            imp.items.filter(n__in=left[at:at + 1000], ran=0, want="keep").update(want="")
         if now.plan.get(run.topic) == run.want:
             now.plan = {k: v for k, v in now.plan.items() if k != run.topic}
             now.save(update_fields=["plan"])
@@ -780,4 +888,4 @@ def _empty_project() -> None:
             owning.remove("project", p.id)
 
 
-__all__ = ["after_start", "again", "can", "hooks", "look", "resume", "said", "start", "undo", "wake"]
+__all__ = ["after_start", "again", "can", "hooks", "look", "resume", "said", "start", "undo", "wake", "went"]

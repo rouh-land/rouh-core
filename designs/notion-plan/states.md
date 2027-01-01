@@ -1,7 +1,4 @@
-# States
+# The awkward ones
 
-MUST
-1. Fresh: some to decide, twenty groups in all. 2. Some chosen, some not. 3. Nothing left to decide. 4. Rouh at work, and the result of each kind, with its link. 5. Something failed half way. 6. Undone. 7. A group of 300 pages; long titles and Cyrillic on a phone. 8. Locked, asked for the PIN, opened.
-
-SHOULD
-Contacts not connected (the choice is not there). A part that would make nothing. A group with exceptions. Two uploads. Things of the export missing. The connection gone in the middle.
+MUST: nobody has read it; Claude reads; Claude read it and pages differ; a page that reads like something private; the plan is used up half way; no Claude sign-in; a group stopped half way; a page that gives nothing (no phone number, all done); a page imported from an earlier upload; one changed in Notion since; everything in its place; a group that is one page with everything inside it; very long titles, in Cyrillic; no iCloud; 0, 1 and 20,000 pages.
+SHOULD: two uploads; a lock made anew; a page too long to show; a table.

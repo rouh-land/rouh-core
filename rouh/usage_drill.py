@@ -192,6 +192,7 @@ USES = {
     "dream_talk": "Exploring a dream",
     "dream_plan": "Planning a talk about a dream",
     "dream_reading": "Bringing a talk about a dream together",
+    "notion_read": "Reading pages from Notion, when you press for it",
     "job_request": "Jobs asking Rouh for things",
     "his_word": "Checking whether you already asked",
     "case_ask": "Questions about a mail case",

@@ -2,11 +2,13 @@
 
     GET  /api/notion-import/page      the page's own document, drawn in a frame on Rouh's page at /notion, for the
                                       reason the dream journal is: nothing that reads the screen sees a title
-    GET  /api/notion-import/state     the uploads, with their counts, and whether there is a lock
+    GET  /api/notion-import/state?first=    the uploads (and with `first` the newest one's plan), with their counts, and whether there is a lock
     GET  /api/notion-import/plan?uid=       its groups, what is chosen for each, and what has been done
-    GET  /api/notion-import/pages?uid=&topic=&under=&after=   a group's pages: the first ones, or inside one
+    GET  /api/notion-import/pages?uid=&topic=&under=&after=&taken=   a group's pages, the first ones or inside one, with
+                                      what becomes of each and why; `taken` for those that are in Rouh
     GET  /api/notion-import/read?uid=&n=    one open page to be read
-    GET  /api/notion-import/picture?uid=&n= a picture on one
+    GET  /api/notion-import/picture?uid=&n=&small=   a picture on one
+    GET  /api/notion-import/pictures?uid=&topic=    which pictures of a group to show a few of
     GET  /api/notion-import/look?uid=       what Start would do, counted
     GET  /api/notion-import/problems?uid=&after=            what could not be read or has a gap
     GET  /api/notion-import/locked?uid=&under=&after=       locked things, still sealed *
@@ -16,6 +18,10 @@
     POST /api/notion-import/part?uid=&n=     8 MB of it, as it is
     POST /api/notion-import/finish    {"uid"}: all of it is here
     POST /api/notion-import/choose    {"uid", "topic" or "ns", "want"}: a choice, which does nothing yet
+    POST /api/notion-import/claude    {"uid", "topic", "under"}: let Claude read a group, or a page and what is in it
+    POST /api/notion-import/claude-stop   {"uid", "topic"}
+    POST /api/notion-import/take      {"uid", "topic"}: choose what came of that reading
+    POST /api/notion-import/put-back  {"uid", "ns"}: pages an earlier upload put into Rouh may go in again
     POST /api/notion-import/start     {"uid", "parts"}: do what was looked over (`rouh/notion_doing.py`)
     POST /api/notion-import/undo      {"uid", "run"}: take away what one of those made
     POST /api/notion-import/again     {"uid", "run"}: go on with one that stopped
@@ -38,6 +44,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 
 from rouh import notion_doing as doing
 from rouh import notion_import as ni
+from rouh import notion_look
 from rouh import notion_plan as np
 
 from .common import only
@@ -48,7 +55,7 @@ def policy(nonce: str, here: str) -> str:
     """What the page may do: its own two scripts, and these two sets of addresses."""
     return "; ".join((
         "default-src 'none'", f"script-src 'nonce-{nonce}'", f"style-src 'nonce-{nonce}'",
-        f"connect-src {here}/api/notion-import/ {here}/api/dream-journal/", "img-src 'self' data:", "form-action 'none'",
+        f"connect-src {here}/api/notion-import/ {here}/api/dream-journal/", "img-src 'self' data:", "font-src 'self'", "form-action 'none'",
         "base-uri 'none'", "frame-ancestors 'self'"))
 
 
@@ -81,11 +88,12 @@ def _picture(raw: bytes, kind: str) -> HttpResponse:
         "Content-Security-Policy": "default-src 'none'; sandbox", "Cross-Origin-Resource-Policy": "same-origin"})
 
 
-state = _get(lambda me, proof, q: ni.state(me))
+state = _get(lambda me, proof, q: np.first(me) if q.get("first") == "1" else ni.state(me))
 plan = _get(lambda me, proof, q: np.plan(me, q.get("uid")))
-pages = _get(lambda me, proof, q: np.pages(me, q.get("uid"), q.get("topic", ""), _n(q, "under"), _n(q, "after")))
+pages = _get(lambda me, proof, q: np.pages(me, q.get("uid"), q.get("topic", ""), _n(q, "under"), _n(q, "after"), q.get("taken", "")))
 read = _get(lambda me, proof, q: np.read(me, q.get("uid"), _n(q, "n")))
-picture = _get(lambda me, proof, q: _picture(*np.picture(me, q.get("uid"), _n(q, "n"))))
+picture = _get(lambda me, proof, q: _picture(*(np.small(np.picture(me, q.get("uid"), _n(q, "n"))[0]) if q.get("small") == "1" else np.picture(me, q.get("uid"), _n(q, "n")))))
+pictures = _get(lambda me, proof, q: np.pictures(me, q.get("uid"), q.get("topic", "")))
 sealed = _get(lambda me, proof, q: np.sealed(me, proof, q.get("uid"), _n(q, "n")))
 look = _get(lambda me, proof, q: doing.look(me, q.get("uid")))
 problems = _get(lambda me, proof, q: ni.problems(me, q.get("uid"), _n(q, "after")))
@@ -95,6 +103,10 @@ begin = _post(lambda me, proof, b: ni.begin(me, b.get("name"), b.get("size")))
 link = _post(lambda me, proof, b: ni.begin_link(me, b.get("url")))
 finish = _post(lambda me, proof, b: ni.finish(me, b.get("uid")))
 choose = _post(lambda me, proof, b: np.choose(me, b.get("uid"), str(b.get("topic") or ""), b.get("ns"), str(b.get("want") or "")))
+claude = _post(lambda me, proof, b: notion_look.start(me, b.get("uid"), str(b.get("topic") or ""), _int(b, "under")))
+claude_stop = _post(lambda me, proof, b: notion_look.stop(me, b.get("uid"), str(b.get("topic") or "")))
+take = _post(lambda me, proof, b: np.take(me, b.get("uid"), str(b.get("topic") or "")))
+put_back = _post(lambda me, proof, b: np.put_back(me, b.get("uid"), b.get("ns")))
 start = _post(lambda me, proof, b: doing.start(me, b.get("uid"), b.get("parts")))
 undo = _post(lambda me, proof, b: doing.undo(me, b.get("uid"), b.get("run")))
 again = _post(lambda me, proof, b: doing.again(me, b.get("uid"), b.get("run")))

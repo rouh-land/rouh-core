@@ -1,7 +1,7 @@
 {
   "id": "notion-import",
   "name": "Import from Notion",
-  "title": "Import from Notion: upload your export, see its pages in groups, and choose for each what becomes of it: an app, a copy in Rouh, tasks, contacts, memory, or nothing, with therapy and other intimate pages locked from the start",
+  "title": "Import from Notion: upload your export, dig down to any page, see where each one would go and why, have Claude read the ones a title does not explain, and send them on group by group: an app, a copy in Rouh, tasks, contacts, memory, or nothing. What is in Rouh steps aside, and therapy and other intimate pages are locked from the start",
   "aliases": [
     "notion",
     "import",
@@ -24,8 +24,10 @@
     "permissions": [
       "keeps the zip and everything out of it encrypted in the data folder, for your account only: in no backup, no chat, no job, no memory and no search, until you choose otherwise for a group and press Start",
       "fetches the export from notion.com or notion.so when you paste the download link from Notion's email, and keeps that link encrypted only until then",
-      "sorts pages by their titles alone, with a list of words; no AI model is asked anything until you start a group that goes into Rouh, and from then Rouh's AI can read what went in",
+      "sorts pages by their titles alone, with a list of words; no AI model is asked anything until you press for it",
+      "when you press Have them read, sends the open pages of that group, or that page and what is inside it, to Claude on your own Claude plan: never paid by use, never a locked page, with no tools, and with no word of it in any log; what it says is kept encrypted beside each page",
       "on Start, and only for what you looked over: copies pages into a task, starts a job that builds an app from them, makes tasks, adds contacts to iCloud, or adds notes to Rouh's memory; each can be undone, which deletes what it made",
+      "remembers which pages went into Rouh, by marks nobody can read, so that a later export does not put them in twice; those stay when an upload is deleted, and go with Undo",
       "seals intimate pages, and the original zip, to the dream journal's lock; Rouh's server reads the whole file once to do that",
       "deletes an upload whole when you say so, and it cannot be brought back"
     ],
@@ -35,11 +37,13 @@
     "tables": [
       "notion_import",
       "notion_item",
-      "notion_run"
+      "notion_run",
+      "notion_look",
+      "notion_taken"
     ],
     "jobs": [
       "one that builds an app, for each group you turn into an app"
     ],
-    "remove": "Delete rouh/notion_import.py, rouh/notion_link.py, rouh/notion_store.py, rouh/notion_reading.py, rouh/notion_sorting.py, rouh/notion_plan.py, rouh/notion_doing.py and its lines in runtime.py (_notion_hooks, after_start), rouh/web/notion_import.py, rouh/models/notion_import.py and its lines in rouh/models/__init__.py, rouh/templates/rouh/notion_import.html, notionimport.js, notionimport.css, rouh/selfcheck/own_notion.py and its lines in own.py and signed_out.py, the routes in urls.py, addressing.NOTION, the notionView layer in index.html, app.css, app/runs.js, app/cards.js and app/address.js, notion-imports in bundle.SKIP, the line in PRIVACY.md, and this manifest; drop the tables notion_run, notion_item and notion_import with a migration, and the folder notion-imports in the data directory. The uploads go with it, so ask the owner first."
+    "remove": "Delete rouh/notion_import.py, rouh/notion_link.py, rouh/notion_store.py, rouh/notion_reading.py, rouh/notion_sorting.py, rouh/notion_plan.py, rouh/notion_doing.py, rouh/notion_look.py, rouh/notion_gives.py, rouh/notion_marks.py and its lines in runtime.py (_notion_hooks, after_start), rouh/web/notion_import.py, rouh/models/notion_import.py and its lines in rouh/models/__init__.py, rouh/templates/rouh/notion_import.html, notionimport.js, notionimport.css, the folder notionart, rouh/selfcheck/own_notion.py and its lines in own.py and signed_out.py, the routes in urls.py, addressing.NOTION, the notionView layer in index.html, app.css, app/runs.js, app/cards.js and app/address.js, notion-imports in bundle.SKIP, the line in PRIVACY.md, and this manifest; take the use notion_read out of modeldefaults_uses.py, model_standard.json, usage.py and usage_drill.py; drop the tables notion_look, notion_taken, notion_run, notion_item and notion_import with a migration, and the folder notion-imports in the data directory. The uploads go with it, so ask the owner first."
   }
 }

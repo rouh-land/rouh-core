@@ -1,40 +1,19 @@
-# Import from Notion, the action plan: the brief
+# Import from Notion, second round
 
-## The person's words (1 January 2027, after opening his own import on his iPad)
+**What it is.** The page at /notion, where somebody who exported their Notion decides what becomes of it in Rouh. Everybody with a Rouh may come here, once or a few times, with 20 pages or 20,000, on an iPad, a phone or a computer.
 
-"The import opens, but it is a bad user experience. I see a list of items, a list of pages, and some statistics on how many of those will turn into an app or something else, but I don't have a clear action plan. I have a button to open individual items and a Move button, but I don't really know what it means. Is it going to be copied, or is it going to be turned into an app? I want to be able to make that decision, see the groups of items, and control the actions. I think you have to give me the controls, buttons, options, and all that."
+**Who comes and how often.** Once for the upload, then in sittings of ten minutes over some days, a group at a time.
 
-## What this is
+**What it must do.** `journeys.md`, in that order.
 
-`/notion` once an export is there. The upload before it stays as it is (`designs/notion-import/`). About 1,500 open pages and 220 locked ones, in some twenty groups; he decides what happens to each group, looks it over, starts it, and sees what came of it.
+**What the owner has said of looks, held against every screen here.** 1 No large black areas. 2 No standard buttons in a page with a world of its own. 3 The page people read is designed as fully as the front. 4 Not the minimum: titles, buttons, alignment, structure. 5 A theme, and a style nothing else has. 6 Something of the person's own in it. 7 One header, one way back, one level up, nothing floating over words or buttons. 8 The picture is the point. 9 No walls of text, no rows of buttons nobody asked for. 10 Not another app's parts.
 
-## Who comes, and how often
+**The world.** Moving day. What was in Notion stands in painted cardboard boxes in the hall of a new home; each group has its own box with its own things in it. Packing tape is the progress band and the button. A page that is read is a sheet of paper, held with a piece of tape. When everything has its place, the hall has shelves.
+**One picture:** the hall with the boxes. **One colour:** the marigold of the tape. **Headline:** "Decide where 9 groups go".
+Podkova for titles and Sofia Sans for words, both open and both with Cyrillic.
 
-One person, on an iPad first, also a phone and a computer. Several visits over a few days, a few groups at a time, then hardly ever.
+**Must stay.** Choosing does nothing until Start. What each way makes, where, what stays, how it is undone and which AI reads it. Exceptions for single pages. Progress and Undo for each group. Locked pages opened with the PIN. Adding another export, and deleting one. Everything that did not arrive whole.
 
-## Freedom
+**Free to change.** The layout, the names of places on the page, and how one gets from one to the next. The two panes and the tabs of the first round are gone.
 
-Everything from "the export is here" on. The five old groups were outcomes dressed as groups; they go.
-
-## Must keep
-
-- The plan at a glance: what is here, what is suggested, what is next, what is done, what is left.
-- Groups that open, and are decided as a whole; exceptions for one page or a few ticked ones.
-- Seven outcomes that really work: turn into an app, copy into Rouh, make tasks, add to contacts, add to memory; keep here, leave out.
-- Before a choice is pressed: what happens, where it ends up, what stays, whether it can be undone, and whether an AI reads it. An outcome an AI can read is chosen by a button that says so.
-- Choosing is not doing: a look over with exact numbers, then Start, then progress, the result, and Undo.
-- A page can be read here, so that it can be decided on.
-- The lock: no titles until it is opened; lock a page; take one out.
-- Whether everything arrived; another export; delete the upload; what the lock does.
-- Nothing is called Move.
-
-## Look
-
-- **The one picture:** his whole Notion as one wide band, cut by where the pages stand: in Rouh, ready, to decide, staying, locked. It fills with blue from the left as he goes.
-- **The colour:** Rouh's one blue, solid only for what goes into Rouh. What stays is dark, the locked darkest.
-- **The first second:** "a handful of decisions, and I know the first one."
-- Rouh is dark only, so one theme.
-
-## Settled words
-
-Group, page, choose, look it over, start, undo, locked, PIN. Never move, process, item, sealed, batch.
+**Real counts.** 1,846 files, 1,726 pages, 9 to 12 groups, 225 private. Checked with 10,000 pages too.

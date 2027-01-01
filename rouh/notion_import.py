@@ -241,15 +241,16 @@ def _others(imp):
     return NotionItem.objects.filter(made_from=imp)
 
 
-def _listed(imp, rows, after: int, *, where: bool) -> dict:
+def _listed(imp, rows, after: int, *, where: bool, side=None) -> dict:
     """One page of open things, with what is inside each counted by the database."""
     from django.db.models import Count, Exists, OuterRef, Q, Subquery
 
-    within = _others(imp).filter(apart=False, topic=OuterRef("topic"), n__gt=OuterRef("n"), n__lte=OuterRef("last")).order_by().values("made_from")
+    side = side or Q()
+    within = _others(imp).filter(side, apart=False, topic=OuterRef("topic"), n__gt=OuterRef("n"), n__lte=OuterRef("last")).order_by().values("made_from")
     counted = lambda q: Subquery(within.filter(q).annotate(c=Count("id")).values("c"))   # noqa: E731
     got = list(rows.filter(n__gt=after).order_by("n").annotate(
         pages=counted(Q(kind__in=PAGE_KINDS)), files=counted(Q(kind__in=("image", "file"))),
-        opens=Exists(_others(imp).filter(up=OuterRef("n"), apart=False, topic=OuterRef("topic")).exclude(kind="table")))[:PAGE + 1])
+        opens=Exists(_others(imp).filter(side, up=OuterRef("n"), apart=False, topic=OuterRef("topic")).exclude(kind="table")))[:PAGE + 1])
     key = store.Store(imp.uid).key()
     above = {p.n: _about(imp, p, _open_key(imp, p, key))["t"]
              for p in _others(imp).filter(apart=False, n__in=[r.up for r in got if r.up >= 0])[:PAGE + 1]} if where else {}
@@ -302,11 +303,12 @@ def lock(who, uid, n: int) -> dict:
         batch = []
         for row in imp.items.filter(which, apart=False).order_by("n").iterator(500):   # bounded: every one of them has to be sealed, 500 at a time
             row.key, row.apart, row.topic, row.want = _seal(imp, row.n, _open_key(imp, row, upload_key)), True, "", ""
+            row.fits, row.found, row.mark, row.ident, row.past = "", "", "", "", 0
             batch.append(row)
             if len(batch) == 500:
-                imp.items.bulk_update(batch, ["key", "apart", "topic", "want"])
+                imp.items.bulk_update(batch, ["key", "apart", "topic", "want", "fits", "found", "mark", "ident", "past"])
                 batch = []
-        imp.items.bulk_update(batch, ["key", "apart", "topic", "want"])
+        imp.items.bulk_update(batch, ["key", "apart", "topic", "want", "fits", "found", "mark", "ident", "past"])
     return {"sums": _sums(imp)}
 
 
@@ -422,7 +424,12 @@ def _go_through(imp, mine) -> None:
 
     from .models import NotionItem
 
+    from . import notion_marks
+    from .notion_plan import _sort, mark_of
+
     kept, beat = store.Store(imp.uid), _Beat(mine)
+    who = SimpleNamespace(org_id=imp.org_id, user_id=imp.user_id)
+    make = notion_marks.maker(who)
     imp.items.all()._raw_delete("default")   # a start before this one got no further than here
     kept.drop("items")
     inner = iter(range(1, 1000))
@@ -439,7 +446,7 @@ def _go_through(imp, mine) -> None:
     beat(0, total=len(export.found))
     nodes = export.tree()
     have, upload_key = export.paths(), kept.key()
-    rows, faults = {}, 0
+    rows, keys, faults = {}, {}, 0
     for node in sorted(nodes, key=lambda x: (x.found is not None, x.found.info.header_offset if x.found else 0)):
         key = store.new_key()
         problem, size = _keep(kept, node, key, have, beat) if node.found else ("", 0)
@@ -449,7 +456,20 @@ def _go_through(imp, mine) -> None:
             made_from=imp, n=node.n, last=node.last, up=node.up, kind=node.kind, apart=node.apart, grp=node.grp, size=size, problem=problem,
             key=_seal(imp, node.n, key) if node.apart else store.b64(store.shut(upload_key, f"{imp.uid}:{node.n} key", key)),
             about=store.b64(store.shut(key, f"{imp.uid}:{node.n}", about)))
+        keys[node.n] = key
         beat(1 if node.found else 0)
+    titles, tables = {x.n: x.title for x in nodes}, {}
+    for x in nodes:
+        if x.kind == "table":
+            tables.setdefault(x.up, []).append(x.n)
+    for node in nodes:   # a page is known again by these, in the next upload too; what is locked has none
+        row = rows[node.n]
+        if not node.apart and node.kind in ("page", "row", "database"):
+            of = tables.get(node.n, []) if node.kind == "database" else [node.n] if not row.problem or row.problem == "missing" else []
+            row.mark = mark_of(make, node.kind, node.title, titles.get(node.up, ""), (p for n in sorted(of) if rows[n].problem in ("", "missing") for p in kept.item(n, keys[n])))
+            row.ident = notion_marks.number_of(node.name)
+            row.ident = row.ident and make("number", row.ident)
+        beat(0)
     counts = {"files": len(export.found), "kept": sum(1 for x in nodes if x.found), "faults": faults,
               "unread": sum(1 for r in rows.values() if r.problem in ("damaged", "password", "unknown", "part")),
               "twice": export.counts["twice"], "system": export.counts["system"], "zips": export.counts["zips"],
@@ -463,8 +483,10 @@ def _go_through(imp, mine) -> None:
     beat(0, total=len(export.found))
     with transaction.atomic():
         ordered = [rows[n] for n in sorted(rows)]
+        notion_marks.compare(who, ordered)
         for i in range(0, len(ordered), 1000):
             NotionItem.objects.bulk_create(ordered[i:i + 1000])
+        _sort(imp)   # into its groups now, so that whoever opens it does not wait for that
         if not mine.update(state="ready", counts=counts, ready_at=time.time(), beat=time.time()):
             raise _Stopped
     kept.turn()
