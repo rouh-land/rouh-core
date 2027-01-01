@@ -114,6 +114,8 @@ function attExt(name) {
 function attTookIn(a, body, session) {
   if (body.name) a.name = body.name;
   a.note = body.unseen || '';
+  // What else there is to say of it, on its chip (app/new_here.js, `rouh/file_facts.py`).
+  if (window.RouhFiles) window.RouhFiles.facts(a, drawAttachments);
   if (!a.thumb && ATT_SHOWABLE[a.media_type] && a.kind === 'image' && session) {
     a.thumb = '/attachments/' + encodeURIComponent(session) + '/' + encodeURIComponent(a.id);
   }
@@ -156,6 +158,7 @@ function drawAttachments() {
       text.appendChild(a.part);
     } else if (a.over) text.appendChild(el('div', 'att-err', a.over));
     else text.appendChild(el('div', 'att-size', attSize(a.size)));
+    if (a.status === 'ready') (a.facts || []).forEach(function (f) { text.appendChild(el('div', f.bad ? 'att-err' : 'att-fact', f.line)); });
     chip.appendChild(text);
 
     if (a.status === 'failed' && a.retry) chip.appendChild(attRetryButton(a, attRetry));
@@ -836,6 +839,8 @@ function drawTurnFiles(turn, list) {
         if (PIC_EDITABLE[f.media_type]) openPicture([picItem(f)], 0);
         else openImage(url, f.name);
       });
+      // A code is looked at with a phone, so it is as big as one is held to (`rouh/made_files.py`, qr_code).
+      if (f.made && f.made.tool === 'qr_code') chip.classList.add('is-code');
       chip.appendChild(img);
       // The area painted, or the picture asked about: the picture says it.
       if (shown) { box.appendChild(chip); return; }
@@ -1602,6 +1607,15 @@ function onClip(m) {
   scrollDown();
 }
 
+/** A file a tool of this answer made, as the same chip it is read back as. @param {import('./protocol').FromServer<'made_file'>} m */
+function onMadeFile(m) {
+  if (!m.file) return;
+  var box = el('div', 'made-file');
+  drawTurnFiles({ turn: box, body: null }, [m.file]);
+  picPlace({ box: box }, m);
+  scrollDown();
+}
+
 /** @param {import('./protocol').FromServer<'picture_partial'>} m */
 function onPicturePartial(m) {
   var rec = PICS.sets[m.set];
@@ -2287,5 +2301,5 @@ window.addEventListener('pageshow', speakerBackFromAway);
 export { addFiles, filesForget, ATT_BLOCKED, ATT_MAX, ATT_SHOWABLE, attExt, attReady, attRetryButton, attSize, attTookIn, attWaitLine,
   attUploading,
   clearAttachments, dragHasFiles, drawAttachments, drawTurnFiles, droppedFiles, dropTypes,
-  editorOpen, isDrawn, onClip, onPicturePartial, onPictures, openImage, pastedName, PICS, picturesReady, sendPicture,
+  editorOpen, isDrawn, onClip, onMadeFile, onPicturePartial, onPictures, openImage, pastedName, PICS, picturesReady, sendPicture,
   speakerNudge, takeInFile, unlockAudio };

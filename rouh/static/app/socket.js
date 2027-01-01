@@ -31,7 +31,7 @@ import { detachAnswer, detachAnswered, FIND, findAnswer, findAsk, findChanged, f
   findMsgReveal } from 'app/search.js';
 import { ADDR, addrAsk, addrFound, addrSocketGone, FRESH, freshAsk, freshChatLost } from 'app/address.js';
 import { boxComing, boxFit, boxGo, boxHold, dictated, dictationReconnected, earlyFlush, earlyLift, panelsForChat, setMic, setVoice, voiceKeyed } from 'app/controls.js';
-import { onClip, onPicturePartial, onPictures, picturesReady } from 'app/attachments.js';
+import { onClip, onMadeFile, onPicturePartial, onPictures, picturesReady } from 'app/attachments.js';
 import { gtBoardRefresh } from 'app/feedback.js';
 import { notify, noteBuild, noticesHeard } from 'app/notices.js';
 import { offlineHeard, offlineRepaint, offlineResults, offlineSocketDown } from 'app/offline.js';
@@ -1351,6 +1351,9 @@ function handleMessage(m) {
     case 'clip':
       // A video clip being made, then made, or why not (`video.make`).
       onClip(m);
+      break;
+    case 'made_file':
+      onMadeFile(m);
       break;
     case 'tool_update':
       noteTurnSign(m.turn_id);

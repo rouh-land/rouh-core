@@ -54,7 +54,7 @@ import uuid
 
 from . import (accounts as auth, addressing, answered_in_chat, answering, artifacts, askai, asking, attachments,
                boxes, browsing, chatkinds, chief_drafter, chief_of_staff, clock, codechanges, composing, conflicts, conversations,
-               decision_desk, decision_sources, decisions, events,
+               decision_desk, decision_sources, decisions, events, file_facts,
                gene_therapy as gene_therapy_mod, genelab, forks, greetings, greetings_ideas, heartbeat, imaging, inbox, inboxes, linkedin,
                llmlog, location, meeting_brief, meeting_contacts, meeting_next, meeting_people, meeting_prep, modeldefaults, modeloutcomes, morning_brief, notice_weight, notices, owning,
                pageplaces, protected,
@@ -3139,6 +3139,8 @@ class Session:
             # nearly always done; a few seconds at most are waited here.
             uploads.take_in(found, ("chat", self.session_id))
             await asyncio.to_thread(uploads.ready, found)
+            # Night 89's genes that read one of them, or said something of it, are counted (`rouh/file_facts.py`).
+            await asyncio.to_thread(file_facts.given, found, self.me)
         whole = f"{said} {text}".strip() if said else text
         drawn = attachments.markers_in(attachments.stored_content(found, whole))
         # The tab that typed it drew it itself; every other device is told

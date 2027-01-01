@@ -59,7 +59,7 @@ import shutil
 import time
 import uuid
 
-from . import filestore
+from . import filestore, latin
 
 #: The most one file may be. Half a gigabyte, since 23 October 2026, when
 #: Petar's "call details.mov" came back 413 (fr_b9d6a78fa5d3): a few minutes of
@@ -523,7 +523,7 @@ def safe_name(raw: str) -> str:
     matter later when this path is handed to a job.
     """
     raw = (raw or "").replace("\\", "/")
-    raw = raw.rsplit("/", 1)[-1].strip()
+    raw = latin.latin(raw.rsplit("/", 1)[-1].strip())
     raw = re.sub(r"[^A-Za-z0-9 ._-]+", "_", raw)
     raw = re.sub(r"\.{2,}", ".", raw).strip(" ._")
     if not raw:
@@ -726,6 +726,12 @@ def _magic_ok(media: str, data: bytes | bytearray) -> bool:
 
 def _check_magic(media: str, data: bytes | bytearray, name: str) -> None:
     if not _magic_ok(media, data):
+        from . import file_facts, old_files
+
+        # Word, Excel and PowerPoint keep a file locked with a password in another wrapping: it is taken,
+        # and its chip says it is locked (`rouh/file_facts.py`, locked_file).
+        if "openxmlformats" in media and bytes(data[:8]) == old_files.MAGIC and file_facts.on("locked_file"):
+            return
         raise AttachmentError(
             f"{name} does not look like a {media.split('/')[-1]} file inside, "
             "so it was not attached."
@@ -1496,11 +1502,13 @@ def anthropic_blocks(record: dict, store: Attachments, inline: bool = True,
 
     `seen` is `store.for_model(record)` when the caller already has it.
     """
+    from . import file_facts
+
     kind = record.get("kind")
     if inline and (kind == "image" or record.get("media_type") in CONVERTIBLE):
         seen = seen if seen is not None else _seen(record, store)
         if seen is not None:
-            return _picture_blocks(record, seen)
+            return file_facts.add(_picture_blocks(record, seen), record)
         if kind != "image":
             return [_path_block(record, "It could not be opened as a picture here.")]
         if int(record.get("size") or 0) > PICTURE_BYTES:
@@ -1522,8 +1530,8 @@ def anthropic_blocks(record: dict, store: Attachments, inline: bool = True,
         # of nothing the model could use.
         words = store.words(record)
         if words and words.strip():
-            return [_words_block(record, words)]
-        return [_path_block(record, "Nothing here can open that format.")]
+            return file_facts.add([_words_block(record, words)], record, words)
+        return file_facts.add([_path_block(record, "Nothing here can open that format.")], record)
     try:
         body = store.read(record)
     except OSError:
@@ -1540,7 +1548,9 @@ def anthropic_blocks(record: dict, store: Attachments, inline: bool = True,
         # whole rather than flattened to text here. Saying so in the message
         # matters: it is the difference between "I cannot see the diagram on
         # page two" being true and being a guess.
-        return [
+        # One locked with a password is refused by the API, and every later message of the chat with
+        # it, so what is known of it is said instead (`rouh/file_facts.py`, locked_file).
+        return file_facts.add([
             {
                 "type": "document",
                 "source": {
@@ -1557,8 +1567,8 @@ def anthropic_blocks(record: dict, store: Attachments, inline: bool = True,
                     f"It is also on disk at {record['path']}."
                 ),
             },
-        ]
-    return [_text_block(record, body)]
+        ], record)
+    return file_facts.add([_text_block(record, body)], record, body.decode("utf-8", "replace"))
 
 
 def _picture_blocks(record: dict, seen: dict) -> list[dict]:

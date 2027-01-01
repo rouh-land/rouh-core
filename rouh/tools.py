@@ -663,6 +663,7 @@ class ToolRegistry(IntegrationTools, ClockworkTools, GoogleMailReadTools, Google
         if imaging.router(self.cfg).ready():
             self._picture_tools()
         self._video_tool()
+        self._file_tools()
 
         # Video clips, on fal: Kling for quick ones, Veo for premium ones with dialogue (`rouh/video.py`).
         from . import video

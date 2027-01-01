@@ -282,8 +282,33 @@ var NO_COPY = '<!doctype html><meta charset="utf-8"><meta name="viewport" conten
   + 'yet. Open Rouh once with a connection, signed in, and it keeps one from then on.</p>'
   + '<p><button onclick="location.reload()" style="font:inherit;padding:8px 14px;border-radius:8px">Try again</button></p>';
 
+/* Files shared to the installed app from a phone's Share menu (share_files, `rouh/first_files.py`): kept here for the
+   page that opens next, which attaches them and clears them (app/new_here.js). They go up only when it does. */
+var SHARED = 'rouh-shared', SHARED_FILES = 20;
+
+function takeShared(req) {
+  return req.formData().then(function (form) {
+    var words = ['text', 'url', 'title'].map(function (n) { return String(form.get(n) || '').trim(); });
+    var said = [words[0], words[1] && words[0].indexOf(words[1]) < 0 ? words[1] : ''].filter(Boolean).join('\n') || words[2];
+    var files = form.getAll('files').filter(function (f) { return f && typeof f !== 'string' && f.size; }).slice(0, SHARED_FILES);
+    var on = '/?' + (said ? 'shared=' + encodeURIComponent(said.slice(0, 4000)) : '');
+    if (!files.length) return Response.redirect(on, 303);
+    return caches.delete(SHARED).then(function () { return caches.open(SHARED); }).then(function (cache) {
+      return Promise.all(files.map(function (f, i) {
+        return cache.put('/__shared__/' + i, new Response(f, { headers: {
+          'Content-Type': f.type || 'application/octet-stream', 'X-Name': encodeURIComponent(f.name || 'file'), 'X-At': String(Date.now())
+        } }));
+      }));
+    }).then(function () { return Response.redirect(on + (said ? '&' : '') + 'from=share', 303); });
+  }).catch(function () { return Response.redirect('/?from=share', 303); });
+}
+
 self.addEventListener('fetch', function (event) {
   var req = event.request;
+  if (req.method === 'POST' && req.mode === 'navigate' && new URL(req.url).pathname === '/share-in') {
+    event.respondWith(takeShared(req));
+    return;
+  }
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;

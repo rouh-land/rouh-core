@@ -728,9 +728,13 @@ BY_KIND = {"pdf": _pdf, "text": _plain}
 
 def _inside(ending: str):
     """The reader for a forwarded email or a zip archive, while Files inside files read is on
-    (`rouh/inside_files.py`), or None."""
-    from . import inside_files
+    (`rouh/inside_files.py`), or for one of night 89's five kinds while its own gene is; or None."""
+    from . import inside_files, more_files
 
+    # An old Word or Excel file, an Outlook email, an e-book, a Pages file (`rouh/more_files.py`).
+    more = more_files.reader(ending)
+    if more is not None:
+        return more
     if ending not in inside_files.ENDINGS or not inside_files.allowed():
         return None
     return {".eml": inside_files.read_eml, ".zip": inside_files.read_zip}[ending]

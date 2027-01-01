@@ -79,6 +79,9 @@ interface Window {
   RouhApt?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void };
   /** Answers that heed what was said, and sums as you type (app/new_here.js, `rouh/first_heed.py`). */
   RouhHeed?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void };
+  /** The files somebody has: what is in one said on its chip, one given before found by @, and read in Rouh
+   * (app/new_here.js, `rouh/first_files.py`). */
+  RouhFiles?: { on(name: string): boolean; facts(a: any, draw: () => void): void };
   RouhTrue?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void; note(kind: string, body: string): string;
     sameName(row: HTMLElement, b: HTMLElement, c: any): HTMLElement | null };
   /** Printing, and saving a file, where the window can do neither (app/new_here.js). */

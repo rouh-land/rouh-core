@@ -318,6 +318,8 @@ NEVERS = frozenset({
     "one_take", "one_give", "browser",
     # Rouh's own model doing the work: a job's own model does it, on its own subscription.
     "look_into", "make_picture", "change_picture", "make_clip", "synapse_generate",
+    # Files made into the owner's live chat, and read on in from it: a job writes and reads files itself.
+    "make_word_file", "make_excel_file", "make_slides_file", "make_qr_code", "fill_pdf_form", "read_attached_file",
     # The heartbeat's own, and the owner's control of it.
     "heartbeat", "quest", "long_work", "heartbeat_end", "heartbeat_ask", "heartbeat_brief",
     "heartbeat_ledger", "heartbeat_next", "heartbeat_thread", "heartbeat_record",

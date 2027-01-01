@@ -12,8 +12,9 @@ import json
 
 from asgiref.sync import sync_to_async
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.views.decorators.csrf import csrf_exempt
 
-from rouh import first_light
+from rouh import first_files, first_light
 
 from .common import answer, body_of, log, only, refuse, who
 
@@ -56,13 +57,21 @@ async def manifest(request: HttpRequest):
                         content_type="application/manifest+json", headers=NO_STORE)
 
 
-@only("GET")
+@csrf_exempt
+@only("GET", "POST")
 async def share_in(request: HttpRequest):
+    """Where another app sends what it shares, and a browser a pressed email address (`mail_links`). Nothing is
+    kept or done here: the words go to the message box. Files come as a form, which the page's own worker takes
+    before it gets here (`rouh/static/sw.js`, share_files); one that gets here all the same brings its words only."""
     me = await sync_to_async(who)(request)
-    q = request.GET
+    q = request.GET if request.method == "GET" else await sync_to_async(lambda: request.POST)()
+    if q.get("mail"):
+        return HttpResponseRedirect(await sync_to_async(first_files.mail_address)(me, q.get("mail", "")))
     where = await sync_to_async(first_light.share_address)(me, q.get("title", ""), q.get("text", ""),
                                                             q.get("url", ""))
-    return HttpResponseRedirect(where)
+    got = HttpResponseRedirect(where)
+    got.status_code = 303
+    return got
 
 
 __all__ = ["jobs", "manifest", "share_in", "used"]

@@ -82,7 +82,9 @@ def on_for(who) -> list[str]:
 def for_page(who) -> dict:
     """What `#rouhFirstLight` tells the page: which are on, and whether the app's manifest is Rouh's own."""
     names = on_for(who)
-    return {"on": names, "manifest": "share_into" in names or "icon_shortcuts" in names}
+    from . import first_files
+
+    return {"on": names, "manifest": "share_into" in names or "icon_shortcuts" in names or first_files.own_manifest(who)}
 
 
 def used(who, switch: str, event: str, detail: str = "") -> bool:
@@ -214,7 +216,9 @@ def manifest(who) -> dict:
         got["shortcuts"] = [{"name": name, "short_name": name, "url": url,
                              "icons": [{"src": icon192, "sizes": "192x192", "type": "image/png"}]}
                             for name, url in SHORTCUTS]
-    return got
+    from . import first_files
+
+    return first_files.manifest(who, got)
 
 
 def shared_words(title: str, text: str, url: str) -> str:
@@ -233,7 +237,9 @@ def share_address(who, title: str, text: str, url: str) -> str:
     """Where `/share-in` sends the phone: the chat with the shared words ready in the box, or Rouh's
     start when the switch is off or nothing came."""
     words = shared_words(title, text, url)
-    if not on(who, "share_into") or not words:
+    from . import first_files
+
+    if not words or not (on(who, "share_into") or first_files.on(who, "share_files")):
         return "/"
     return "/?shared=" + quote(words, safe="")
 

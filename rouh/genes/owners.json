@@ -12688,6 +12688,448 @@
     "rouh/static/app.css",
     "rouh/hold_help.json"
    ]
+  },
+  "n89-old-word": {
+   "name": "Word and PowerPoint files from before 2007 are read",
+   "what": "A .doc or .ppt file, made by Word or PowerPoint before 2007, is read whole, with its tables and notes, where before Rouh could not open it.",
+   "switch": "old_word",
+   "signals": {
+    "events": {
+     "read": "An older Word or PowerPoint file you gave was read"
+    }
+   },
+   "files": [
+    "rouh/old_files.py",
+    "rouh/more_files.py",
+    "rouh/extracting.py",
+    "rouh/uploads.py",
+    "rouh/runtime.py",
+    "rouh/first_files.py"
+   ]
+  },
+  "n89-old-excel": {
+   "name": "Excel files from before 2007 are read",
+   "what": "An .xls file is read sheet by sheet, with its dates as dates, where before Rouh could not open it.",
+   "switch": "old_excel",
+   "signals": {
+    "events": {
+     "read": "An older Excel file you gave was read"
+    }
+   },
+   "files": [
+    "rouh/old_files.py",
+    "rouh/more_files.py",
+    "rouh/extracting.py",
+    "rouh/uploads.py",
+    "rouh/runtime.py",
+    "rouh/first_files.py"
+   ]
+  },
+  "n89-outlook-mail": {
+   "name": "Emails saved from Outlook are read",
+   "what": "A .msg file, an email dragged or saved out of Outlook, is read with who it is from, its words and the files attached to it.",
+   "switch": "outlook_mail",
+   "signals": {
+    "events": {
+     "read": "An email saved from Outlook was read"
+    }
+   },
+   "files": [
+    "rouh/old_files.py",
+    "rouh/more_files.py",
+    "rouh/extracting.py",
+    "rouh/uploads.py",
+    "rouh/runtime.py",
+    "rouh/first_files.py"
+   ]
+  },
+  "n89-ebook-read": {
+   "name": "E-books are read",
+   "what": "An .epub book is read chapter by chapter, so Rouh can answer about it.",
+   "switch": "ebook_read",
+   "signals": {
+    "events": {
+     "read": "An e-book you gave was read"
+    }
+   },
+   "files": [
+    "rouh/more_files.py",
+    "rouh/extracting.py",
+    "rouh/uploads.py",
+    "rouh/runtime.py",
+    "rouh/first_files.py"
+   ]
+  },
+  "n89-apple-docs": {
+   "name": "Pages, Numbers and Keynote files are read",
+   "what": "A file from a Mac's or an iPhone's Pages, Numbers or Keynote is read as it is, without being exported first.",
+   "switch": "apple_docs",
+   "signals": {
+    "events": {
+     "read": "A Pages, Numbers or Keynote file you gave was read"
+    }
+   },
+   "files": [
+    "rouh/apple_files.py",
+    "rouh/more_files.py",
+    "rouh/extracting.py",
+    "rouh/uploads.py",
+    "rouh/runtime.py",
+    "rouh/first_files.py"
+   ]
+  },
+  "n89-locked-file": {
+   "name": "A file locked with a password says so",
+   "what": "The moment a file locked with a password is attached, it says it is locked and what to do, where before it was refused or the answer came back as an error.",
+   "switch": "locked_file",
+   "signals": {
+    "events": {
+     "said": "A file you attached was locked with a password, and said so"
+    }
+   },
+   "files": [
+    "rouh/file_facts.py",
+    "rouh/attachments.py",
+    "rouh/uploads.py",
+    "rouh/runtime.py",
+    "rouh/static/app/attachments.js",
+    "rouh/first_files.py",
+    "rouh/web/first_files.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n89-long-file": {
+   "name": "A long file is read past its first part",
+   "what": "A file too long to go whole with a message says how much goes, and Rouh reads on in it when you ask about the rest.",
+   "switch": "long_file",
+   "signals": {
+    "events": {
+     "said": "A long file you attached said how much of it goes at once",
+     "read": "Rouh read on in a long file"
+    }
+   },
+   "files": [
+    "rouh/made_files.py",
+    "rouh/toolsets/integration_media.py",
+    "rouh/file_facts.py",
+    "rouh/attachments.py",
+    "rouh/uploads.py",
+    "rouh/runtime.py",
+    "rouh/static/app/attachments.js",
+    "rouh/first_files.py",
+    "rouh/web/first_files.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n89-word-marks": {
+   "name": "Comments and changes in a Word file are read",
+   "what": "A Word file with comments, or with changes nobody has accepted yet, says so when it is attached, and Rouh is told each one and whose it is.",
+   "switch": "word_marks",
+   "signals": {
+    "events": {
+     "said": "A Word file you attached had comments or changes, and Rouh was told them"
+    }
+   },
+   "files": [
+    "rouh/file_facts.py",
+    "rouh/attachments.py",
+    "rouh/uploads.py",
+    "rouh/runtime.py",
+    "rouh/static/app/attachments.js",
+    "rouh/first_files.py",
+    "rouh/web/first_files.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n89-sheet-faults": {
+   "name": "Errors and hidden sheets in an Excel file are pointed out",
+   "what": "An Excel file with cells that show an error, or with a hidden sheet, says so when it is attached, and Rouh is told which.",
+   "switch": "sheet_faults",
+   "signals": {
+    "events": {
+     "said": "An Excel file you attached had errors or a hidden sheet, and said so"
+    }
+   },
+   "files": [
+    "rouh/file_facts.py",
+    "rouh/attachments.py",
+    "rouh/uploads.py",
+    "rouh/runtime.py",
+    "rouh/static/app/attachments.js",
+    "rouh/first_files.py",
+    "rouh/web/first_files.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n89-photo-when": {
+   "name": "When and where a photo was taken",
+   "what": "A photo says when it was taken as you attach it, and Rouh is told the time and the place kept in it.",
+   "switch": "photo_when",
+   "signals": {
+    "events": {
+     "said": "A photo you attached said when it was taken"
+    }
+   },
+   "files": [
+    "rouh/file_facts.py",
+    "rouh/attachments.py",
+    "rouh/uploads.py",
+    "rouh/runtime.py",
+    "rouh/static/app/attachments.js",
+    "rouh/first_files.py",
+    "rouh/web/first_files.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n89-word-file": {
+   "name": "Ask for a Word file, and get one",
+   "what": "Ask for a letter, a CV or a report as a Word file, and a real one is in the chat, to open, change and send.",
+   "switch": "word_file",
+   "signals": {
+    "events": {
+     "made": "You asked for a Word file and got it"
+    }
+   },
+   "files": [
+    "rouh/office_files.py",
+    "rouh/made_files.py",
+    "rouh/first_files.py",
+    "rouh/toolsets/integration_media.py",
+    "rouh/tools.py",
+    "rouh/toolsearch.py",
+    "rouh/toolsides.py",
+    "rouh/worklabel.py",
+    "rouh/job_policy.py"
+   ]
+  },
+  "n89-excel-file": {
+   "name": "Ask for an Excel file, and its sums work",
+   "what": "Ask for a budget or a tracker as an Excel file, and its totals are formulas that follow when you change a number.",
+   "switch": "excel_file",
+   "signals": {
+    "events": {
+     "made": "You asked for an Excel file and got it"
+    }
+   },
+   "files": [
+    "rouh/office_files.py",
+    "rouh/made_files.py",
+    "rouh/first_files.py",
+    "rouh/toolsets/integration_media.py",
+    "rouh/tools.py",
+    "rouh/toolsearch.py",
+    "rouh/toolsides.py",
+    "rouh/worklabel.py",
+    "rouh/job_policy.py"
+   ]
+  },
+  "n89-slides-file": {
+   "name": "Ask for slides, and get a PowerPoint file",
+   "what": "Ask for a presentation, and a PowerPoint file is in the chat, with notes of what to say.",
+   "switch": "slides_file",
+   "signals": {
+    "events": {
+     "made": "You asked for slides and got a PowerPoint file"
+    }
+   },
+   "files": [
+    "rouh/office_files.py",
+    "rouh/made_files.py",
+    "rouh/first_files.py",
+    "rouh/toolsets/integration_media.py",
+    "rouh/tools.py",
+    "rouh/toolsearch.py",
+    "rouh/toolsides.py",
+    "rouh/worklabel.py",
+    "rouh/job_policy.py"
+   ]
+  },
+  "n89-qr-code": {
+   "name": "Ask for a QR code",
+   "what": "Ask for a QR code for a link, your Wi-Fi or a contact, and it is in the chat, sharp enough to print.",
+   "switch": "qr_code",
+   "signals": {
+    "events": {
+     "made": "You asked for a QR code and got it"
+    }
+   },
+   "files": [
+    "rouh/made_files.py",
+    "rouh/first_files.py",
+    "rouh/toolsets/integration_media.py",
+    "rouh/tools.py",
+    "rouh/toolsearch.py",
+    "rouh/toolsides.py",
+    "rouh/worklabel.py",
+    "rouh/job_policy.py"
+   ]
+  },
+  "n89-form-fill": {
+   "name": "Rouh fills in a PDF form for you",
+   "what": "Attach a PDF form and say what goes in it: a filled in copy comes back, with what is still empty named.",
+   "switch": "form_fill",
+   "signals": {
+    "events": {
+     "filled": "Rouh filled in a PDF form for you"
+    }
+   },
+   "files": [
+    "rouh/pdf_forms.py",
+    "rouh/made_files.py",
+    "rouh/first_files.py",
+    "rouh/toolsets/integration_media.py",
+    "rouh/tools.py",
+    "rouh/toolsearch.py",
+    "rouh/toolsides.py",
+    "rouh/worklabel.py",
+    "rouh/job_policy.py"
+   ]
+  },
+  "n89-open-with": {
+   "name": "Open a file on your computer with Rouh",
+   "what": "With Rouh installed from Chrome or Edge, a file's Open with menu has Rouh in it, and the file lands in the message box.",
+   "switch": "open_with",
+   "signals": {
+    "events": {
+     "opened": "You opened a file on your computer with Rouh"
+    }
+   },
+   "files": [
+    "rouh/first_light.py",
+    "rouh/web/first_light.py",
+    "rouh/static/sw.js",
+    "rouh/first_files.py",
+    "rouh/web/first_files.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n89-share-files": {
+   "name": "Share a photo or a file to Rouh from your phone",
+   "what": "With Rouh on an Android phone's home screen, Share on a photo or a file has Rouh in it, and it lands in the message box.",
+   "switch": "share_files",
+   "signals": {
+    "events": {
+     "shared": "You shared a photo or a file to Rouh from your phone"
+    }
+   },
+   "files": [
+    "rouh/first_light.py",
+    "rouh/web/first_light.py",
+    "rouh/static/sw.js",
+    "rouh/first_files.py",
+    "rouh/web/first_files.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n89-mail-links": {
+   "name": "Press an email address anywhere, and write it in Rouh",
+   "what": "With Rouh installed, a press on an email address on any web page can open Rouh with the email begun in the message box.",
+   "switch": "mail_links",
+   "signals": {
+    "events": {
+     "opened": "You pressed an email address and began the email in Rouh"
+    }
+   },
+   "files": [
+    "rouh/first_light.py",
+    "rouh/web/first_light.py",
+    "rouh/static/sw.js",
+    "rouh/first_files.py",
+    "rouh/web/first_files.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n89-file-again": {
+   "name": "Type @ to attach a file you gave before",
+   "what": "Type @ and a part of a file's name in the message box, and a file you gave in any chat is attached again without looking for it.",
+   "switch": "file_again",
+   "signals": {
+    "events": {
+     "attached": "You attached a file you had given before by typing @"
+    }
+   },
+   "files": [
+    "rouh/static/app/attachments.js",
+    "rouh/first_files.py",
+    "rouh/web/first_files.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/latin.py"
+   ]
+  },
+  "n89-file-look": {
+   "name": "Read Word, Excel and PowerPoint files inside Rouh",
+   "what": "Press a Word, Excel or PowerPoint file in a chat and its words and tables open over the chat, where before it could only be downloaded.",
+   "switch": "file_look",
+   "signals": {
+    "events": {
+     "opened": "You read a Word, Excel or PowerPoint file inside Rouh"
+    }
+   },
+   "files": [
+    "rouh/first_files.py",
+    "rouh/web/first_files.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
   }
  }
 }

@@ -96,6 +96,8 @@ AREAS: tuple[tuple[str, str, str], ...] = (
     ("live_browser", "Live browser", "the real browser the person watches and can take over"),
     ("pictures", "Pictures and video", "drawing new pictures and images, changing ones in this chat, "
                                        "and putting clips, pictures, music and a voice-over into one video"),
+    ("files", "Files in this chat", "making a Word, Excel or PowerPoint file, a QR code or a filled in PDF form "
+                                    "to hand to the person here, and reading on in a long file they attached"),
     ("jobs", "Background jobs", "work handed to a worker: starting it, watching it, "
                                 "answering it"),
     ("one", "The one program", "runs of Claude Code in the one program"),

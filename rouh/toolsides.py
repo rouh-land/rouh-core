@@ -29,7 +29,7 @@ NAMES = {ROUH: "Rouh Tools", LLM: "LLM Tools"}
 #: Every area of the catalogue, on its side.
 AREA_SIDE: dict[str, str] = {
     "screen": ROUH, "gmail": ROUH, "calendar": ROUH, "drive": ROUH, "contacts": ROUH, "research": ROUH,
-    "live_browser": ROUH, "pictures": LLM, "jobs": ROUH, "one": ROUH, "tasks": ROUH, "slack": ROUH, "teams": ROUH,
+    "live_browser": ROUH, "pictures": LLM, "files": ROUH, "jobs": ROUH, "one": ROUH, "tasks": ROUH, "slack": ROUH, "teams": ROUH,
     "home": ROUH, "memory": ROUH, "reminders": ROUH, "heartbeat": ROUH, "self": ROUH, "synapse": ROUH,
     "other": ROUH,
 }
@@ -67,6 +67,9 @@ WORDS: dict[str, str] = {
     "web_search": "searches the web", "web_fetch": "reads a web page", "code_execution": "runs code in a sandbox",
     "make_picture": "draws a picture", "change_picture": "edits a picture", "make_video": "puts a video together",
     "make_clip": "makes a video clip",
+    # Files in the chat
+    "make_word_file": "writes a Word file", "make_excel_file": "makes an Excel file", "make_slides_file": "makes a slide deck",
+    "make_qr_code": "makes a QR code", "fill_pdf_form": "fills in a PDF form", "read_attached_file": "reads on in a long file",
     # Cards and the screen
     "show_on_screen": "draws a card", "what_was_on_screen": "reads what was shown", "show_again": "shows a card again",
     "read_card": "reads a card", "recall_result": "gets an earlier result back", "revise_on_screen": "changes a card",

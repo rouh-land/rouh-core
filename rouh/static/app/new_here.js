@@ -32,8 +32,8 @@ import { chatById, CHATS, forksNamed, openChat } from 'app/chats.js';
 import { S, send } from 'app/socket.js';
 import { headClear } from 'app/transcript.js';
 import { shared } from 'app/shared.js';
-import { HTML_FRAME_CSP, ownLink } from 'app/cardblocks.js';
-import { openImage } from 'app/attachments.js';
+import { HTML_FRAME_CSP, ownLink, renderMarkdown } from 'app/cardblocks.js';
+import { addFiles, attTookIn, drawAttachments, openImage } from 'app/attachments.js';
 
 /** @type {{on: string[]}} */
 var HERE = (function () {
@@ -3229,6 +3229,10 @@ function snugFileOpen(url, name, size) {
     }).then(function (t) {
       pre.textContent = t.length > SNUG_TEXT_MOST ? t.slice(0, SNUG_TEXT_MOST) + '\n\n… the rest is in the file: press Download.' : t;
     }).catch(function () { pre.textContent = 'This file could not be opened here. Download keeps a copy on this device.'; });
+  } else if (filedLooks(name)) {
+    kind = 'words';
+    filedRead(url, name, body);
+    foot.append(el('span', 'snug-file-size', snugSize(size)), down);
   } else {
     body.appendChild(el('p', 'snug-file-say', 'This kind of file cannot be shown here. Download keeps a copy on this device, to open it there.'));
     foot.append(el('span', 'snug-file-size', snugSize(size)), down);
@@ -5232,13 +5236,16 @@ if (lightOn('jobs_how')) {
   var where = window.location.pathname;
   // The address goes back to itself without what was handed in, so a reload does not hand it in again.
   try {
-    q.delete('shared');
-    if (fromIcon) q.delete('from');
-    var rest = q.toString();
+    var left = new URLSearchParams(q);
+    left.delete('shared');
+    left.delete('by');
+    if (fromIcon) left.delete('from');
+    var rest = left.toString();
     window.history.replaceState(window.history.state, '', where + (rest ? '?' + rest : '') + window.location.hash);
   } catch (err) { /* the address stays as it came */ }
   if (fromIcon && lightOn('icon_shortcuts')) lightUsed('icon_shortcuts', 'opened', where);
-  if (!shared || !lightOn('share_into')) return;
+  var byMail = q.get('by') === 'mail' && filedOn('mail_links');
+  if (!shared || !(lightOn('share_into') || byMail || filedOn('share_files'))) return;
   var words = shared.slice(0, 4000);
   var tries = 0;
   var put = function () {
@@ -5254,7 +5261,8 @@ if (lightOn('jobs_how')) {
     try { growInput(); } catch (err) { /* the box grows on its next key */ }
     box.focus();
     try { box.setSelectionRange(box.value.length, box.value.length); } catch (err) { /* a box may refuse */ }
-    lightUsed('share_into', 'shared', /^https?:\/\//.test(words) ? 'an address' : words.length + ' letters');
+    if (byMail) filedUsed('mail_links', 'opened');
+    else lightUsed('share_into', 'shared', /^https?:\/\//.test(words) ? 'an address' : words.length + ' letters');
   };
   window.setTimeout(put, 300);
 }());
@@ -14669,3 +14677,253 @@ heedTyped('from_typed', heedFrom);
 heedTyped('yearly_typed', heedYearly);
 heedTyped('split_typed', heedSplit);
 heedTyped('rate_typed', heedRate);
+
+/* ---------- Night 89: the files somebody has (`rouh/first_files.py`) ----------
+
+   Told which are on in `#rouhFirstFiles`; each use is told to the server (`POST /api/first-files`) by the kind of the
+   file, never by its name. Through `window.RouhFiles` app/attachments.js draws what is in a file under its name. */
+
+/** Read at the first asking: what was shared to Rouh asks before this part of the file has run.
+ * @type {{on: string[], facts: boolean, looks: string[]} | undefined} */
+var FILED;
+
+/** @returns {{on: string[], facts: boolean, looks: string[]}} */
+function filedRows() {
+  if (FILED) return FILED;
+  try {
+    var node = document.getElementById('rouhFirstFiles'), got = node ? JSON.parse(node.textContent || '{}') : {};
+    FILED = { on: Array.isArray(got.on) ? got.on : [], facts: !!got.facts, looks: Array.isArray(got.looks) ? got.looks : [] };
+  } catch (err) { FILED = { on: [], facts: false, looks: [] }; }
+  return FILED;
+}
+
+/** @param {string} name */
+function filedOn(name) { return filedRows().on.indexOf(name) >= 0; }
+
+/** @param {string} name @param {string} event @param {string} [detail] the kind of file, never its name */
+function filedUsed(name, event, detail) {
+  if (!filedOn(name)) return;
+  gentleFetch('/api/first-files', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 40) }) }).catch(function () {});
+}
+
+/** The ending of a file's name, such as .docx. @param {string} name */
+function filedEnding(name) { var m = /\.[a-z0-9]{1,8}$/i.exec(name || ''); return m ? m[0].toLowerCase() : ''; }
+
+/** What there is to say of a file that has gone up: asked once, and its chip drawn again with it.
+ * @param {any} a @param {() => void} draw */
+function filedFacts(a, draw) {
+  if (!filedRows().facts || !a || !a.id || a.factsAsked === a.id) return;
+  a.factsAsked = a.id;
+  fetch('/api/first-files/facts?id=' + encodeURIComponent(a.id), { credentials: 'same-origin' }).then(function (r) {
+    return r.ok ? r.json() : null;
+  }).then(function (got) {
+    if (!got || !Array.isArray(got.lines) || !got.lines.length) return;
+    a.facts = got.lines;
+    if (shared.attached.indexOf(a) >= 0) draw();
+  }).catch(function () { /* the chip says its name and size */ });
+}
+
+window.RouhFiles = { on: filedOn, facts: filedFacts };
+
+/** Do this once the message box is on screen, the chat brought forward on a phone. @param {(box: HTMLTextAreaElement) => void} then */
+function filedAtBox(then) {
+  var tries = 0;
+  (function look() {
+    if (narrow()) { try { setPane('chat'); } catch (err) { /* the chat is where it is */ } }
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    if (box && box.offsetParent !== null) { then(box); return; }
+    if (++tries < 60) window.setTimeout(look, 150);
+  }());
+}
+
+/* --- open_with: a file opened with Rouh from the computer's own menu --- */
+
+if (filedOn('open_with') && 'launchQueue' in window) {
+  /** @type {any} */ (window).launchQueue.setConsumer(function (/** @type {any} */ launch) {
+    var handles = launch && launch.files ? Array.prototype.slice.call(launch.files) : [];
+    if (!handles.length) return;
+    Promise.all(handles.map(function (h) { return h.getFile().catch(function () { return null; }); })).then(function (got) {
+      var files = got.filter(Boolean);
+      if (!files.length) return;
+      filedAtBox(function () {
+        addFiles(files);
+        filedUsed('open_with', 'opened', filedEnding(files[0].name));
+      });
+    });
+  });
+}
+
+/* --- share_files: what the page's worker kept of a phone's Share (`takeShared` in sw.js) --- */
+
+if (window.caches) {
+  (function () {
+    var fromShare = /[?&]from=share\b/.test(window.location.search), fromFile = /[?&]from=file\b/.test(window.location.search);
+    if (fromShare || fromFile) {
+      try {
+        var q = new URLSearchParams(window.location.search);
+        q.delete('from');
+        window.history.replaceState(window.history.state, '', window.location.pathname + (q.toString() ? '?' + q : '') + window.location.hash);
+      } catch (err) { /* the address stays as it came */ }
+    }
+    if (!filedOn('share_files')) return;
+    // Looked for without the address too: somebody who had to sign in first lost it, and the file is still theirs to send.
+    window.caches.has('rouh-shared').then(function (/** @type {boolean} */ has) {
+      if (!has) return null;
+      return window.caches.open('rouh-shared').then(function (cache) {
+        return cache.keys().then(function (keys) {
+          return Promise.all(keys.map(function (k) {
+            return cache.match(k).then(function (res) {
+              if (!res || Date.now() - Number(res.headers.get('X-At') || 0) > 15 * 60000) return null;
+              return res.blob().then(function (b) {
+                return new File([b], decodeURIComponent(res.headers.get('X-Name') || 'file'), { type: res.headers.get('Content-Type') || '' });
+              });
+            });
+          }));
+        });
+      }).then(function (got) {
+        return window.caches.delete('rouh-shared').then(function () { return got.filter(Boolean); });
+      });
+    }).then(function (files) {
+      if (!files || !files.length) return;
+      filedAtBox(function () {
+        addFiles(/** @type {File[]} */ (files));
+        filedUsed('share_files', 'shared', filedEnding(/** @type {File} */ (files[0]).name));
+      });
+    }).catch(function () { /* nothing was shared, or this browser keeps nothing */ });
+  }());
+}
+
+/* --- file_look: the words of a file, read where it is --- */
+
+/** Whether a file called this opens to read here. @param {string} name */
+function filedLooks(name) { return filedOn('file_look') && filedRows().looks.indexOf(filedEnding(name)) >= 0; }
+
+/** @param {string} url the file's own address @param {string} name @param {HTMLElement} body */
+function filedRead(url, name, body) {
+  var say = el('p', 'snug-file-say', 'Opening…');
+  body.appendChild(say);
+  var id = (/\/attachments\/[^/]+\/([^/?#]+)/.exec(url) || [])[1] || '';
+  fetch('/api/first-files/words?id=' + encodeURIComponent(decodeURIComponent(id)), { credentials: 'same-origin' }).then(function (r) {
+    if (!r.ok) throw new Error(String(r.status));
+    return r.json();
+  }).then(function (got) {
+    if (!body.contains(say)) return;
+    if (!got.words) { say.textContent = got.said || 'There are no words in this file to show. Download keeps a copy on this device, to open it there.'; return; }
+    var words = el('div', 'md snug-file-words');
+    // A sheet keeps sixteen figures of a third; six are shown.
+    var read = /^\.(xls|ods|numbers)/.test(filedEnding(name)) ? String(got.words).replace(/\b\d+\.\d{6,}\b/g, function (n) { return String(Number(Number(n).toPrecision(6))); }) : got.words;
+    words.innerHTML = renderMarkdown(read);
+    say.replaceWith(words);
+    if (got.more) body.appendChild(el('p', 'snug-file-say', 'That is the first part. Download has all of it.'));
+    filedUsed('file_look', 'opened', filedEnding(name));
+  }).catch(function () { say.textContent = 'This file could not be opened here. Download keeps a copy on this device.'; });
+}
+
+/* --- file_again: @ and a file's name, for one given before --- */
+
+/** @type {{list: HTMLElement | null, shown: any[], at: number, from: number, asked: number}} */
+var AGAIN = { list: null, shown: [], at: 0, from: -1, asked: 0 };
+
+function againClose() {
+  AGAIN.asked += 1;
+  if (AGAIN.list) AGAIN.list.hidden = true;
+  AGAIN.shown = [];
+  AGAIN.from = -1;
+  var box = $('input');
+  if (box) box.removeAttribute('aria-activedescendant');
+}
+
+function againDraw() {
+  var list = AGAIN.list;
+  if (!list) return;
+  list.textContent = '';
+  AGAIN.shown.forEach(function (f, i) {
+    var li = el('li', 'slash-item' + (i === AGAIN.at ? ' on' : ''));
+    li.id = 'againItem' + i;
+    li.setAttribute('role', 'option');
+    li.setAttribute('aria-selected', i === AGAIN.at ? 'true' : 'false');
+    var day = new Date(f.day + 'T12:00:00');
+    li.append(el('span', 'again-name', f.name), el('span', 'again-day', day.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: day.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })));
+    li.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    li.addEventListener('click', function () { againPick(f); });
+    list.appendChild(li);
+  });
+  list.hidden = false;
+  var box = $('input');
+  if (box) box.setAttribute('aria-activedescendant', 'againItem' + AGAIN.at);
+  var on = $('againItem' + AGAIN.at);
+  if (on) on.scrollIntoView({ block: 'nearest' });
+}
+
+/** @param {any} f */
+function againPick(f) {
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+  if (!box || AGAIN.from < 0) { againClose(); return; }
+  var at = AGAIN.from, caret = box.selectionStart || box.value.length;
+  box.value = box.value.slice(0, at) + box.value.slice(caret);
+  againClose();
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  box.focus();
+  box.setSelectionRange(at, at);
+  if (shared.attached.some(function (a) { return a.id === f.id; })) return;
+  var a = { key: 'att-again-' + f.id, name: f.name, size: f.size, status: 'ready', pct: 1, id: f.id, media_type: f.media_type, kind: f.kind,
+            thumb: null, error: '', xhr: null, session: f.session, file: null };
+  shared.attached.push(a);
+  attTookIn(a, { unseen: '' }, f.session);
+  drawAttachments();
+  filedUsed('file_again', 'attached', filedEnding(f.name));
+}
+
+if (filedOn('file_again')) {
+  (function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    var host = box ? box.closest('form') || box.parentElement : null;
+    if (!box || !host) return;
+    var input = box, later = 0;
+    var list = el('ul', 'slash-list again-list');
+    list.id = 'againList';
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', 'Your files');
+    list.hidden = true;
+    AGAIN.list = list;
+    host.appendChild(list);
+    input.addEventListener('input', function () {
+      window.clearTimeout(later);
+      var caret = input.selectionStart || 0;
+      var m = /(^|\s)@([^\s@]{0,40})$/.exec(input.value.slice(0, caret));
+      if (!m) { if (!list.hidden || AGAIN.from >= 0) againClose(); return; }
+      var from = caret - m[2].length - 1, asked = ++AGAIN.asked;
+      AGAIN.from = from;
+      later = window.setTimeout(function () {
+        fetch('/api/first-files/given?q=' + encodeURIComponent(m ? m[2] : ''), { credentials: 'same-origin' }).then(function (r) {
+          return r.ok ? r.json() : { files: [] };
+        }).then(function (got) {
+          if (asked !== AGAIN.asked || document.activeElement !== input) return;
+          // None by that name: an @ that is no file's stays as it was typed, with nothing over it.
+          if (!got.files.length) { list.hidden = true; AGAIN.shown = []; return; }
+          AGAIN.shown = got.files;
+          AGAIN.at = 0;
+          againDraw();
+        }).catch(function () { /* no list, and the message is still written */ });
+      }, 140);
+    });
+    // In capture, before the box's own keys: Enter would send the message, and Up bring back the last one.
+    input.addEventListener('keydown', function (e) {
+      if (list.hidden || !AGAIN.shown.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        AGAIN.at = (AGAIN.at + (e.key === 'ArrowDown' ? 1 : AGAIN.shown.length - 1)) % AGAIN.shown.length;
+        againDraw();
+      } else if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        againPick(AGAIN.shown[AGAIN.at]);
+      } else if (e.key === 'Escape') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        againClose();
+      }
+    }, true);
+    input.addEventListener('blur', function () { window.setTimeout(againClose, 150); });
+  }());
+}

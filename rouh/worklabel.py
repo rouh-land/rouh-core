@@ -341,6 +341,36 @@ def _make_video(a):
     return (f"Putting {len(clips)} clips together into a video" if many else "Putting a video together"), _arg(a, "title")
 
 
+@_step("make_word_file")
+def _make_word_file(a):
+    return "Writing a Word file", _arg(a, "title")
+
+
+@_step("make_excel_file")
+def _make_excel_file(a):
+    return "Making an Excel file", _arg(a, "title")
+
+
+@_step("make_slides_file")
+def _make_slides_file(a):
+    return "Making the slides", _arg(a, "title")
+
+
+@_step("make_qr_code")
+def _make_qr_code(a):
+    return "Making a QR code", _arg(a, "title")
+
+
+@_step("fill_pdf_form")
+def _fill_pdf_form(a):
+    return ("Filling in the form" if a.get("values") else "Reading the form's fields"), _arg(a, "file")
+
+
+@_step("read_attached_file")
+def _read_attached_file(a):
+    return "Reading on in the file", _arg(a, "file")
+
+
 @_step("make_clip")
 def _make_clip(a):
     return ("Making a premium video clip" if a.get("tier") == "premium" else "Making a video clip"), _arg(a, "prompt")
@@ -1711,6 +1741,9 @@ PLAIN: dict[str, str] = {
     "find_tools": "Getting ready", "tool_search": "Getting ready",
     # Pictures and video
     "make_picture": "Drawing a picture", "change_picture": "Changing a picture",
+    "make_word_file": "Writing a Word file", "make_excel_file": "Making an Excel file",
+    "make_slides_file": "Making slides", "make_qr_code": "Making a QR code", "fill_pdf_form": "Filling in a form",
+    "read_attached_file": "Reading a file",
     "make_video": "Making a video", "make_clip": "Making a video clip",
     # Commands and code
     "run_command": "Running a command", "Bash": "Running a command",

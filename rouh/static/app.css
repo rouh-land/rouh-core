@@ -8632,6 +8632,12 @@ a.att-name:hover { text-decoration: underline; }
   font-size: 11px; line-height: 15px; color: var(--bad);
   max-width: 240px; white-space: normal;
 }
+/* A QR code Rouh made: big enough to scan off the screen. */
+.turn-files .att.is-code { flex-direction: column; align-items: flex-start; padding: 0; background: none; border: 0; }
+.att.is-code .att-size { display: none; }
+.att.is-code img.att-thumb { width: 220px; height: 220px; background: #fff; image-rendering: pixelated; }
+/* What is in it that its words do not say (`rouh/file_facts.py`): told, not wrong. */
+.att-fact { font-size: 11px; line-height: 15px; color: var(--dim); max-width: 240px; white-space: normal; }
 /* What a file waits for before it goes up by itself: nothing is wrong, so it is not red. */
 .att-wait { font-size: 11px; line-height: 15px; color: var(--dim); max-width: 240px; }
 
@@ -14348,6 +14354,13 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .snug-file-body { flex: 1; min-height: 0; overflow: auto; }
 .snug-file-text { margin: 0; padding: 14px 16px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; }
 .snug-file-pdf { display: block; width: 100%; height: min(70dvh, 900px); border: 0; background: #fff; }
+.snug-file-words { padding: 16px 18px 24px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.snug-file-words > :first-child { margin-top: 0; }
+/* A sheet is wider than a phone: its table slides by itself. */
+.snug-file-words table { display: block; max-width: 100%; overflow-x: auto; }
+.again-day { margin-left: auto; padding-left: 12px; flex: none; color: var(--dim); font-size: 12px; }
+.again-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.again-list .slash-item { display: flex; align-items: center; }
 .snug-file-say { margin: 0; padding: 20px 16px; color: var(--dim); }
 
 /* night 68: rouh/build_crisp.py and rouh/first_cosy.py */

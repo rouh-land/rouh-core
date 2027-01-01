@@ -187,8 +187,12 @@ def ready(records, seconds: float = WAIT_SECONDS) -> None:
     A picture, a PDF and a text file are sent to the model as themselves and
     are never waited for. Blocks, so it is called off the event loop.
     """
+    from . import file_facts
+
     end = time.monotonic() + seconds
     for record in records or []:
+        # What it has in it that its words do not say, which the chip has nearly always asked already.
+        file_facts.keep(record, max(1.0, end - time.monotonic()))
         if record.get("kind") in _MODEL_READS:
             continue
         with _lock:
@@ -239,9 +243,10 @@ def words_in(path: str, kind: str = "", name: str = "") -> str | None:
     env.update(PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
     # Files inside files read (`rouh/inside_files.py`): the process imports nothing from Django,
     # so it is told the switch rather than reading it.
-    from . import inside_files
+    from . import inside_files, more_files
 
     env[inside_files.ENV] = "1" if inside_files.allowed() else "0"
+    env[more_files.ENV] = more_files.told()
     started = time.monotonic()
     try:
         done = subprocess.run([sys.executable, "-m", "rouh.extracting", path, kind],

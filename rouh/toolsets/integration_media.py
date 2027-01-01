@@ -12,6 +12,7 @@ What the registry's module shares with these methods is imported inside them, be
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 
 from .. import imaging, llmlog, turn_reach, untrusted
@@ -402,13 +403,46 @@ class MediaTools:
             record = await video_assembly.make(args or {}, self.cfg, store=store, chat=chat)
         except video_assembly.VideoFailed as exc:
             return f"No video was made: {exc.said}"
-        imaging.shown([attachments.marker(record)])
+        await self._show_file(attachments.marker(record), emit)
         made = record.get("made") or {}
         link = f"/attachments/{record.get('session_id') or chat}/{record['id']}"
         return (f"The video is made and kept in this chat: {record['name']} (id {record['id']}, "
                 f"{made.get('seconds', 0):.0f} seconds, {attachments.human_size(int(record.get('size') or 0))}). "
                 f"Give the person this link to watch it: [{record['name']}]({link}). It also shows "
                 "under your answer as a file.")
+
+    def _file_tools(self) -> None:
+        """A Word, Excel or PowerPoint file, a QR code and a filled in form made into the chat, and the rest
+        of a long file read (`rouh/made_files.py`)."""
+        from .. import made_files
+
+        for one in made_files.TOOLS:
+            self._own(one["name"], one["description"], one["schema"],
+                      functools.partial(self._made_file, one["name"], one["switch"]), area="files", brief=one["brief"])
+
+    async def _made_file(self, tool, switch, args, emit):
+        from .. import attachments, file_facts, made_files, tenancy
+        from ..tools import _files_store
+
+        if not await asyncio.to_thread(file_facts.on, switch):
+            return untrusted.ours(f"That is switched off ({made_files.TITLES[switch]}, in Evolution, Mutations).")
+        chat, store = self.memory.answering_chat(), _files_store()
+        if store is None or not chat:
+            return untrusted.ours("Files are made and read in a chat only.")
+        try:
+            said, record = await asyncio.to_thread(made_files.run, tool, args or {}, store=store, chat=chat,
+                                                   who=tenancy.speaker())
+        except made_files.Refused as exc:
+            return untrusted.ours(str(exc))
+        if record is not None:
+            await self._show_file(attachments.marker(record), emit)
+        return said
+
+    async def _show_file(self, marker, emit):
+        """A file made in this turn, drawn under the answer now and written down with it at the turn's end."""
+        imaging.shown([marker])
+        if emit is not None:
+            await emit({"type": "made_file", "file": imaging.on_screen(marker)})
 
     def _clip_tool(self) -> None:
         """One tool that makes a video clip into the chat (`rouh/video.py`)."""

@@ -11,6 +11,7 @@ import unicodedata
 from pathlib import Path
 
 from . import objects
+from .latin import CYRILLIC as _CYRILLIC, LATIN as _LATIN
 from .objecttree_disk import STEP_FOLDER, _skip
 
 
@@ -123,34 +124,6 @@ def _next_step_label(root: Path, rows: dict, under: dict, owner_row: dict,
 # ---------------------------------------------------------------------------
 # The names
 # ---------------------------------------------------------------------------
-
-# Cyrillic to Latin for a folder name: the official Bulgarian system (the
-# Transliteration Act of 2009), with the Russian, Ukrainian, Serbian and
-# Macedonian letters Bulgarian lacks added alongside. A Cyrillic title used to
-# lose every letter and become "N.object"; "Годишна инвентаризация на склада"
-# is now 6.godishna-inventarizatsiya-na-sklada.
-_CYRILLIC = str.maketrans({
-    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ж": "zh",
-    "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m", "н": "n",
-    "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f",
-    "х": "h", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "sht", "ъ": "a", "ь": "y",
-    "ю": "yu", "я": "ya",
-    # Russian and Belarusian
-    "ё": "yo", "ы": "y", "э": "e", "ў": "u",
-    # Ukrainian
-    "є": "ye", "і": "i", "ї": "yi", "ґ": "g",
-    # Serbian and Macedonian
-    "ђ": "dj", "ћ": "c", "џ": "dz", "ј": "j", "љ": "lj", "њ": "nj",
-    "ѓ": "gj", "ќ": "kj", "ѕ": "dz",
-})
-
-# Latin letters that are not a plain letter with an accent on it, so taking
-# the accent off (below) leaves them as they were and they would be dropped.
-_LATIN = str.maketrans({
-    "ß": "ss", "æ": "ae", "œ": "oe", "ø": "o", "ł": "l", "đ": "d", "ð": "d",
-    "þ": "th", "ı": "i", "ħ": "h", "ŋ": "ng",
-})
-
 
 def _dashed(said: str) -> str:
     said = re.sub(r"[^a-z0-9]+", "-", said).strip("-")
