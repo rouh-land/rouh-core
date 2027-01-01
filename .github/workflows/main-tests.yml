@@ -107,9 +107,26 @@ jobs:
             --entrypoint /opt/rouh-guard/bin/rouh-guard-install rouh-guard:check /out
           docker run --rm --user 0:0 -v ci-guard:/opt/rouh-guard:ro -v ci-extra:/extra -v "$PWD:/src:ro" \
             --entrypoint python "$PREFIX/rouh-base:latest" -I /opt/rouh-guard/bin/rouh-code-install --extra-only /src
+          status=0
           guard/bin/check-base.sh --base "$PREFIX/rouh-base:latest" --guard rouh-guard:check --code-dir . \
-            --extra-volume ci-extra --name rouh-main-check | tee check.log
+            --extra-volume ci-extra --name rouh-main-check | tee check.log || status=$?
           { echo "### The check of $GITHUB_SHA"; echo; echo '```'; grep -E '^(ok|FAIL|gap|[0-9]+ passed)' check.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # What failed is said where anybody can read it: a run's logs need a login, and a repair job has none.
+          if [ "$status" != 0 ]; then
+            python3 - check.log <<'PY'
+          import json, sys
+          lines = open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines()
+          last = next((x for x in reversed(lines) if x.startswith("ROUH-CHECK ")), "")
+          try:
+              failed = json.loads(last.split(" ", 1)[1])["failed"]
+          except (IndexError, KeyError, ValueError):
+              failed = []
+          for f in failed or [{"name": "the whole check", "why": "it stopped before saying how it went: " + " ".join(lines[-3:])}]:
+              said = f"{f.get('name')}: {f.get('why')}"[:900]
+              print("::error title=A check failed::" + said.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))
+          PY
+            exit "$status"
+          fi
 
   stack:
     name: The stack test

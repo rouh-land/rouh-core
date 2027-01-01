@@ -66,6 +66,7 @@ def notion_import_is_kept_sealed() -> None:
     import time
     import zipfile
     from types import SimpleNamespace
+    from unittest import mock
 
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import ec
@@ -89,7 +90,19 @@ def notion_import_is_kept_sealed() -> None:
     pub = dj._b64(ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
         serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
     uid = ""
+    # How much room there is, is said here and not read: the throwaway container these checks run in has a disk of 1 GB
+    # (`guard/bin/check-base.sh`), and an import rightly leaves 3 GB free (1 January 2027: no new version went out).
+    room = mock.patch.object(ni, "_disk_free", return_value=ni.SPARE - 1)
+    disk = room.start()
     try:
+        try:
+            ni.begin(me, "check.zip", len(data))
+        except ValueError as exc:
+            expect("GB free" in str(exc), f"a full disk is refused without saying so: {exc}")
+        else:
+            expect(False, "an import is begun on a disk that has no room for it")
+        expect(not NotionImport.objects.filter(user_id=me.user_id).exists(), "an import refused for room left something behind")
+        disk.return_value = 2 * ni.SPARE
         DreamJournal.objects.create(org_id=me.org_id, user_id=me.user_id, public_key=pub, proof_hash="not-a-proof", made_at=time.time())
         uid = ni.begin(me, "check.zip", len(data))["uid"]
         ni.put(me, uid, 0, data)
@@ -101,9 +114,9 @@ def notion_import_is_kept_sealed() -> None:
         expect(row.state == "ready", f"a small export was not gone through: {row.state} {row.error}")
         expect([i["title"] for i in ni.items(me, uid)["items"]] == ["Recipes"], "a page named for therapy is listed with the open ones")
         kept = repr(list(NotionItem.objects.filter(made_from=row).values())) + repr(NotionImport.objects.filter(uid=uid).values()[0])
-        disk = b"".join(p.read_bytes() for p in Path(notion_store.root()).rglob("*") if p.is_file())
+        files = b"".join(p.read_bytes() for p in Path(notion_store.root()).rglob("*") if p.is_file())
         for word in ("Therapy", "Recipes", "basalt", "obsidian"):
-            expect(word not in kept and word.encode() not in disk, f"something of an upload is kept in plain: {word}")
+            expect(word not in kept and word.encode() not in files, f"something of an upload is kept in plain: {word}")
         for ask in (lambda: ni.locked(me, "", uid), lambda: ni.locked(me, "wrong", uid)):
             try:
                 ask()
@@ -121,4 +134,5 @@ def notion_import_is_kept_sealed() -> None:
     finally:
         if uid and NotionImport.objects.filter(uid=uid).exists():
             ni.delete(me, uid)
+        room.stop()
         DreamJournal.objects.filter(org_id="check-org", user_id=me.user_id).delete()

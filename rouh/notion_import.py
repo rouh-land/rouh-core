@@ -124,12 +124,18 @@ def begin_link(who, url) -> dict:
     return said(imp)
 
 
+def _disk_free(path: str) -> int:
+    """What the disk still takes. Rouh's own check of this (`selfcheck/own_notion.py`) says it instead, because the
+    disk it runs on is smaller than `SPARE`."""
+    return shutil.disk_usage(path).free
+
+
 def _room(size: int) -> None:
     """Whether the disk takes the file and everything out of it, which is often a little bigger."""
     import os
 
     os.makedirs(store.root(), mode=0o700, exist_ok=True)
-    need, free = int(size * 2.2) + SPARE, shutil.disk_usage(store.root()).free
+    need, free = int(size * 2.2) + SPARE, _disk_free(store.root())
     if free < need:
         raise ValueError(f"This Rouh's disk has {free // 1024 ** 3} GB free, and this file needs {need // 1024 ** 3 + 1} GB.")
 
@@ -491,7 +497,7 @@ def _go_through(imp, mine) -> None:
         kept.drop(where)
         return _Watched(kept.whole(kept.put_whole(_Watched(src, beat), where), where), beat)
 
-    room = shutil.disk_usage(kept.dir).free - SPARE // 2
+    room = _disk_free(kept.dir) - SPARE // 2
     export = reading.Export(_Watched(kept.whole(imp.size), beat), keep_zip, room)
     beat(0, total=len(export.found))
     nodes = export.tree()
