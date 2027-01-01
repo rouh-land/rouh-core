@@ -7,7 +7,7 @@ take". So the list is two things:
   come up when the trip fits (`switch`: winter, beach, golf), and what is checked at the front door (`door`). A new
   person starts with `STARTER`. Pressing things on a trip never changes it.
 - **Trips** (`TravelTrip`), each with a list of its own (`kept`): a copy of the whole list, made the moment the person
-  first does anything to the trip, and for the others the day they leave at the latest (`_settle`). From then on nothing
+  first does anything to the trip, and for the others once the day they leave is over (`_settle`). From then on nothing
   done to the whole list or to another trip reaches it, and it can be read years later. Until then it follows the whole
   list. What is on the page is worked out from it (`seen`): the basics, the groups that are on, a number on what goes by
   nights (`many`), less what is left out, plus what only this trip has. A trip comes from the calendar or is begun by
@@ -184,8 +184,9 @@ def _hold(row, whole) -> None:
 
 
 def _settle(who, whole) -> None:
-    """Before the whole list changes: a trip that has begun or is over keeps the list as it was."""
-    rows(who).filter(kept__isnull=True, start__lte=today_of(who)).exclude(state=DISMISSED).update(kept=whole.groups)
+    """Before the whole list changes: a trip that began before today keeps the list as it was. One that begins today is
+    still being packed, so what is added to the whole list this morning is on it."""
+    rows(who).filter(kept__isnull=True, start__lt=today_of(who)).exclude(state=DISMISSED).update(kept=whole.groups)
 
 
 def seen(who, row, whole, today: date) -> dict:
