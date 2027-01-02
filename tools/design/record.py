@@ -13,6 +13,10 @@ journeys first, one of two directions, a stranger who can say where they are, a 
     python3 tools/design/record.py where --home "Your trips" --screens 6 --lost 1 [--finished]
                                                                 the stranger's test (rouh/design/critic.md): on the
                                                                 plain boxes, then with --finished on the real look
+    python3 tools/design/record.py ease --new DIR/report.json --today DIR2/report.json [--fewest 2,3,1,4,2]
+                                                                somebody new did real things in it and on today's
+                                                                screen, counted by rouh/design/walk.py; --first "why"
+                                                                in place of --today when there is no screen today
     python3 tools/design/record.py journey "Decide a problem" --target "1 click, 5 s" --met --how "..."
     python3 tools/design/record.py designs designs/<screen>     rouh/design/shoot.mjs on the prototype (full tier), before
                                                                 the screen's code changes; designs/<screen>/ is
@@ -38,7 +42,8 @@ journeys first, one of two directions, a stranger who can say where they are, a 
 
 Landing refuses a change to the screen when: there is no record; a journey is missed; no state beyond the first look
 was recorded; the subtractor did not look, or left something with no reason; `screens` found a fault or never ran. On
-the full tier also when: no direction is named; a stranger was lost, or never saw the finished screens; the last critic
+the full tier also when: no direction is named; a stranger was lost, or never saw the finished screens; nobody new did
+real things in it, or its ease of use is under 7 of 10 or worse than today's; the last critic
 round left a blocker; it was not set beside the best screen, or came out below it; `designs/<screen>/` (brief.md,
 journeys.md, ia.md, states.md, loop-log.md, HANDOFF.md, a-<name>/index.html) is not committed whole, or the screen's own
 files changed before its prototype was checked. A new script, style sheet or template is always the full tier. When only
@@ -248,7 +253,7 @@ def cmd_skill(_a) -> int:
 def cmd_start(a) -> int:
     rec = {"tier": a.tier, "what": a.what, "started": time.time(), "journeys": [], "designs": [],
            "critic": [], "screens": {}, "files": {}, "cost_usd": None,
-           "version": ds.WHERE, "states": [], "subtract": None, "direction": a.direction or "", "where": []}
+           "version": ds.EASE, "states": [], "subtract": None, "direction": a.direction or "", "where": []}
     found = ds.find_skill(ROOT)
     rec["skill"] = str(found["path"]) if found["path"] else ""
     rec["guide"] = "private" if found["guide"] else "the standard's own"
@@ -279,6 +284,29 @@ def cmd_where(a) -> int:
     save(rec)
     print(f"Where am I: lost on {a.lost} of {a.screens} screen(s). Home is {a.home}."
           + (" Mend the structure or the title, and ask a new stranger." if a.lost else ""))
+    return 0
+
+
+def cmd_ease(a) -> int:
+    """Ease of use, by arithmetic from what somebody new did in it, and on today's screen (2 January 2027)."""
+    rec = need(load())
+    if bool(a.today) == bool(a.first):
+        sys.exit("Say --today <report of today's screen>, or --first \"why there is no screen today\".")
+    read = lambda p: json.loads(Path(p).read_text(encoding="utf-8"))  # noqa: E731
+    new = read(a.new)
+    fewest = [int(x) for x in a.fewest.split(",")] if a.fewest else None
+    if fewest and len(fewest) != len(new):
+        sys.exit(f"--fewest has {len(fewest)} numbers for {len(new)} jobs.")
+    try:
+        rec["ease"] = {**ds.ease_marks(new, read(a.today) if a.today else None, fewest), "first": a.first, "at": time.time()}
+    except ValueError as exc:
+        sys.exit(f"{exc}.")
+    save(rec)
+    e = rec["ease"]
+    for job, mark in zip(e["jobs"], e["each"]):
+        print(f"  {mark:4g}  {job}")
+    print(f"Ease of use: {e['mark']:g} of 10" + (f", today's {e['today']:g}." if e["today"] is not None else ".")
+          + "".join(f" Landing refuses it: {w}." for w in ds.ease_wrong(rec)))
     return 0
 
 
@@ -786,6 +814,12 @@ def main(argv=None) -> int:
     s.add_argument("--blockers", type=int, required=True)
     s.add_argument("--report", default="")
     s.set_defaults(fn=cmd_critic)
+    s = sub.add_parser("ease")
+    s.add_argument("--new", required=True)
+    s.add_argument("--today", default="")
+    s.add_argument("--first", default="")
+    s.add_argument("--fewest", default="")
+    s.set_defaults(fn=cmd_ease)
     s = sub.add_parser("beside")
     s.add_argument("--with", dest="with_", required=True)
     s.add_argument("--mine", type=float, required=True)

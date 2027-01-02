@@ -23,7 +23,8 @@ with the journeys, journeys before pages, the design guide, and looking at your 
   the change, and `rouh/codechanges.py` in the core for every proposal, `rouh-propose`'s included, so a
   change with no record is refused there too): a change to the screen lands only
   with a clean design record (`tools/design/record.py`): every journey met, no fault at 1440 or
-  390 px, and on the full tier a direction, a stranger who is lost nowhere, and a critic round with no blocker left.
+  390 px, and on the full tier a direction, a stranger who is lost nowhere, somebody new who finds their way at least as well as
+  today, and a critic round with no blocker left.
 
 **Two directions, and the standard is Rouh's** (2 January 2027). The owner asked that whatever anybody builds
 with Rouh comes out as the dream journal and Travel did, or as the midnight look did, by itself. Until then the
@@ -32,6 +33,12 @@ other Rouh built from a thinner text. Now it is `rouh/design/`, in Rouh's own wo
 of it: a World for an app, Midnight for everything else, and the way about decided and tested on strangers
 before the looks. What it replaced here: "any other new screen keeps Rouh's own colours", and the
 paragraphs that quoted ‹owner› to people who are not ‹him›.
+
+**Ease of use weighs as much as looks** (2 January 2027). The owner, living with the two directions: a little more
+weight went to design than to practicality; menus, sections and headings must be easy to find one's way by, with no
+less design. Only looks had a mark, and the comparison that decided a landing was of pictures. So a screen people work
+in starts with what they came for, somebody new does real things in it with each press counted (`rouh/design/walk.py`,
+`ease_marks`), and landing refuses one that is harder to use than what it replaces, whatever it looks like.
 
 **What stays private** is in the workspace's `.claude/skills/bb-local-design/`: `taste.md`, what the owner has
 said of looks (every Rouh's owner has their own), and Anthropic's design guide, which has no published
@@ -105,6 +112,13 @@ BESIDE = 3
 #: The owner had complained of the way about in the dream journal, in the Guide and then in all of them, each
 #: time after it had been put into words, so landing asks for it.
 WHERE = 4
+#: A record started by a record.py that also counts ease of use (2 January 2027). The looks were marked and the way
+#: about was asked of pictures, so a prettier screen that was slower to use than the one it replaced could land.
+EASE = 5
+#: What each of the two marks must reach, looks and ease of use. Neither makes up for the other.
+PASS = 7
+#: How far under today's mark is still the same: one newcomer, one step, one job of four.
+CHANCE = 0.25
 
 #: Measured aims for the full tier, per screen (task 169, test 3 and ‹owner›'s brief).
 AIM = "about 45 to 60 minutes and about 15 dollars a screen"
@@ -115,30 +129,35 @@ AIM = "about 45 to 60 minutes and about 15 dollars a screen"
 FOR_AGENTS = f"""\
 ## Design: one standard for everything a person sees
 
-Everything you build or change that a person sees follows one process: a screen of Rouh, a gene's screen, an app, a fix, a page of the workspace, a card. It comes out in one of two directions, at the level of the best ‹owner› has praised. A change with no screen is not affected.
+Everything you build or change that a person sees follows one process: a screen of Rouh, a gene's screen, an app, a fix, a page of the workspace, a card. It comes out in one of two directions, at the level of the best ‹owner› has praised, and as easy to use as it is good to look at: two marks, and neither makes up for the other. A change with no screen is not affected.
 
-**The standard is in Rouh's own code:** `{STANDARD}/` in a checkout of it, or `{STANDARD_AT}/` from any other run. Before you design, read `directions.md` (the two directions, where am I, pictures) and `taste.md`, what ‹owner› has called ugly and beautiful, in the workspace at `{SKILL}/taste.md`. When ‹he› says something new about looks or getting about, add it there in the same turn; if the file is not there, begin it from the one in the standard. `python3 tools/design/record.py skill` says where everything is, and whether the workspace has more to read.
+**The standard is in Rouh's own code:** `{STANDARD}/` in a checkout of it, or `{STANDARD_AT}/` from any other run. Before you design, read `directions.md` (the two directions, where am I, menus and headings, redesigning a section, pictures) and `taste.md`, what ‹owner› has called ugly and beautiful, in the workspace at `{SKILL}/taste.md`. When ‹he› says something new about looks or getting about, add it there in the same turn; if the file is not there, begin it from the one in the standard. `python3 tools/design/record.py skill` says where everything is, and whether the workspace has more to read.
 
 **The two directions.** You choose, from what the thing is, and never ask.
-- **World:** an app, a place somebody goes to for one part of life (dreams, travel, health, money). A world of its own, unlike every other app: a named art tradition from its subject, one hero who travels through its pages, the picture as the page itself, its own letters, things to press made of that world, movement, and the person's own traces building up in it. Its pictures are painted on this Rouh's ChatGPT plan at no cost (`tools/design/paint.py --can` says whether there is one); only with none are they drawn in code, in a tradition that is flat by nature. Never a paid picture call.
-- **Midnight:** everything else that is Rouh or that Rouh writes: general screens, settings, lists, the Guide, explainers, reports, cards. The midnight blue of rouh.land: the answer as a very large headline, one picture drawn from plain shapes, amber only for the person's own move. Inside Rouh it comes from the names at the top of `rouh/static/app.css`, never a fixed grey, black or blue. Nothing painted, and no metaphor to work out. A page that stands alone is also readable in light and on paper.
+- **World:** an app, a place somebody goes to for one part of life (dreams, travel, health, money). A world of its own, unlike every other app: a named art tradition from its subject, one hero who travels through its pages, the picture as the page itself (on a screen people work in, its ground, edge and things, with the list first), its own letters, things to press made of that world, movement, and the person's own traces building up in it. Its pictures are painted on this Rouh's ChatGPT plan at no cost (`tools/design/paint.py --can` says whether there is one); only with none are they drawn in code, in a tradition that is flat by nature. Never a paid picture call.
+- **Midnight:** everything else that is Rouh or that Rouh writes: general screens, settings, lists, the Guide, explainers, reports, cards. The midnight blue of rouh.land: the answer as a very large headline, one picture drawn from plain shapes (on a screen people work in, made of the rows themselves), amber only for the person's own move. Inside Rouh it comes from the names at the top of `rouh/static/app.css`, never a fixed grey, black or blue. Nothing painted, and no metaphor to work out. A page that stands alone is also readable in light and on paper.
 - Something made for a client or another brand follows that brand.
 
-**Where am I, before any looks.** Decide which screen is home and why, at most two levels, and one way back on each screen named after where it goes. Where a thing holds several of something, home is the list of them. Test it with a stranger on plain boxes, then draw (`directions.md`).
+**Easy to find your way in, before any looks.**
+- Where am I: which screen is home and why, at most two levels, one way back on each screen named after where it goes. Where a thing holds several of something, home is the list of them.
+- On a screen people work in, what they came for is first under the title and fills at least two thirds of a phone's first screen; the character lives in the rest.
+- Menus, sections and headings: names that say what is inside in the person's words, the most used first and in sight, rows that show how the thing stands, headings that tell the page when only they are read, a way to jump through a long page, the same thing in the same place everywhere.
+- Somebody new does five to eight real things in it, each press counted by `rouh/design/walk.py`, against today's screen. Under 7 of 10, or worse than today, does not pass, however good it looks.
+- Redesigning a section that exists starts from `before.md`: what people really do there and how often, where it goes wrong, the list of what must survive, and the structure today beside the new one. Change the structure, not only the surface.
 
 **The tier.** You choose it, and never ask.
 1. **Full,** for a new screen of Rouh, an app wherever it lives, or one whose structure, navigation or journeys change. In this order:
-   1. `brief.md` (from the standard's template, with ‹owner›'s own words and ‹his› numbered complaints), `journeys.md` (where each starts, the question, the answer, the action, a target such as "1 press, 5 s"; you work them out, ‹he› is never asked), `ia.md` (the map), `states.md` (the awkward real ones).
-   2. The stranger's test on plain boxes, until no screen is lost.
+   1. `brief.md` (from the standard's template, with ‹owner›'s own words and ‹his› numbered complaints), `journeys.md` (where each starts, the question, the answer, the action, a target such as "1 press, 5 s"; you work them out, ‹he› is never asked), `ia.md` (the map), `states.md` (the awkward real ones), and `before.md` where a screen exists.
+   2. Plain boxes that can be clicked: the stranger places each screen and the newcomer does the jobs, there and on today's screen, until nobody is lost and it passes.
    3. **One** direction as one HTML file, never two or three unless ‹he› asks. Look at it at 1440 and 390 px.
    4. The critic, a new helper each round, until no blocker is left, at most {MOST_ROUNDS} rounds. Each round sets it beside the best screen ‹he› has praised; lower than that, or a complaint ‹he› would make again, is a blocker.
-   5. The stranger once more on the finished screens, and the subtractor once.
+   5. The stranger and the newcomer once more on the finished screens, and the subtractor once.
    6. `HANDOFF.md`, then the real code, proved in a browser, and landed.
    Aim: {AIM}.
 2. **Small,** for a label, a button, a field or a fix on a screen that exists: the journeys it touches, the screen's own look and way of getting about (an old grey or black it touches becomes one of the names), every state looked at, the subtractor once. No critic.
 3. **A page of the workspace** (an explainer, a report, research): the journeys, the map and the look in one short `designs/journeys.md`, the page looked at in both themes and both widths, the subtractor once. No critic.
 
-The prompts for the three helpers are in `critic.md`, given word for word, to a new helper and never a fork.
+The prompts for the four helpers are in `critic.md`, given word for word, to a new helper and never a fork.
 
 **Every state.** A screen that is right when fresh can be cluttered once used. Look at each changed element untouched, after the person acts, closed or expired, and repeated down a history. A state the screen already shows (a tick, an option that is gone) gets no label.
 
@@ -161,7 +180,7 @@ In your last message say only, in one plain sentence under How, that it was trie
 BUILD_STAGE = f"""\
 ## Design
 
-If this work changes anything a person sees, follow "Design: one standard for everything a person sees" in your instructions, and read `{STANDARD}/directions.md` in this checkout first. Choose the direction (a World of its own for an app, Midnight for everything else, a client's own brand) and the tier yourself, and do not ask. Decide and test where the person is and how they get back before the looks. Keep the record with `tools/design/record.py`: landing reads it before it pushes a change to the screen. Then build it into the real code, prove it in the browser, and land it. Nobody approves it on the way. If nothing a person sees changes, this section does not apply."""
+If this work changes anything a person sees, follow "Design: one standard for everything a person sees" in your instructions, and read `{STANDARD}/directions.md` in this checkout first. Choose the direction (a World of its own for an app, Midnight for everything else, a client's own brand) and the tier yourself, and do not ask. Decide and test how the person finds their way before the looks, and count it against today's screen: ease of use has a mark of its own, as heavy as the looks. Keep the record with `tools/design/record.py`: landing reads it before it pushes a change to the screen. Then build it into the real code, prove it in the browser, and land it. Nobody approves it on the way. If nothing a person sees changes, this section does not apply."""
 
 #: What Ask AI and the comment pass are told when they may change a page: the small tier.
 FOR_PAGE_EDITS = (
@@ -177,7 +196,8 @@ FOR_PAGE_EDITS = (
     "midnight blue and never black, its answer large, amber only for what waits for the reader, pictures "
     "drawn from plain shapes, and it also reads in light and on paper. A client's page keeps the client's look.\n"
     "- Keep the way about: a new part is on a page the reader can already find, with its name once, and "
-    "leaves the way back where it was. Add no level and no second menu.\n"
+    "leaves the way back where it was. Add no level and no second menu. Its heading says what is under it in the "
+    "reader's words, and it stands where its use puts it: what is needed most often comes first.\n"
     "- Make what you add good to look at: lined up with what is round it, on the page's own sizes and "
     "spaces, one thing that stands out and the rest quiet. Prefer a large number, a bar or a drawing to "
     "another paragraph, and a fill to an outline. No labels in small capitals or monospace, no letter "
@@ -285,9 +305,9 @@ def _have(p: Path, looked: list[str]) -> dict:
 def skill_report(found: dict, root: Path | str | None = None) -> str:
     at = standard(root)
     lines = [f"The design standard: {at}",
-             f"  read first: {at / 'directions.md'} (the two directions, where am I, pictures)",
+             f"  read first: {at / 'directions.md'} (the two directions, finding your way, pictures)",
              f"  the brief: {at / 'brief.md'}",
-             f"  the three helpers' prompts: {at / 'critic.md'}",
+             f"  the four helpers' prompts: {at / 'critic.md'}",
              f"  more on craft: {at / 'frontend-design' / 'frontend-design-SKILL.md'} (Apache 2.0)"]
     if found.get("taste"):
         lines.append(f"The owner's taste, in their own words: {found['taste']}")
@@ -356,6 +376,11 @@ def summary(rec: dict) -> str:
         lines.append(f"  prototype check ({d['folder']}): {'clean' if d.get('ok') else 'FAULTS: ' + '; '.join(d.get('faults', [])[:4])}")
     for c in rounds:
         lines.append(f"  critic round {c['round']}: {c['blockers']} blocker(s)")
+    if rec.get("ease"):
+        e = rec["ease"]
+        lines.append(f"  ease of use: {e['mark']:g} of 10 over {len(e['jobs'])} job(s), "
+                     + (f"today's {e['today']:g}" if e.get("today") is not None else "no screen today")
+                     + "".join(f"\n    WORSE: {w}" for w in e.get("worse") or []))
     if rec.get("beside"):
         b = rec["beside"]
         lines.append(f"  beside {b['with']}: {b['mine']:g} to {b['theirs']:g}, {b['again']} of {b['complaints']} complaint(s) would be made again")
@@ -450,6 +475,8 @@ def judge(repo: Path | str, before: str, after: str,
         wrong += designs_wrong(repo, after, rec)
         if rec.get("version", 1) >= WHERE:
             wrong += where_wrong(rec)
+        if rec.get("version", 1) >= EASE:
+            wrong += ease_wrong(rec)
         rounds = rec.get("critic") or []
         if not rounds:
             wrong.append("the full tier has no critic round")
@@ -490,6 +517,56 @@ def beside_wrong(rec: dict) -> list[str]:
         wrong.append(f"beside {got['with']} it is the lesser one ({got['mine']:g} to {got['theirs']:g})")
     if got.get("again", 1):
         wrong.append(f"{got['again']} complaint(s) already made about looks would be made again")
+    return wrong
+
+
+def ease_marks(new: list[dict], today: list[dict] | None = None, fewest: list[int] | None = None) -> dict:
+    """Ease of use out of 10, by arithmetic from what somebody new did (`rouh/design/walk.py report`), and where the new
+    screen is worse than today's. A step is a press or a scroll: both are looking, deciding and moving. The jobs are in
+    the order of how often they are done. `fewest` is the shortest way a job can be done, in steps, where whoever drew
+    it knows one shorter than either newcomer took."""
+    if today and [j["job"] for j in today] != [j["job"] for j in new]:
+        raise ValueError("the two reports are not about the same jobs, in the same order")
+
+    def steps(j: dict) -> int:
+        return j["presses"] + j["scrolls"]
+
+    def one(j: dict, least: int) -> float:
+        if not j.get("done"):
+            return 0.0
+        return max(0.0, 10 - max(0, steps(j) - least) - j["guesses"])
+
+    mine, theirs, worse = [], [], []
+    for i, j in enumerate(new):
+        t = today[i] if today else None
+        ways = [steps(x) for x in (j, t) if x and x.get("done")] + ([fewest[i]] if fewest else [])
+        least = min(ways or [0])
+        mine.append(one(j, least))
+        if t:
+            theirs.append(one(t, least))
+            if t.get("done") and not j.get("done"):
+                worse.append(f"\"{j['job']}\" could be done today and no longer was")
+            elif i < 3 and t.get("done") and steps(j) > steps(t):
+                worse.append(f"\"{j['job']}\" takes {steps(j)} steps, and {steps(t)} today")
+    got = {"mark": round(sum(mine) / len(mine), 1) if mine else 0.0, "each": mine, "jobs": [j["job"] for j in new],
+           "today": round(sum(theirs) / len(theirs), 1) if theirs else None, "worse": worse}
+    if theirs and got["mark"] < got["today"] - CHANCE:
+        worse.insert(0, f"it is harder to use than today's ({got['mark']:g} to {got['today']:g})")
+    return got
+
+
+def ease_wrong(rec: dict) -> list[str]:
+    """What is wrong with how easy a full-tier design is to use: a mark of its own, which good looks do not make up for."""
+    got = rec.get("ease")
+    if not got:
+        return ["nobody new did real things in it (record.py ease, \"The newcomer\" in rouh/design/critic.md)"]
+    wrong = list(got.get("worse") or [])
+    if len(got.get("jobs") or []) < 5:
+        wrong.append("the newcomer did fewer than five jobs")
+    if got.get("mark", 0) < PASS:
+        wrong.append(f"ease of use is {got.get('mark', 0):g} of 10, under {PASS}")
+    if got.get("today") is None and not (got.get("first") or "").strip():
+        wrong.append("it was not counted against today's screen (record.py ease --today, or --first \"why there is none\")")
     return wrong
 
 
@@ -582,5 +659,5 @@ if __name__ == "__main__":
     raise SystemExit(main())
 
 
-__all__ = ["BUILD_STAGE", "STALE_ONLY", "judge", "DESIGNS", "DESIGN_FILES", "FOR_AGENTS", "designs_wrong", "taste_wrong", "where_wrong", "TASTE", "WHERE", "DIRECTIONS", "STANDARD", "FOR_PAGE_EDITS", "SCREEN_PATHS", "TIERS", "blobs_now", "check",
+__all__ = ["BUILD_STAGE", "STALE_ONLY", "judge", "DESIGNS", "DESIGN_FILES", "FOR_AGENTS", "designs_wrong", "taste_wrong", "where_wrong", "ease_marks", "ease_wrong", "EASE", "PASS", "TASTE", "WHERE", "DIRECTIONS", "STANDARD", "FOR_PAGE_EDITS", "SCREEN_PATHS", "TIERS", "blobs_now", "check",
            "find_skill", "for_runs", "is_screen", "screen_files", "skill_report", "stage_section", "standard", "summary"]
