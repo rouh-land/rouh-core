@@ -16,12 +16,13 @@ import re
 from pathlib import Path
 
 from . import archiving, objects, owning
+from .wording import w as _w
 
 #: A reference the way it is said: "58", "62-18", "62 dash 18", "19.4",
 #: "19-04-1", "task 19 step 4". Only the numbers matter, in order.
 _NUMBERS = re.compile(r"\d+")
 #: What a spoken reference may hold besides its numbers.
-_REF_WORDS = re.compile(r"^(?:pin|unpin|prioriti[sz]e|task|step|subtask|number|no\.?|#|dash|"
+_REF_WORDS = re.compile(r"^(?:pin|unpin|prioriti[sz]e|task|item|step|subtask|subitem|number|no\.?|#|dash|"
                         r"minus|point|dot|hyphen|slash|and|[-./\s,])*$", re.I)
 #: The leading number of a step folder: `19-04` of `19-04.packages`, `01` of
 #: `01-gather-data`, which is where a step's number is written.
@@ -56,10 +57,10 @@ def find(said: str) -> dict:
     """
     text = str(said or "").strip()
     if not text:
-        return {"ok": False, "why": "No task or step was named."}
+        return {"ok": False, "why": _w("No task or step was named.")}
     st = _store()
     if st is None:
-        return {"ok": False, "why": "Rouh's register of tasks is not open on this machine."}
+        return {"ok": False, "why": _w("Rouh's register of tasks is not open on this machine.")}
     numbers = [int(n) for n in _NUMBERS.findall(text)]
     if numbers and _REF_WORDS.match(_NUMBERS.sub(" ", text)):
         return _by_numbers(st, numbers)
@@ -69,7 +70,7 @@ def find(said: str) -> dict:
 def _by_numbers(st: objects.ObjectStore, numbers: list[int]) -> dict:
     task = st.numbered_task(numbers[0])
     if task is None:
-        return {"ok": False, "why": f"There is no task {numbers[0]}."}
+        return {"ok": False, "why": f"{_w("There is no task ")}{numbers[0]}."}
     at, shown = task, str(task.number)
     rest = numbers[1:]
     # "62-18" is said with the task's number again in front of the step's, and
@@ -115,7 +116,7 @@ def _ends_in(slug: str, part: int) -> bool:
 def _by_name(st: objects.ObjectStore, text: str) -> dict:
     words = [w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in ("the", "task", "step")]
     if not words:
-        return {"ok": False, "why": "No task or step was named."}
+        return {"ok": False, "why": _w("No task or step was named.")}
     kept = archiving.archived(st)
     hits = []
     for row in st.list_tasks(limit=None):
@@ -131,6 +132,6 @@ def _by_name(st: objects.ObjectStore, text: str) -> dict:
         row = hits[0]
         return {"ok": True, "id": row.id, "name": _label(row, number_of(row.slug, row.number))}
     if not hits:
-        return {"ok": False, "why": f"No open task or step is called “{text}”."}
-    return {"ok": False, "why": f"“{text}” fits {len(hits)} tasks and steps: say which by number.",
+        return {"ok": False, "why": f"{_w("No open task or step is called “")}{text}”."}
+    return {"ok": False, "why": f"“{text}” fits {len(hits)}{_w(" tasks and steps: say which by number.")}",
             "choices": [_label(r, number_of(r.slug, r.number)) for r in hits[:12]]}

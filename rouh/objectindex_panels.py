@@ -54,7 +54,7 @@ def _subtask_section(subs: list[dict], whole: bool = False, rel: str = "", perso
     return (f'<section class="oset osubs ofoldable" id="taskSubs">'
             f'<h2 class="divider"><button type="button" class="ofold" id="taskSubsFold" '
             f'aria-expanded="true" aria-controls="taskSubsRows">{FOLD_SVG}'
-            f'<span class="ofold-name">Sub-tasks</span><span class="c">{len(live)}</span></button></h2>'
+            f'{w('<span class="ofold-name">Sub-tasks</span><span class="c">')}{len(live)}</span></button></h2>'
             f'<div class="rows" id="taskSubsRows">'
             f'{"".join(_subtask_row(s, 0, whole, rel, person) for s in live)}</div></section>')
 
@@ -179,7 +179,7 @@ def _goal_step_panel(store: objects.ObjectStore, under: _Under, ident: str) -> s
     v, s = found
     who = s["who"] if s["who"] in goals.WHO else "other"
     goal_href = doc_url(v["folder"], GOAL_DOC) if v["folder"] else ""
-    goal_name = html.escape(f'Task {v["number"]} · {v["title"]}')
+    goal_name = html.escape(f'{w('Task ')}{v["number"]} · {v["title"]}')
     goal_line = (f'<a href="{html.escape(goal_href, quote=True)}">{goal_name}</a>'
                  if goal_href else goal_name)
     status = "hollow" if s.get("hollow") else s["status"]
@@ -402,3 +402,4 @@ def _plain_file(path: Path) -> str:
 from .objectindex import (  # noqa: E402
     FILE_LONGEST, FOLDER_MOST, GOAL_DOC, _Under, _file_row, _holds, _kind_pill, _listed,
     _md_title, _object_row, _subtask_row, doc_url, log, task_files)
+from .wording import w

@@ -12,6 +12,7 @@ from typing import Iterable
 from . import objects
 from .owning_renaming import _write
 from .owning_store import MAX_STEPS_DEEP, store
+from .wording import w
 
 log = logging.getLogger("rouh.owning")
 
@@ -46,7 +47,7 @@ def pin(kind: str, obj_id: str, on: bool = True) -> dict:
     a chat, a task and an artifact already had.
     """
     if kind == "task":
-        return {"ok": False, "why": "A task or a subtask is not pinned any more. Add it to Active instead."}
+        return {"ok": False, "why": w("A task or a subtask is not pinned any more. Add it to Active instead.")}
     return _write(kind, obj_id, "pinned", bool(on))
 
 
@@ -79,7 +80,7 @@ def mark_seen(kind: str, obj_id: str, deep: bool = False) -> dict:
     if st is None or not obj_id:
         return {"ok": False, "why": "There is nothing to mark seen."}
     if kind not in ("task", "project"):
-        return {"ok": False, "why": "Only a task or a project holds anything."}
+        return {"ok": False, "why": w("Only a task or a project holds anything.")}
     ids = [obj_id] if kind == "task" else []
     ids.extend(_tasks_under(st, obj_id))
     # Every id is offered and only the tasks among them match: the store writes

@@ -203,7 +203,7 @@ def import_map(root: str | Path, store: objects.ObjectStore) -> dict:
                 # it is, which is the row's alone (`rouh/taskrecord.py`). What a
                 # job said about it before it had a row is made now.
                 store.create_task(entry["title"], id=ident, number=entry.get("number"),
-                                  slug=entry.get("slug") or "", state="not-started",
+                                  slug=entry.get("slug") or "", state=taskrecord.begins(),
                                   folder=entry["new_path"], created_at=created,
                                   updated_at=now, origin={})
                 taskrecord.apply_pending(store, ident)

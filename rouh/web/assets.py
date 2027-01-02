@@ -100,10 +100,19 @@ _REFERENCE = re.compile(
     + "|".join(re.escape(n) for n in sorted(ASSET_NAMES, key=len, reverse=True))
     + r")\1") if ASSET_NAMES else None
 
-#: Each file's hash, and the rewritten bytes of the ones that are rewritten.
-_HASH: dict[str, str] = {}
-_BODY: dict[str, bytes] = {}
+#: Each file's hash, by its name and by whether its words are Content's (`rouh/wording.py`), and the
+#: rewritten bytes of the ones that are rewritten.
+_HASH: dict[tuple[str, bool], str] = {}
+_BODY: dict[tuple[str, bool], bytes] = {}
 _BUSY: set[str] = set()
+
+
+def _worded() -> bool:
+    """Whether what a script says is in Content's words on this Rouh now. A script in them is other bytes, so it has
+    an address of its own, and no browser ever takes the one for the other."""
+    from .. import content
+
+    return content.on()
 
 
 def _digest(data: bytes) -> str:
@@ -112,14 +121,23 @@ def _digest(data: bytes) -> str:
 
 def body(name: str) -> bytes:
     """What is served for a file: its bytes, or for a script its rewritten text."""
-    if name in _BODY:
-        return _BODY[name]
+    return _body(name, _rewritten(name) and _worded())
+
+
+def _body(name: str, worded: bool) -> bytes:
+    if (name, worded) in _BODY:
+        return _BODY[name, worded]
     with open(FILES[name], "rb") as fh:
         raw = fh.read()
     if not _rewritten(name):
         return raw
-    _BODY[name] = fingerprint(raw.decode("utf-8")).encode("utf-8")
-    return _BODY[name]
+    text = raw.decode("utf-8")
+    if worded and name.endswith(".js") and not name.startswith("xterm"):
+        from .. import wording
+
+        text = wording.script(text)
+    _BODY[name, worded] = fingerprint(text, worded).encode("utf-8")
+    return _BODY[name, worded]
 
 
 def file_hash(name: str) -> str:
@@ -131,15 +149,20 @@ def file_hash(name: str) -> str:
     content, and the first then names it at an address answered without
     caching. No file here does that.
     """
-    if name in _HASH:
-        return _HASH[name]
+    return _file_hash(name, _rewritten(name) and _worded())
+
+
+def _file_hash(name: str, worded: bool) -> str:
+    worded = worded and _rewritten(name)
+    if (name, worded) in _HASH:
+        return _HASH[name, worded]
     if name in _BUSY:
         with open(FILES[name], "rb") as fh:
             return _digest(fh.read())
     _BUSY.add(name)
     try:
         if _rewritten(name):
-            got = _digest(body(name))
+            got = _digest(_body(name, worded))
         else:
             h = hashlib.sha256()
             with open(FILES[name], "rb") as fh:
@@ -148,17 +171,21 @@ def file_hash(name: str) -> str:
             got = h.hexdigest()[:10]
     finally:
         _BUSY.discard(name)
-    _HASH[name] = got
+    _HASH[name, worded] = got
     return got
 
 
 def address(name: str) -> str:
     """Where one file is served, with its own content's hash in it."""
+    return _address(name, _worded())
+
+
+def _address(name: str, worded: bool) -> str:
     if name not in FILES:
         # A name the template asks for that is not there: an address that
         # answers 404, rather than a page that will not render at all.
         return f"/a/missing/{name}"
-    return f"/a/{file_hash(name)}/{name}"
+    return f"/a/{_file_hash(name, worded)}/{name}"
 
 
 #: The folder of the page's own modules (app.js and rouh/static/app/).
@@ -217,11 +244,11 @@ def _three() -> dict[str, str]:
     return out
 
 
-def fingerprint(text: str) -> str:
+def fingerprint(text: str, worded: bool = False) -> str:
     """Point every reference to a front-end file at its hashed address."""
     if _REFERENCE is None:
         return text
-    return _REFERENCE.sub(lambda m: f"{m.group(1)}{address(m.group(2))}{m.group(1)}", text)
+    return _REFERENCE.sub(lambda m: f"{m.group(1)}{_address(m.group(2), worded)}{m.group(1)}", text)
 
 
 def _build() -> str:
@@ -229,7 +256,7 @@ def _build() -> str:
     are in it because a change to the page alone is still a new page."""
     h = hashlib.sha256()
     for name in sorted(FILES):
-        h.update(f"{name}:{file_hash(name)}\n".encode())
+        h.update(f"{name}:{_file_hash(name, False)}\n".encode())
     for name in sorted(os.listdir(TEMPLATES)):
         path = os.path.join(TEMPLATES, name)
         if os.path.isfile(path):

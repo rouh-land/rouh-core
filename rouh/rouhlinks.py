@@ -65,6 +65,7 @@ from html.parser import HTMLParser
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import untrusted
+from .wording import w
 
 log = logging.getLogger("rouh.rouhlinks")
 
@@ -331,7 +332,7 @@ async def _route(tools, who, path: str, query: dict, fragment: str) -> Got | Non
             or re.fullmatch(r"/(?:metabolism|runs)/(?:everyday|mutations)/?", path)):
         return await _runs()
     if path.rstrip("/") == addressing.BROWSER:
-        return await _workspace_file(tools, "_tasks.md", "", title="the task list")
+        return await _workspace_file(tools, "_tasks.md", "", title=w("the task list"))
     for kind in addressing.KINDS:
         if path.startswith(f"/{kind}/"):
             return await _object(tools, kind, path[len(kind) + 2:], fragment, query)
@@ -342,7 +343,7 @@ async def _route(tools, who, path: str, query: dict, fragment: str) -> Got | Non
         return await _public(tools, found.group(1), fragment)
     if path in ("", "/", "/one/"):
         return Got(True, "This is Rouh's front page. It shows nothing by itself: nothing on it "
-                         "names a chat, a task or a page.", title="the front page")
+                         f"{w("names a chat, a task or a page.")}", title="the front page")
     return None
 
 
@@ -630,7 +631,7 @@ async def _folder_object(tools, kind: str, row, rest: str, fragment: str) -> Got
                                      title=f"{rest} in {row.title}")
     lines = []
     if kind == "task":
-        number = f"Task {row.number}" if row.number is not None else "Task"
+        number = f"{w("Task ")}{row.number}" if row.number is not None else w("Task")
         lines += [f"{number}: {row.title}", f"Status: {row.status} ({row.state})",
                   f"Folder: {folder or '(none)'}"]
         if row.summary:
@@ -648,7 +649,7 @@ async def _folder_object(tools, kind: str, row, rest: str, fragment: str) -> Got
         if text:
             lines += ["", f"# {folder}/AGENTS.md", text]
     return Got(True, untrusted.wrap("\n".join(lines), SOURCE["file"]),
-               title=(f"task {row.number}: {row.title}" if kind == "task" and row.number
+               title=(f"{w("task ")}{row.number}: {row.title}" if kind == "task" and row.number
                       is not None else row.title), kind=kind)
 
 
@@ -746,7 +747,7 @@ async def _workspace_page(tools, rest: str, fragment: str, query: dict) -> Got:
 
     rest = rest.strip("/")
     if rest in ("", "index.html"):
-        return await _workspace_file(tools, "_tasks.md", "", title="the task list")
+        return await _workspace_file(tools, "_tasks.md", "", title=w("the task list"))
     if rest.startswith(objectindex.TASK_PREFIX.strip("/")):
         folder = rest[len(objectindex.TASK_PREFIX.strip("/")):].strip("/")
         doc = (query.get("doc") or [""])[0]

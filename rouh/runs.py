@@ -1732,7 +1732,7 @@ _task_cache: dict[str, tuple[float, dict]] = {}
 #: A step named in a brief: "step 62-18", "task 178-15", or a step folder in a
 #: path, ".../62-18.the-name". Only a step: a brief mentions top-level tasks in
 #: passing far too often for "task 118" to say which one the run is for.
-_STEP_NAMED = re.compile(r"\b(?:sub-?task|step|task)\s+(\d{1,4}-\d{2,3})(?![\d-])", re.I)
+_STEP_NAMED = re.compile(r"\b(?:sub-?(?:task|item)|step|task|item)\s+(\d{1,4}-\d{2,3})(?![\d-])", re.I)
 _STEP_IN_PATH = re.compile(r"/(\d{1,4}-\d{2,3})\.[\w-]")
 #: An icon and its space at the front of a chat's title: anything that is not
 #: a letter, a digit or an opening quote or bracket, followed by a space.

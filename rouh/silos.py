@@ -59,6 +59,7 @@ import secrets
 import threading
 import time
 from dataclasses import dataclass
+from .wording import w as _w
 
 log = logging.getLogger("rouh.silos")
 
@@ -785,7 +786,7 @@ def of_owner(user_id, org_id, kind: str, ident) -> tuple[list[str], str]:
                       "WHERE d.master AND d.user_id = %s AND d.org_id = %s AND i.source = 'rouh-task' "
                       "AND i.source_key = %s AND i.deleted_at IS NULL LIMIT 1",
                       (str(user_id), str(org_id), "task:" + str(t["id"])))
-        name = f"task {t['number']}, {t['title']}" if t.get("number") else f"the task {t['title']}"
+        name = f"{_w("task ")}{t['number']}, {t['title']}" if t.get("number") else f"{_w("the task ")}{t['title']}"
         if mine and mine["silos_by"] == BY_PERSON:
             return ordered(user_id, org_id, mine["silos"] or []), name
         key, _at = of_project(user_id, org_id, t["folder"])
@@ -1019,7 +1020,7 @@ def _wanted(ds: dict, only: set) -> dict[str, tuple[list[str], str, str]]:
         if r["task"] and r["task"] in task_silos:
             got, name = task_silos[r["task"]]
             if got:
-                out[str(r["id"])] = (got, f"its task, {name}", "inside a task")
+                out[str(r["id"])] = (got, f"{_w("its task, ")}{name}", "inside a task")
             continue
         if r["source"] == "rouh-file":
             got, why = project_of(str(r["source_key"]).removeprefix("file:"))

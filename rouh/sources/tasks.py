@@ -8,6 +8,7 @@ from pathlib import Path
 from .. import decisions, owner
 from ..decisions import Applied, Ask, Settled
 from .base import Source, _delegate_said, _owner, _project_of, _yes_from, hooks, log
+from ..wording import w
 
 
 class TaskSource(Source):
@@ -73,7 +74,7 @@ class TaskSource(Source):
             rec = str(shape.get("recommended") or "").strip().lower()
             rec_id = next((o["id"] for o in opts if o["label"].lower() == rec), "")
             risk = str(shape.get("risk") or "reversible")
-            number = f"Task {t.number}" if t.number else "A task"
+            number = f"{w("Task ")}{t.number}" if t.number else w("A task")
             prepared = [{"label": "Its notes", "href": _doc(folder, waiting.NOTES)}]
             if notes and notes.markdown:
                 prepared.append({"label": "What its notes say", "text": notes.markdown[:1500]})
@@ -87,8 +88,8 @@ class TaskSource(Source):
                 question=ask,
                 why=str(shape.get("why") or "")[:1200],
                 then=(question.then if question and question.then else
-                      "Your answer goes into the task's chat, and Rouh hands it to a job that "
-                      "writes it into the task and carries it on."),
+                      f"{w("Your answer goes into the task's chat, and Rouh hands it to a job that ")}"
+                      f"{w("writes it into the task and carries it on.")}"),
                 link=addressing.url_for("task", t.id, folder),
                 context=f"{number} · {t.title}" if t.title else number,
                 project=_project_of(folder), batch=f"task:{t.id}",
@@ -135,9 +136,9 @@ class TaskSource(Source):
             if isinstance(meta.get("goal_step"), dict):
                 continue              # counted with the goal steps
             if t.state == "waiting":
-                out[t.id] = f"Task {t.number}: {t.title}" if t.number else t.title
+                out[t.id] = f"{w("Task ")}{t.number}: {t.title}" if t.number else t.title
             elif isinstance(meta.get("question"), dict):
-                out[t.id] = f"Task {t.number} (done, asks): {t.title}" if t.number else t.title
+                out[t.id] = f"{w("Task ")}{t.number} (done, asks): {t.title}" if t.number else t.title
         return out
 
     def why_not(self, who, source_id: str) -> str:
@@ -146,14 +147,14 @@ class TaskSource(Source):
 
         task = Task.objects.filter(id=source_id).first()
         if task is None or not task.folder:
-            return "the task is gone"
+            return w("the task is gone")
         meta = goals._meta(Path(owning._workspace() or "/-") / task.folder)
         if isinstance(meta.get("goal_step"), dict):
             return "it is a step of a goal: it is taken in as a Goal step decision"
         got = answering.answers_to({task.id: _asked_line(_Q("", str(who.user_id)), task)}).get(task.id)
         if got is not None and got.answer:
             return ("answered on its page; it waits on the job carrying the answer, not on you, "
-                    "until that job takes the task off waiting")
+                    f"{w("until that job takes the task off waiting")}")
         if got is not None and got.dismissed:
             return "dismissed on its page"
         return "it no longer waits on you"
@@ -164,16 +165,16 @@ class TaskSource(Source):
 
         task = Task.objects.filter(id=row.source_id).first()
         if task is None:
-            return Settled(decisions.WITHDRAWN, result="The task is gone.")
+            return Settled(decisions.WITHDRAWN, result=w("The task is gone."))
         rows = (answering.answers_to({row.source_id: _asked_line(row, task)}) if task else {})
         got = rows.get(row.source_id)
         if got is not None and got.answer and not got.dismissed:
             return Settled(decisions.APPLIED, said=got.answer, channel="task page",
-                           result="Answered on the task's page.")
+                           result=w("Answered on the task's page."))
         if got is not None and got.dismissed:
             return Settled(decisions.DISMISSED, channel="task page",
-                           result="Dismissed on the task's page.")
-        return Settled(decisions.WITHDRAWN, result="The task does not ask this any more.")
+                           result=w("Dismissed on the task's page."))
+        return Settled(decisions.WITHDRAWN, result=w("The task does not ask this any more."))
 
     async def apply(self, who, row, channel: str) -> Applied:
         import asyncio
@@ -182,13 +183,13 @@ class TaskSource(Source):
         from ..models import Task
 
         if hooks.deliver_task is None:
-            return Applied(False, "Nothing here can take a task's answer right now.")
+            return Applied(False, w("Nothing here can take a task's answer right now."))
         task = await asyncio.to_thread(lambda: Task.objects.filter(id=row.source_id).first())
         if task is None or not task.folder:
-            return Applied(False, "The task is not there any more.")
+            return Applied(False, w("The task is not there any more."))
         line = _asked_line(row, task)
         said = (row.answer or {}).get("said") or ""
-        number = f"Task {task.number}" if task.number else "This task"
+        number = f"{w("Task ")}{task.number}" if task.number else w("This task")
         if (row.answer or {}).get("choice") == ["find"]:
             text = (f"{number} is marked as waiting on me, and its notes do not say what for. "
                     "What does it need from me?")
@@ -211,8 +212,8 @@ class TaskSource(Source):
             return Applied(False, "Its chat could not be opened.")
         if (row.answer or {}).get("choice") != ["find"]:
             await asyncio.to_thread(answering.record, task.folder, line, said, chat)
-        return Applied(True, f"Sent into the task's chat{', ' + chr(8220) + title + chr(8221) if title else ''}"
-                             ", where Rouh hands it to a job that carries the task on.")
+        return Applied(True, f"{w("Sent into the task's chat")}{', ' + chr(8220) + title + chr(8221) if title else ''}"
+                             f"{w(", where Rouh hands it to a job that carries the task on.")}")
 
     def dismiss(self, who, row) -> str:
         from .. import answering
@@ -220,9 +221,9 @@ class TaskSource(Source):
 
         task = Task.objects.filter(id=row.source_id).first()
         if task is None or not task.folder:
-            raise decisions.Refused("The task is not there any more.")
+            raise decisions.Refused(w("The task is not there any more."))
         answering.record(task.folder, _asked_line(row, task), "", "", dismissed=True)
-        return "Dismissed. Nothing was sent, and the task is left as it is."
+        return w("Dismissed. Nothing was sent, and the task is left as it is.")
 
     # --- the gate -----------------------------------------------------------------------------
 
@@ -237,7 +238,7 @@ class TaskSource(Source):
         if task.status == "done":
             # Petar, 18 October 2026: research ends with Rouh's recommendation, never with a
             # follow-up question. A finished task has nothing stopped on him.
-            return gate.keep_back("The task is done, so the work it was for is finished and "
+            return gate.keep_back(f"{w("The task is done, so the work it was for is finished and ")}"
                                   "nothing waits on ‹his› answer.",
                                   rec and f"Rouh's recommendation, {rec}.")
         if [o.get("id") for o in ask.options] == ["find"]:
@@ -252,7 +253,7 @@ class TaskSource(Source):
         root = owning._workspace()
         if task is None:
             return ""
-        lines = [f"Task {task.number}: {task.title}" if task.number else task.title,
+        lines = [f"{w("Task ")}{task.number}: {task.title}" if task.number else task.title,
                  f"Its status: {task.status}"]
         if task.summary:
             lines.append(f"Its summary: {task.summary}")
@@ -315,7 +316,7 @@ class TaskSource(Source):
 
         task, folder = self._place(row.source_id)
         if task is None:
-            raise decisions.Refused("The task is not there any more.")
+            raise decisions.Refused(w("The task is not there any more."))
         meta = goals._meta(folder)
         kept = meta.pop("question_cleared", None)
         if isinstance(kept, dict):
@@ -326,7 +327,7 @@ class TaskSource(Source):
             meta["status"] = "waiting"
         with taskrecord.acting(owner.say("‹Owner›, opening a cleared question again", who)):
             goals._write_meta(folder, meta)
-        number = f"Task {task.number}" if task.number else "The task"
+        number = f"{w("Task ")}{task.number}" if task.number else w("The task")
         return f"Open again: {number} is waiting on you for it."
 
 
@@ -409,7 +410,7 @@ def _task_history(task_id: str) -> list[dict]:
 
     out = []
     for a in TaskAnswer.objects.filter(task_id=task_id).order_by("created_at")[:20]:
-        said = ("Dismissed on the task's page: " if a.dismissed else "Answered on the task's page: ")
+        said = (w("Dismissed on the task's page: ") if a.dismissed else w("Answered on the task's page: "))
         out.append({"at": a.created_at, "kind": "earlier",
                     "detail": said + (a.answer or a.asked)[:400]
                     + (f" (to: {a.asked[:200]})" if a.answer and a.asked else "")})

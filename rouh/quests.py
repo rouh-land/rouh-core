@@ -41,6 +41,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from . import clock, owner, workspace_repo
+from .wording import w as _w
 
 log = logging.getLogger("rouh.quests")
 
@@ -192,16 +193,16 @@ def set_goals(row, numbers) -> str:
 
     folder = folder_of(row)
     if folder is None:
-        raise ValueError("The quest has no task folder on this machine.")
+        raise ValueError(_w("The quest has no task folder on this machine."))
     ids, named = [], []
     for raw in numbers or []:
         said = str(raw or "").strip().lstrip("#")
         task = Task.objects.filter(number=int(said)).first() if said.isdigit() else None
         if task is None:
-            raise ValueError(f"There is no task {said}.")
+            raise ValueError(f"{_w("There is no task ")}{said}.")
         place = goal_mod._folder(task)
         if place is None or not goal_mod.is_goal(goal_mod._meta(place)):
-            raise ValueError(f"Task {said} is not a goal.")
+            raise ValueError(f"{_w("Task ")}{said} is not a goal.")
         if task.id == row.task_id:
             continue
         if task.id not in ids:
@@ -315,7 +316,7 @@ def steps_of(row) -> list[dict]:
         step = step if isinstance(step, dict) else {}
         said = taskrecord.status_at(folder / slug, root) if root else ""
         out.append({"number": slug.split(".", 1)[0], "title": str(step.get("title") or slug),
-                    "status": said or "not-started"})
+                    "status": "not-started" if said in ("", "none") else said})
     out.sort(key=lambda s: s["number"])
     return out
 
@@ -336,7 +337,7 @@ def number_in(said) -> int | None:
     text = str(said or "").strip().lower()
     if not text:
         return None
-    digits = re.fullmatch(r"(?:quest|task|number|no\.?)?\s*#?\s*(\d{1,4})", text)
+    digits = re.fullmatch(r"(?:quest|task|item|number|no\.?)?\s*#?\s*(\d{1,4})", text)
     if digits:
         return int(digits.group(1))
     words = [w for w in re.split(r"[\s\-]+", text.replace("#", " ")) if w]
@@ -604,7 +605,7 @@ def create(who, *, title: str, goal: str = "", rules: str = "", plan: str = "",
     cap = money_of(spend_cap, "The card cap") if spend_cap not in (None, "") else Decimal(50)
     task = owning.new_task(title)
     if task is None:
-        raise Refused("There is no task store on this machine to keep a quest in.")
+        raise Refused(_w("There is no task store on this machine to keep a quest in."))
     row = _models().LongWork.objects.create(
         **_whose(who), title=title, goal=str(goal or "").strip(), rules=str(rules or "").strip(),
         plan=str(plan or "").strip(), notebook="", state="on", carried=bool(carried),
@@ -877,17 +878,17 @@ def remove(row, task: str = "archive") -> str:
         _detach_chat(old_chat)
         gone = owning.remove("task", task_id)
         if gone.get("ok"):
-            return said + f" Its task {number} is deleted with its files. Runs it started " \
+            return said + f"{_w(" Its task ")}{number} is deleted with its files. Runs it started " \
                           "are left as they are, and so is its old chat."
-        return said + f" Its task {number} could not be deleted: {gone.get('why')}"
+        return said + f"{_w(" Its task ")}{number} could not be deleted: {gone.get('why')}"
     if folder is not None:
         _untag(folder)
     if task == "archive":
         done = archiving.archive(task_id, True)
-        return said + (f" Its task {number} is archived with its files: open it from the "
-                       "task browser's Archive." if done.get("ok") else
-                       f" Its task {number} is kept, with its files: {done.get('why')}")
-    return said + f" Its task {number} is kept as a task, with its files."
+        return said + (f"{_w(" Its task ")}{number} is archived with its files: open it from the "
+                       f"{_w("task browser's Archive.")}" if done.get("ok") else
+                       f"{_w(" Its task ")}{number} is kept, with its files: {done.get('why')}")
+    return said + f"{_w(" Its task ")}{number}{_w(" is kept as a task, with its files.")}"
 
 
 # --- the quests made before they were tasks ----------------------------------------------

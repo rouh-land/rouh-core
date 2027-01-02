@@ -397,7 +397,7 @@
           }
           words.textContent = at ? 'In Active' : 'Add to Active';
           b.setAttribute('aria-label', at ? 'In Active, in ' + String(at.name || '') + ': edit or move it'
-            : 'Add this ' + what + ' to Active');
+            : 'Add ' + (what === 'task' ? 'this task' : 'this subtask') + ' to Active');
         });
       });
       try { window.parent.postMessage({ type: 'rouh-room-ask' }, '*'); } catch (err) {}
@@ -433,6 +433,35 @@
     if (tkArchive) {
       tkArchive.addEventListener('click', function () {
         tell(TASK, { act: tkArchive.getAttribute('data-on') === 'false' ? 'unarchive' : 'archive' });
+      });
+    }
+    /* Its status: a press unfolds the six in the menu, and one of them is handed up. */
+    var tkStatus = document.getElementById('tkStatus');
+    if (tkStatus) {
+      var picks = document.getElementById('tkStatusPick');
+      tkMore.addEventListener('click', function () {
+        picks.hidden = true;
+        tkMenu.classList.remove('picking');
+        tkStatus.setAttribute('aria-expanded', 'false');
+      });
+      tkStatus.addEventListener('click', function (e) {
+        e.stopPropagation();
+        picks.hidden = !picks.hidden;
+        tkStatus.setAttribute('aria-expanded', picks.hidden ? 'false' : 'true');
+        // Alone in the menu while it is chosen, so the six fit on a phone.
+        tkMenu.classList.toggle('picking', !picks.hidden);
+      });
+      // The word beside the name is the same menu, opened at the status.
+      var pill = document.querySelector('.tkpill');
+      if (pill) {
+        pill.addEventListener('click', function (e) {
+          e.stopPropagation();
+          tkMore.click();
+          tkStatus.click();
+        });
+      }
+      Array.prototype.forEach.call(picks.querySelectorAll('.tkstat'), function (b) {
+        b.addEventListener('click', function () { tell(TASK, { act: 'status', status: b.getAttribute('data-status') }); });
       });
     }
     /* Whose task it is (`rouh/task_origin.py`): two of "This is my task",

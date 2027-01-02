@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import PurePosixPath
+from .wording import w
 
 log = logging.getLogger("rouh.task_rename")
 
@@ -93,7 +94,7 @@ def rename(who, ident: str, name: str) -> dict:
     st = owning.store()
     row = st.get_task(ident) if st is not None else None
     if row is None:
-        return {"ok": False, "why": "There is no such task. Nothing was renamed."}
+        return {"ok": False, "why": w("There is no such task. Nothing was renamed.")}
     was = row.title or row.slug or ""
     number = pinning.number_of(row.slug, getattr(row, "number", None))
     if was == name:

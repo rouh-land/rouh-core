@@ -342,7 +342,7 @@ def _tasks(who, company: Company, silo: str) -> list[dict]:
     # bounded: the numbered tasks alone, a few hundred small rows, matched by name in one pass
     found = [r for r in rows if (company.in_words(r["title"]) or company.in_folder(r["folder"]))
              and _in_silo(who, r["folder"], silo)]
-    order = {"in-progress": 0, "waiting": 0, "not-started": 1, "done": 2, "stopped": 3}
+    order = {"in-progress": 0, "waiting": 0, "not-started": 1, "none": 1, "done": 2, "stopped": 3}
     found.sort(key=lambda r: (order.get(r["status"], 2), -(r["updated_at"] or r["created_at"] or 0)))
     return found
 

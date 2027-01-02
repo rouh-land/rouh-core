@@ -13,6 +13,7 @@ import time
 
 from . import addressing, answering, clock, docview
 from .objectindex_rows import RUN_WORDS
+from .wording import w
 
 
 #: The Send arrow, the same glyph as Rouh's own Send beside its box.
@@ -65,11 +66,11 @@ def _answer_goes(named: str, has_chat: bool) -> str:
     """Where an answer goes, as the box says it: the task's own chat, by
     name, or a new one when it has none."""
     if named:
-        return (f'in the task\'s chat, &ldquo;{html.escape(named)}&rdquo;, which opens beside '
+        return (f'{w('in the task\'s chat, &ldquo;')}{html.escape(named)}&rdquo;, which opens beside '
                 f'this page as you send it')
     if has_chat:
-        return "in the task's chat, which opens beside this page as you send it"
-    return "in a new chat about this task that opens as you send it"
+        return w("in the task's chat, which opens beside this page as you send it")
+    return w("in a new chat about this task that opens as you send it")
 
 
 #: The cross on Dismiss.
@@ -112,7 +113,7 @@ def _dismiss(answered: bool) -> str:
     not on the compact card: that line opens and folds the box, and one line
     that did two things would be a press that could do the wrong one."""
     what = ("Close this box. Your answer stands, and its job goes on." if answered else
-            "Close this question without answering it. Nothing is sent, and the task "
+            f"{w("Close this question without answering it. Nothing is sent, and the task ")}"
             "stays as it is.")
     return (f'<button type="button" class="owait-x" id="owaitX" hidden title="{what}" '
             f'aria-label="Dismiss this {"box" if answered else "question"}. {what}">'
@@ -146,8 +147,8 @@ def _dismissed_line(answered, done: bool, *, shown: bool) -> str:
     else:
         when = (_said_when(answered.dismissed_at) if shown and answered is not None
                 else "just now")
-        stays = ("the task stays done" if done else
-                 "the task stays paused, and is not counted as waiting on you")
+        stays = (w("the task stays done") if done else
+                 w("the task stays paused, and is not counted as waiting on you"))
         said = f"<strong>Question dismissed</strong> {when}. Nothing was sent, and {stays}."
         back = "Show the question"
     return (f'<section class="owait-gone" id="owaitGone" aria-label="Dismissed"'
@@ -167,24 +168,24 @@ def _asking_panel(question, notes, line: str, form: str, href: str, keep: str,
     elif notes is not None:
         asked = f'<div class="odoc owait-said">{docview.markdown_html(notes.markdown)}</div>'
     else:
-        asked = ('<p class="owait-none">This task is marked Waiting, and its AGENTS.md does '
+        asked = (f"{w('<p class="owait-none">This task is marked Waiting, and its AGENTS.md does ')}"
                  'not say what it is waiting for.</p>')
     if done:
         head, pill = "An optional question", "Done"
-        now = ("<strong>This task is done.</strong> Nothing is waiting on this question: "
+        now = (f"{w("<strong>This task is done.</strong> Nothing is waiting on this question: ")}"
                "leave it and nothing changes. Answer it only if you want more.")
         then = (question.then if question and question.then else
-                "Rouh hands it to a job, which opens the task again and does what you asked.")
+                w("Rouh hands it to a job, which opens the task again and does what you asked."))
         lead = "If you answer"
     else:
         head, pill = "Waiting on you", "Paused"
-        now = ("<strong>This task is paused until you answer.</strong> What it has done "
+        now = (f"{w("<strong>This task is paused until you answer.</strong> What it has done ")}"
                "so far is kept, and nothing more happens on it until you do.")
         then = (question.then if question and question.then else
-                "Rouh hands it to a job, which writes your answer into the task's notes "
-                "and carries the task on from here.")
+                f"{w("Rouh hands it to a job, which writes your answer into the task's notes ")}"
+                f"{w("and carries the task on from here.")}")
         lead = "When you answer"
-    read = "Read it in AGENTS.md" if notes else "Read the task's AGENTS.md"
+    read = "Read it in AGENTS.md" if notes else w("Read the task's AGENTS.md")
     return (f'<details class="owait{" is-done" if done else ""}" id="owait"'
             f' aria-labelledby="owaitHead"{keep}{" hidden" if hidden else ""}>'
             + _decision_top(head, pill, line or "Its AGENTS.md does not say what it is "
@@ -225,7 +226,7 @@ def _answer_form(question, notes, line: str, *, again: bool) -> str:
             '<button type="button" class="owait-opt" data-find="1">'
             '<span class="owait-k" aria-hidden="true">?</span>'
             '<span class="owait-ow"><span class="owait-ol">Ask what it needs</span>'
-            '<span class="owait-od">Rouh reads the task and tells you what it is '
+            f"{w('<span class="owait-od">Rouh reads the task and tells you what it is ')}"
             'waiting on you for.</span></span>'
             f'<span class="owait-mark" aria-hidden="true">{_SEND_ARROW}</span></button>')
     picked = ('<p class="owait-picked"><button type="button" class="owait-sendpicked"'
@@ -251,15 +252,15 @@ def _job_said(answered) -> tuple[str, str, str]:
     run = answered.run
     chat = (html.escape(addressing.url_for("chat", answered.chat_id), quote=True)
             if answered.chat_id else "")
-    in_chat = (f'<a href="{chat}">a chat about this task</a>' if chat
-               else "a chat about this task")
+    in_chat = (f'<a href="{chat}{w('">a chat about this task</a>')}' if chat
+               else w("a chat about this task"))
     if run is not None:
         job = (f'<a href="{html.escape(addressing.url_for("run", run.id), quote=True)}">'
                f'{html.escape(run.title or "the job")}</a>')
         word = str(run.state or "")
         if word in _RUN_GOING:
             return ("Going on",
-                    (f"<strong>The task is going on.</strong> A job has your answer: {job}, "
+                    (f"{w("<strong>The task is going on.</strong> A job has your answer: ")}{job}, "
                      "running now. This box goes when that job has saved its work."),
                     f"A job has it: {job}, running now.")
         if word in _RUN_ASKING:
@@ -281,7 +282,7 @@ def _job_said(answered) -> tuple[str, str, str]:
     if time.time() - answered.at < _HANDING_OVER:
         return ("Sent",
                 (f"<strong>Rouh has your answer.</strong> It is in {in_chat}, where Rouh "
-                 "hands it to a job to carry the task on. This box shows that job once it "
+                 f"{w("hands it to a job to carry the task on. This box shows that job once it ")}"
                  "has started."),
                 f"It is in {in_chat}, and Rouh is handing it to a job.")
     return ("Sent",
@@ -303,7 +304,7 @@ def _answered_panel(answered, line: str, form: str, href: str, keep: str,
               'Answer again</button>')]
     if chat:
         links.append(f'<a class="owait-notes" href="{chat}">Open the chat</a>')
-    links.append(f'<a class="owait-notes" href="{href}">Read the task\'s AGENTS.md</a>')
+    links.append(f'<a class="owait-notes" href="{href}{w('">Read the task\'s AGENTS.md</a>')}')
     links.append(_dismiss(True))
     return (f'<details class="owait is-answered{" is-done" if done else ""}" id="owait"'
             f' aria-labelledby="owaitHead"{keep}{" hidden" if hidden else ""}>'

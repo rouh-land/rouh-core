@@ -27,6 +27,7 @@ from __future__ import annotations
 import logging
 import re
 import time
+from .wording import w
 
 log = logging.getLogger("rouh.page_asks")
 
@@ -132,11 +133,11 @@ def _day(at: float, who) -> str:
 
 def said(got: dict, who, person: str, task: str) -> str:
     items = got["items"]
-    scope = (f" on task {task}'s pages" if task else " on your pages") + f" in the last {got['days']} days"
+    scope = (f"{w(" on task ")}{task}'s pages" if task else " on your pages") + f" in the last {got['days']} days"
     by = f" asked by {person}" if person else ""
     if not items:
         return (f"No change Ask AI made{by}{scope}. Only changes Ask AI made are kept here; a page "
-                "edited by hand or by a job is in its task's history instead.")
+                f"{w("edited by hand or by a job is in its task's history instead.")}")
     lines = [f"{len(items)} changes Ask AI made{by}{scope}."]
     lines.append("By person: " + "; ".join(f"{k} {v}" for k, v in
                                            sorted(got["people"].items(), key=lambda kv: -kv[1])) + ".")

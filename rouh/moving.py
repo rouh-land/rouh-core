@@ -43,6 +43,7 @@ import re
 from pathlib import Path
 
 from . import archiving, objects, objecttree, owning, pages
+from .wording import w
 
 log = logging.getLogger("rouh.moving")
 
@@ -101,7 +102,7 @@ def destinations(root, store: objects.ObjectStore, folder: str) -> dict:
     folder = _clean(folder)
     ident = owning.task_at(folder) if folder else ""
     if not ident:
-        return {"ok": False, "why": "There is no task here to move."}
+        return {"ok": False, "why": w("There is no task here to move.")}
     rows, owners, under = objecttree.tree_now(store)
     me = rows.get(ident) or {}
     here = _clean(me.get("folder") or folder)
@@ -176,7 +177,7 @@ def destinations(root, store: objects.ObjectStore, folder: str) -> dict:
             continue
         places.append({"key": top["id"], "kind": "column", "label": "",
                        "title": top["title"], "depth": 0, "within": "",
-                       "blocked": "A task goes in one of its projects"})
+                       "blocked": w("A task goes in one of its projects")})
         projects_in(top["id"], 1, top["title"])
     what = "subtask" if me.get("number") is None else "task"
     return {"ok": True, "id": ident, "what": what, "label": _label(me, here),
@@ -238,7 +239,7 @@ def move(folder: str, where: str, name: str = "") -> dict:
     folder = _clean(folder)
     ident = owning.task_at(folder) if folder else ""
     if not ident:
-        return {"ok": False, "why": "There is no task here to move."}
+        return {"ok": False, "why": w("There is no task here to move.")}
     where = str(where or "")
     if where in (PROMOTE, NEW_TASK):
         return _move_out(folder, ident, where, name)
@@ -260,7 +261,7 @@ def move(folder: str, where: str, name: str = "") -> dict:
     if target is None:
         return {"ok": False, "why": "That place is not in the workspace any more."}
     if target["type"] == "project" and target["id"] not in _owners:
-        return {"ok": False, "why": "A task goes in one of the projects, not straight "
+        return {"ok": False, "why": f"{w("A task goes in one of the projects, not straight ")}"
                                     f"into {target['title']}."}
     if running := owning.running_in(ident):
         names = ", ".join(r["title"] or r["id"] for r in running[:3])
@@ -326,12 +327,12 @@ def _move_out(folder: str, ident: str, where: str, name: str = "") -> dict:
     me = rows.get(ident)
     parent = rows.get(owners.get(ident) or "")
     if me is None or parent is None or parent["type"] != "task":
-        return {"ok": False, "why": "Only a subtask can be moved out of its task. "
-                                    "This is a task already."}
+        return {"ok": False, "why": f"{w("Only a subtask can be moved out of its task. ")}"
+                                    f"{w("This is a task already.")}"}
     project = _project_of(rows, owners, ident)
     if project is None or project["id"] not in owners:
-        return {"ok": False, "why": "Its task is in no project, so there is nowhere to put "
-                                    "a new task. Move its task into a project first."}
+        return {"ok": False, "why": f"{w("Its task is in no project, so there is nowhere to put ")}"
+                                    f"{w("a new task. Move its task into a project first.")}"}
     if running := owning.running_in(ident):
         names = ", ".join(r["title"] or r["id"] for r in running[:3])
         return {"ok": False, "why": f"It cannot move while a job is working in it: {names}. "
@@ -346,7 +347,7 @@ def _move_out(folder: str, ident: str, where: str, name: str = "") -> dict:
         return {"ok": False, "why": str(exc)}
     except OSError:
         log.exception("a new task for %s could not be made", ident)
-        return {"ok": False, "why": "The new task could not be made: its files could not be "
+        return {"ok": False, "why": f"{w("The new task could not be made: its files could not be ")}"
                                     "written on the server. Nothing changed."}
     rows, _owners, _under = objecttree.tree_now(st)
     done = _moved(root, st, rows, ident, rows[made["id"]], folder)
@@ -359,5 +360,5 @@ def _move_out(folder: str, ident: str, where: str, name: str = "") -> dict:
             log.exception("the empty task %s could not be taken back", made["id"])
         return done if not done.get("ok") else {"ok": False, "why": "It could not be moved."}
     done["task"] = made["rel"]
-    done["did"] = f"It is {done['number']} now, the first subtask of the new task {made['number']}."
+    done["did"] = f"It is {done['number']}{w(" now, the first subtask of the new task ")}{made['number']}."
     return done

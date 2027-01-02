@@ -60,7 +60,7 @@ def _take_in(st, path: Path, rel: str, number: int, slug: str, said: dict):
     # Whoever made it, the landing of the run that made it says (`rouh/task_origin.py`):
     # never whatever is running as it is found.
     made = st.create_task(str(said.get("title") or "").strip() or steps._words(path.name),
-                          id=ident, number=number, slug=slug, state="not-started", folder=rel,
+                          id=ident, number=number, slug=slug, state=taskrecord.begins(), folder=rel,
                           origin={})
     # What the job that made it said about it while it had no row (`rouh-task`).
     if taskrecord.apply_pending(st, made.id):

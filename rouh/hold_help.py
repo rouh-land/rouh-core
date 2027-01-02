@@ -74,7 +74,14 @@ def on(who) -> bool:
 
 
 def registry() -> dict:
-    """The data file, read again whenever it changes on disk."""
+    """The data file, read again whenever it changes on disk, in the words this Rouh's screen uses."""
+    from . import wording
+
+    got = _registry()
+    return wording.ours("hold_help", got, id(got))
+
+
+def _registry() -> dict:
     try:
         at = os.path.getmtime(FILE)
     except OSError:

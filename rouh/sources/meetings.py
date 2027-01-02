@@ -11,6 +11,7 @@ import re
 from .. import decisions
 from ..decisions import Applied, Ask, Settled
 from .base import Source, _owner, hooks, log
+from ..wording import w as _w
 
 
 class MeetingSource(Source):
@@ -348,8 +349,8 @@ class AfterMeetingSource(Source):
 
     @staticmethod
     def _item(work: dict) -> dict:
-        task = (f"In task {work['task']}, {work['task_title']}." if work.get("task")
-                else "In a new task of its own.")
+        task = (f"{_w("In task ")}{work['task']}, {work['task_title']}." if work.get("task")
+                else _w("In a new task of its own."))
         day = datetime_at(work["by"]) if work.get("by") else None
         by = f" Needed by {_day_words(day)}." if day else ""
         return {"id": work["id"], "label": work["do"],
@@ -379,7 +380,7 @@ class AfterMeetingSource(Source):
                      "Read from the meeting's notes, which Mutations already shows you; each piece "
                      "of work below says why the meeting calls for it.")[:1500],
                 then=("Start begins a run of your assistant, already briefed with the meeting's notes, "
-                      "that writes what it makes into the task named; it comes back to that task's chat. "
+                      f"{_w("that writes what it makes into the task named; it comes back to that task's chat. ")}"
                       "Nothing is sent to anybody: anything for somebody else is a draft for you. "
                       "Not needed drops it."),
                 link=(f"/synapse/{one['dataset']}/item/{mid}" if one.get("dataset") else ""),

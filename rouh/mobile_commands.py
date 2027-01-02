@@ -45,6 +45,7 @@ import time
 
 from . import mobile
 from .mobile import Refused, b64u, unb64u
+from .wording import w
 
 log = logging.getLogger("rouh.mobile_commands")
 
@@ -552,7 +553,7 @@ def _words_of(cmd: dict) -> tuple[str, str]:
     if cmd["name"] in ("camera.snap", "camera.scan", "photos.pick", "camera.clip"):
         title = cmd.get("why") or f"Rouh asks for {_ask_words(cmd)}"
         title = title if title.endswith("?") else title.rstrip(".") + "?"
-        body = (f"For {cmd['task_title']}." if cmd.get("task_title") else f"For task {cmd['task']}."
+        body = (f"For {cmd['task_title']}." if cmd.get("task_title") else f"{w("For task ")}{cmd['task']}."
                 if cmd.get("task") else "Take it now, choose one, or say not now.")
         return title[:200], body
     if cmd.get("state") == APPROVED:
@@ -1041,7 +1042,7 @@ def result(rec: dict, cmd_id: str, body: dict) -> dict:
         saved = _keep_file(rec, cmd, body["file"])
         change["file"] = saved
         change["summary"] = f"{saved['name']}, {_size(saved['size'])}" + (
-            f", on task {cmd['task']}" if cmd.get("task") else "")
+            f"{w(", on task ")}{cmd['task']}" if cmd.get("task") else "")
         understood = read_photo(rec, cmd, saved)
         if understood:
             change["understood"] = understood
@@ -1492,7 +1493,7 @@ def run_tool(who, args: dict) -> str:
                 return "Rouh has not asked the phone for anything yet."
             return "\n".join(f"- {time.strftime('%d %b %H:%M', time.localtime(r['at'] or 0))} {r['name']}: "
                              f"{r['state_words']}" + (f" - {r['summary']}" if r.get("summary") else "")
-                             + (f" (task {r['task']})" if r.get("task") else "")
+                             + (f"{w(" (task ")}{r['task']})" if r.get("task") else "")
                              + (f" read as {json.dumps(r['understood'], ensure_ascii=False)}" if r.get("understood") else "")
                              for r in rows)
         if action == "place":

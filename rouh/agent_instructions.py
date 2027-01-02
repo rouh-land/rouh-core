@@ -169,7 +169,7 @@ Each step of a task delivers a visual explainer. This is the default deliverable
 The status and the summary of a task are in the database of Rouh only. Change them only with `rouh-task`, from anywhere in the workspace:
 
 ```sh
-rouh-task status 58 waiting         # not-started, in-progress, waiting, stopped or done
+rouh-task status 58 waiting         # not-started, in-progress, waiting, stopped, done, or none
 rouh-task status 67-03 done         # a step, by its two numbers, or by its folder
 rouh-task summary 58 "What it is.
 Where it stands.
@@ -722,6 +722,7 @@ def task_block(ref: str) -> tuple[str, str]:
     name = f"Task {row.number}, {row.title}" if row.number is not None else row.title
     lines = [TASK_HEADING, "",
              f"{name}, in `workspace/{row.folder}`." if row.folder else f"{name}.",
+             "It has no status: it is kept, not work to finish." if row.status == "none" else
              f"Status: {row.status or 'not-started'}."]
     if row.summary:
         lines += ["", "Its summary:", "", row.summary.strip()]

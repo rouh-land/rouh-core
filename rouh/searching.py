@@ -69,6 +69,7 @@ import time
 from urllib.parse import unquote, urlsplit
 
 from . import addressing, finding, genes, objects, objectindex, pages, steps, uploads
+from .wording import w
 
 log = logging.getLogger("rouh.searching")
 
@@ -150,7 +151,7 @@ _CALLED = re.compile(r"^(\d+(?:-\d+)*)(?=[.-]|$)")
 #: own number has a dash, and a bare one after "step" is the fourth of some
 #: steps being talked through (fr_2849579ed226, 28 October 2026).
 _SAID = re.compile(r"(?<![\w.:/-])(\d{1,3}-\d{2}(?:-\d{2})*)(?![\w-])"
-                   r"|\b(?:sub-?task|task|step)\s+(\d{1,3}-\d{2}(?:-\d{2})*|(?<![\w-]task\s)(?<=task\s)\d{1,3})\b", re.IGNORECASE)
+                   r"|\b(?:sub-?(?:task|item)|task|item|step)\s+(\d{1,3}-\d{2}(?:-\d{2})*|(?<![\w-]task\s)(?<=task\s)\d{1,3}|(?<![\w-]item\s)(?<=item\s)\d{2,3})\b", re.IGNORECASE)
 
 
 def number_asked(query: str) -> tuple[int, ...] | None:
@@ -330,9 +331,9 @@ def gene_lines(query: str, switch_on, shared=()) -> list[dict]:
     for m in found:
         out.append({
             # Both its names where the navigation shows a plain one: "Memory (Synapse)".
-            "type": "gene", "id": m["id"], "title": genes.page_title(m), "label": "",
+            "type": "gene", "id": m["id"], "title": w(genes.page_title(m)), "label": "",
             "snippet": (f"Found by \u201c{first_plain.everyday_word(m['id'], ' '.join(asked))}\u201d - " if everyday else "")
-                       + genes.search_about(m),
+                       + w(genes.search_about(m)),
             "at": 0, "open": {"how": "gene", "id": m["id"], **({"near": True} if near else {}),
                               **({"plain": True} if plain else {}),
                               **({"everyday": first_plain.everyday_word(m["id"], " ".join(asked))} if everyday else {})},
@@ -1271,7 +1272,7 @@ def _doc_line(hit: dict, words: list[str]) -> dict:
         "label": hit.get("label") or "",
         "archived": False,
         "snippet": (_snippet(_readable("artifact", hit.get("body") or ""), words)
-                    or ("A page of this task" if hit["doc"] == "page" else name)),
+                    or (w("A page of this task") if hit["doc"] == "page" else name)),
         "at": hit.get("at"),
         "pinned": False,
         "state": "",

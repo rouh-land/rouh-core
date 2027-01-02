@@ -35,6 +35,7 @@ import asyncio
 import hashlib
 import logging
 from datetime import datetime, timedelta
+from .wording import w
 
 log = logging.getLogger("rouh.meeting_attach")
 
@@ -159,7 +160,7 @@ async def offer(who, google, root, folder: str, doc_id: str) -> dict:
         return {"ok": False, "error": "Attach to a meeting is switched off."}
     doc = await _doc(root, folder, doc_id)
     if doc is None:
-        return {"ok": False, "error": "That document is not linked in this task's notes."}
+        return {"ok": False, "error": w("That document is not linked in this task's notes.")}
     title = await sync_to_async(_title)(who, doc)
     doc = {**doc, "title": title}
     found = await sync_to_async(meetings)(who, root, folder, doc)
@@ -196,7 +197,7 @@ async def attach(who, google, root, folder: str, doc_id: str, key: str) -> dict:
         return {"ok": False, "error": "Google is not set up here, so no meeting can be changed."}
     doc = await _doc(root, folder, doc_id)
     if doc is None:
-        return {"ok": False, "error": "That document is not linked in this task's notes."}
+        return {"ok": False, "error": w("That document is not linked in this task's notes.")}
     title = await sync_to_async(_title)(who, doc)
     found = await sync_to_async(meetings)(who, root, folder, {**doc, "title": title})
     meeting = next((m for m in found if m["key"] == key), None)

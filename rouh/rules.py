@@ -33,6 +33,7 @@ import logging
 import re
 import time
 import uuid
+from .wording import w as _w
 
 log = logging.getLogger("rouh.rules")
 
@@ -100,7 +101,7 @@ def targets(query: str, *, user_id: str, org_id: str, limit: int = 12) -> list[d
         if str(r["id"]) not in seen:
             out.append({"type": "person", "id": str(r["id"]), "name": r["title"], "about": "known to Rouh"})
     for r in db.rows("SELECT id, title FROM task WHERE title ILIKE %s ORDER BY title LIMIT 6", (f"%{q}%",)):
-        out.append({"type": "task", "id": str(r["id"]), "name": r["title"], "about": "a task"})
+        out.append({"type": "task", "id": str(r["id"]), "name": r["title"], "about": _w("a task")})
     low = q.lower()
     for pid, p in keeping.projects_now().items():
         if low in (p["name"] or "").lower():
@@ -331,7 +332,7 @@ def condition_lines(r: dict) -> list[str]:
                         "or by an entry of your vocabulary that means them) in the chat's latest message, its name or its "
                         "last 40 messages, or in a job's or run's instructions")
         if tasks:
-            bits.append(f"it is a chat of the task {_join(tasks)}, or a job or run on that task or naming it")
+            bits.append(f"{_w("it is a chat of the task ")}{_join(tasks)}{_w(", or a job or run on that task or naming it")}")
         if projects:
             bits.append(f"it is a chat of the project {_join(projects)}, or a job or run in it or naming it")
         lines += [("Only when " if i == 0 else "Or when ") + b for i, b in enumerate(bits)]
@@ -605,7 +606,7 @@ def can_standard(r: dict) -> str:
     if r.get("kind", "rule") != "rule":
         return "A word of yours is yours alone, so it never goes to other Rouh instances."
     if r.get("for") or r.get("unattached"):
-        return ("A rule for one person, task or project is about your own life, so it never goes to other Rouh "
+        return (f"{_w("A rule for one person, task or project is about your own life, so it never goes to other Rouh ")}"
                 "instances.")
     return ""
 
@@ -1249,7 +1250,7 @@ def _told_sections(everything: list[dict], *, people: list[dict], here: list[dic
             f"- For {', '.join(f['name'] for f in r['for'] if f['type'] != 'person')}: {_indent(r['text'])}"
             for r in here),
             {"key": "rules:here", "title": f"Your rules for what {about} is about",
-             "why": f"its task or project is what {about} is about",
+             "why": f"{_w("its task or project is what ")}{about} is about",
              "rules": _told(here, lambda r: "for " + ", ".join(f["name"] for f in r["for"]))}))
     return parts
 
@@ -1534,7 +1535,7 @@ def _task_named(target: dict, text: str) -> bool:
     if not row:
         return False
     return ((row.get("number") is not None
-             and re.search(rf"\btask\s+{int(row['number'])}\b", text, re.I) is not None)
+             and re.search(rf"\b(?:task|item)\s+{int(row['number'])}\b", text, re.I) is not None)
             or (bool(row.get("folder")) and row["folder"] in text))
 
 
@@ -1662,7 +1663,7 @@ def _target_for(said: str, *, user_id: str, org_id: str) -> tuple[list[dict], st
     if len(exact) == 1 or len(found) == 1:
         return [(exact or found)[0]], ""
     if not found:
-        return [], f'Nothing called "{said}" was found among the people, tasks and projects, so nothing was kept.'
+        return [], f'Nothing called "{said}{_w('" was found among the people, tasks and projects, so nothing was kept.')}'
     names = "; ".join(f"{t['name']} ({t['type']})" for t in found[:6])
     return [], f'"{said}" could be several: {names}. Ask which one is meant; nothing was kept.'
 

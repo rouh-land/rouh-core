@@ -50,6 +50,7 @@ import logging
 
 from . import sharing
 from . import trusted as trust
+from .wording import w
 
 log = logging.getLogger("rouh.task_access")
 
@@ -538,6 +539,11 @@ def pages_to_edit(share: dict):
 KIND_WORD = {"task": "Task", "step": "Step", "quest": "Quest", "goal": "Goal"}
 
 
+def said_kind(kind: str) -> str:
+    """A kind as the screen calls it: a step is a subitem where Content is on (`rouh/wording.py`)."""
+    return w("Subtask") if kind == "step" and w("Task") != "Task" else w(KIND_WORD[kind])
+
+
 def kind_of(found: "Access", ident: str) -> str:
     """What a task row is on the contact's page: a quest, a goal, a step, or a task.
 
@@ -574,7 +580,7 @@ def named(found: "Access", ident: str) -> str:
     """"Quest 128", "Step 19-17", or the title when it has no number."""
     code = code_of(found, ident)
     title = (found.tree.rows.get(ident) or {}).get("title") or ""
-    return f"{KIND_WORD[kind_of(found, ident)]} {code}" if code else title
+    return f"{said_kind(kind_of(found, ident))} {code}" if code else title
 
 
 def of_owner(owner) -> Access | None:
@@ -821,16 +827,16 @@ def set_level(owner, contact, ident: str, level: str, *, store=None, root: str |
     found = Access(store, root, contact, owner) if store is not None and root else None
     if found is None or not found.decides:
         raise ValueError("Only somebody on your Trusted contacts, switched on, can be let in "
-                         "to a task here.")
+                         f"{w("to a task here.")}")
     if level not in (NONE, READ, EDIT, DECIDE):
-        raise ValueError("A task is read, edit, decide or nothing.")
+        raise ValueError(w("A task is read, edit, decide or nothing."))
     row = found.tree.rows.get(ident) or {}
     folder = row.get("folder") or ""
     if row.get("type") != "task" or not folder:
-        raise ValueError("That is not one of your tasks.")
+        raise ValueError(w("That is not one of your tasks."))
     number = found.number_of(ident)
     title = row.get("title") or folder
-    named = f"task {number}, {title}," if number else f"{title},"
+    named = f"{w("task ")}{number}, {title}," if number else f"{title},"
     rel = taskshare.PREFIX + folder
     mine = _emails(contact)
     guests = sharing.Guests()
@@ -854,7 +860,7 @@ def set_level(owner, contact, ident: str, level: str, *, store=None, root: str |
     address = requester_share.address_for(contact, found.meta(folder))
     if not address:
         raise ValueError(f"{contact.name} has no email address on your Trusted contacts, so a "
-                         "task cannot be shared with them.")
+                         f"{w("task cannot be shared with them.")}")
     try:
         rel, shown = sharing.shareable(root, rel)
     except (pages.Refused, OSError) as exc:

@@ -46,7 +46,14 @@ _HELD: dict = {}
 
 
 def content() -> dict:
-    """The data file, read again whenever it changes on disk."""
+    """The data file, read again whenever it changes on disk, in the words this Rouh's screen uses."""
+    from . import wording
+
+    got = _content()
+    return wording.ours("handholding", got, id(got))
+
+
+def _content() -> dict:
     try:
         at = os.path.getmtime(FILE)
     except OSError:

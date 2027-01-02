@@ -113,7 +113,7 @@ def _tasks(report: str, around: str, own_number: str) -> list[Thing]:
     for n in _STEP.findall(report):
         # "10-15 minutes" is not a step: one is called a step, is written with a zero in front, or
         # is of this job's own task.
-        if (re.search(rf"(?:step|task)s?\s+#?{n}\b", report + "\n" + around, re.I)
+        if (re.search(rf"(?:step|task|(?:sub)?item)s?\s+#?{n}\b", report + "\n" + around, re.I)
                 or n.split("-")[1].startswith("0") or n.split("-")[0] == own_number):
             names.append((n, rf"(?:(?:[Ss]teps?|[Tt]asks?)\s+)?#?{n}"))
     out = []

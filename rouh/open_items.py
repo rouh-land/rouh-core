@@ -34,6 +34,7 @@ import re
 import threading
 from datetime import date
 from pathlib import Path
+from .wording import w
 
 log = logging.getLogger("rouh.open_items")
 
@@ -154,10 +155,10 @@ def section(person, root, rel: str) -> str:
             f'<span class="oopen-said" role="status"></span></p></div>')
     more = (f'<p class="omore">and {len(found) - MOST} more in the notes</p>'
             if len(found) > MOST else "")
-    return (f'<section class="oset oopens" id="tkOpen" aria-label="Open on this task">'
-            f'<h2 class="divider">Open on this task<span class="c">{len(found)}</span></h2>'
+    return (f'{w('<section class="oset oopens" id="tkOpen" aria-label="Open on this task">')}'
+            f'{w('<h2 class="divider">Open on this task<span class="c">')}{len(found)}</span></h2>'
             f'<p class="oopen-note">From the notes\' Where this stands. Done marks it done there, '
-            f'so every job and chat in this task knows.</p>'
+            f'{w('so every job and chat in this task knows.</p>')}'
             f'<div class="rows">{"".join(rows)}</div>{more}</section>')
 
 
@@ -188,15 +189,15 @@ def act(person, root, rel: str, key: str, do: str) -> dict:
     from . import evolution, page_facts, saving, steps
 
     if person is None or not on(person):
-        raise Refused("Open on this task is switched off.")
+        raise Refused(w("Open on this task is switched off."))
     if not rel or steps.is_step(rel):
-        raise Refused("That is not a task's page.")
+        raise Refused(w("That is not a task's page."))
     if do not in ("done", "undo"):
         raise Refused("Done, or Undo.")
     with _lock:
         got = read(root, rel)
         if got is None:
-            raise Refused("This task has no notes.")
+            raise Refused(w("This task has no notes."))
         path, text = got
         lines = text.split("\n")
         if do == "done":

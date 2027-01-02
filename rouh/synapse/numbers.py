@@ -827,7 +827,9 @@ def settings_for(tuning: dict | None, override: dict | None = None, org_id: str 
 def catalogue(tuning: dict | None = None) -> list[dict]:
     """Every number, with its starting value and what the dataset has it at."""
     now = settings_for(tuning)
-    return [{"key": n.key, "group": n.group, "label": n.label, "start": n.value,
+    from ..wording import ours
+
+    return ours("", [{"key": n.key, "group": n.group, "label": n.label, "start": n.value,
              "value": now[n.key], "ref": n.ref, "kind": n.kind, "lo": n.lo, "hi": n.hi,
              "step": n.step, "moves": n.moves, "note": n.note, "choices": list(n.choices),
              "starting": n.starting, "changed": now[n.key] != n.value}
@@ -836,4 +838,4 @@ def catalogue(tuning: dict | None = None) -> list[dict]:
                 "start": {t: 1.0 for t in LINK_TYPES}, "value": now["type_factors"], "ref": "D41",
                 "kind": "table", "moves": "Learning (D57) showing a type matters more or less",
                 "note": "1 for every type at the start, so only strength counts.", "starting": True,
-                "changed": any(v != 1.0 for v in now["type_factors"].values()), "choices": []}]
+                "changed": any(v != 1.0 for v in now["type_factors"].values()), "choices": []}])

@@ -179,8 +179,8 @@ def change(root, body: dict, names=(), person=None) -> dict:
                 done = {"ok": False, "why": "Rouh could not tell who you are. Reload and try again."}
             else:
                 on = task_origin.show(person.user_id, person.org_id, body.get("on") is not False)
-                done = {"ok": True, "did": "Showing others' tasks" if on else
-                        "Others' tasks are hidden"}
+                done = {"ok": True, "did": w("Showing others' tasks") if on else
+                        w("Others' tasks are hidden")}
         elif action == "mine":
             # The person saying whose a task is, from the three dots on its own
             # page: `to` "person", "other" or "process" (`on` true or false, before
@@ -190,6 +190,15 @@ def change(root, body: dict, names=(), person=None) -> dict:
                 task = owning.task_at(str(body.get("folder") or ""))
             to = str(body.get("to") or "") or ("person" if body.get("on") is not False else "other")
             done = task_origin.set_by_person(task, to, root=root)
+        elif action == "status":
+            # Status, from the three dots on its own page: one of the six, and None takes it off.
+            from . import taskrecord
+
+            try:
+                done = taskrecord.change(None, status=str(body.get("status") or ""), by="you, on its page",
+                                         folder=str(body.get("folder") or ""))
+            except taskrecord.Refused as no:
+                done = {"ok": False, "why": str(no)}
         elif action == "relocate":
             # Move, from the three dots on a task's or a subtask's own page:
             # the folder Rouh framed, to a project or a task picked in Rouh's
@@ -209,7 +218,7 @@ def change(root, body: dict, names=(), person=None) -> dict:
             done = (moving.move(row.folder, str(body.get("where") or ""),
                                 str(body.get("name") or ""))
                     if row is not None and row.folder
-                    else {"ok": False, "why": "That subtask is not in the workspace any more."})
+                    else {"ok": False, "why": w("That subtask is not in the workspace any more.")})
             if done.get("ok") and done.get("did"):
                 done["did"] = ""
         elif action == "drop_file":
@@ -241,7 +250,7 @@ def change(root, body: dict, names=(), person=None) -> dict:
         elif action == "delete":
             done = _delete_project(root, store, ident)
         else:
-            done = {"ok": False, "why": f"The task browser cannot do {action or 'that'}."}
+            done = {"ok": False, "why": f"{w("The task browser cannot do ")}{action or 'that'}."}
     except Exception:                                    # pragma: no cover - reported
         log.exception("the task browser could not %s", action or "act")
         done = {"ok": False, "why": "That could not be written down."}
@@ -339,13 +348,13 @@ def save_view(person, view) -> dict:
     from .models import UserSetting
 
     if not isinstance(view, str) or not view or len(view) > VIEW_MAX or "\n" in view:
-        return {"ok": False, "why": "That is not a view the task browser can open on."}
+        return {"ok": False, "why": w("That is not a view the task browser can open on.")}
     UserSetting.objects.bulk_create(
         [UserSetting(user_id=str(person.user_id), org_id=str(person.org_id or ""), name=SAVED_VIEW,
                      value=json.dumps(view), updated_at=time.time())],
         update_conflicts=True, unique_fields=["user_id", "name"],
         update_fields=["org_id", "value", "updated_at"])
-    return {"ok": True, "did": "Saved: the task browser opens on this view from now on"}
+    return {"ok": True, "did": w("Saved: the task browser opens on this view from now on")}
 
 
 def attach_to_project(root, ident: str, filename: str, data: bytes,
@@ -394,7 +403,7 @@ def attach_to_task(root, folder: str, filename: str, data: bytes,
     _ready(root)
     task = owning.task_at(folder)
     if not task:
-        return {"ok": False, "error": "There is no task here to upload to."}
+        return {"ok": False, "error": w("There is no task here to upload to.")}
     try:
         record = _held().save(task_files_key(task), filename, data, content_type=content_type)
     except attachments.AttachmentError as exc:
@@ -455,8 +464,8 @@ def _files_block(chat_id: str) -> str:
                          f" at {record['path']}"
                          + (f"; its words as Markdown at {words}" if os.path.isfile(words) else ""))
         more = len(records) - len(lines)
-        which = ("this task" if whose is task
-                 else f"the parent task {subtasknotes.label(whose)}")
+        which = (w("this task") if whose is task
+                 else f"{w("the parent task ")}{subtasknotes.label(whose)}")
         parts.append(f"Files the person uploaded to {which} from its page, oldest first"
                      + (f" (the newest {len(lines)} of {len(records)})" if more > 0 else "")
                      + ":\n" + "\n".join(lines))
@@ -487,13 +496,13 @@ def _drop_task_file(store: objects.ObjectStore, task: str, att_id: str) -> dict:
     """Take one uploaded file off a task, by the task's id and the file's."""
     row = store.get_task(task) if task else None
     if row is None:
-        return {"ok": False, "why": "There is no task here."}
+        return {"ok": False, "why": w("There is no task here.")}
     gone = _held().drop(task_files_key(task), att_id)
     if gone is None:
-        return {"ok": False, "why": "That file is not on this task."}
+        return {"ok": False, "why": w("That file is not on this task.")}
     uploads.forget(task_files_key(task), att_id)
     log.info("took %s off the task %s", gone["name"], row.title)
-    return {"ok": True, "did": f"{gone['name']} is off this task"}
+    return {"ok": True, "did": f"{gone['name']}{w(" is off this task")}"}
 
 
 def _drop_file(store: objects.ObjectStore, ident: str, att_id: str) -> dict:
@@ -577,3 +586,4 @@ def _remove_folder(here: Path, root) -> None:
 from .objectindex import (  # noqa: E402
     PALETTE, _HEX, _Tree, _held, _ready, files_key, index_data, log, project_data, task_files,
     task_files_key, write_instructions)
+from .wording import w

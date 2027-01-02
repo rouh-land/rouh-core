@@ -237,13 +237,20 @@ def change_step(step, *, title=None, status=None, who=None, how=None, challenge=
     return block
 
 
+def _step_status(meta: dict) -> str:
+    """A step's status as its plan reads it. A step is always work somebody does, so one with none is to do
+    (`rouh/content.py`: everything else may have no status at all)."""
+    said = str(meta.get("status") or "")
+    return "not-started" if said in ("", "none") else said
+
+
 def step_state(step) -> tuple[str, dict]:
     """A step's status and its block as they are, for `put_back`."""
     import copy
 
     meta = _meta(_folder(step))
     block = meta.get("goal_step") if isinstance(meta.get("goal_step"), dict) else {}
-    return str(meta.get("status") or "not-started"), copy.deepcopy(block)
+    return _step_status(meta), copy.deepcopy(block)
 
 
 def put_back(step, was: tuple[str, dict]) -> None:

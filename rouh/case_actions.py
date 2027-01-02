@@ -32,6 +32,7 @@ from __future__ import annotations
 import re
 
 from . import capabilities
+from .wording import w
 
 #: What an ask is when its words ask for an effect only the owner decides, and when nothing Rouh
 #: has does it. Neither is a capability.
@@ -119,7 +120,7 @@ def effect_ok(limit: str, effect_words: str, *, quote: str = "", message: str = 
                 "limit is only what their words ask Rouh to do - pay, buy, book, sign, send or share "
                 "with somebody else, publish, delete, reach ‹owner›'s accounts or passwords, commit "
                 "‹his› time. General words never are one: talking to Rouh, the workspace, the "
-                "interface, access to a task or the right to change it are actions on a task "
+                f"{w("interface, access to a task or the right to change it are actions on a task ")}"
                 "(page_chat, edit_task, access).")
     return ""
 
@@ -180,11 +181,11 @@ def apply(one: dict, n: int, *, message: str = "", found=None) -> tuple[dict, st
         if cap.resource == "task":
             wrong = [x for x in named if not capabilities.TASK_RE.match(x.split("-")[0])]
             if wrong:
-                return one, (f"Ask {n} names \"{wrong[0]}\" as a task: give each task's number, "
+                return one, (f"Ask {n} names \"{wrong[0]}{w("\" as a task: give each task's number, ")}"
                              "such as 90.")
             if not named and cap.authority == "task_level":
-                return one, (f"Ask {n} is {cap.id}, which is about one of ‹owner›'s tasks: give "
-                             "each task's number in resource.")
+                return one, (f"Ask {n} is {cap.id}{w(", which is about one of ‹owner›'s tasks: give ")}"
+                             f"{w("each task's number in resource.")}")
             one["task"] = named[0] if named else ""
             one["scope"] = named
         elif cap.resource == "calendar":
@@ -264,9 +265,9 @@ def tasks_said(tasks: dict | None, first: str, owner: str) -> list[str]:
 
     out = []
     for level, head, most in (
-            ("decide", f"Tasks of {owner}'s {first} decides for, and so may change and read", 60),
-            ("edit", f"Tasks of {owner}'s {first} may change", 60),
-            ("view", f"Tasks of {owner}'s {first} may only read", 40)):
+            ("decide", f"{w("Tasks of ")}{owner}'s {first} decides for, and so may change and read", 60),
+            ("edit", f"{w("Tasks of ")}{owner}'s {first} may change", 60),
+            ("view", f"{w("Tasks of ")}{owner}'s {first} may only read", 40)):
         got = [said(n, t) for n, t in rows if t["level"] == level]
         if got:
             out.append(f"{head}: " + "; ".join(got[:most]) + ("; and more" if len(got) > most

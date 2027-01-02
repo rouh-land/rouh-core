@@ -33,6 +33,7 @@ from pathlib import Path
 
 from . import clock, conversations, instructions, objects
 from .models.objects import SubtaskNote
+from .wording import w
 
 log = logging.getLogger("rouh.subtasknotes")
 
@@ -119,7 +120,7 @@ def send(chat_id: str, text: str) -> dict:
         return {"ok": False, "why": "There is nothing to send: write the decision first."}
     found = subtask_of(chat_id)
     if found is None:
-        return {"ok": False, "why": "This chat is not a subtask's, so there is no task"
+        return {"ok": False, "why": f"{w("This chat is not a subtask's, so there is no task")}"
                                     " above it to send this to."}
     sub, parent = found
     row = SubtaskNote.objects.create(task_id=parent.id, subtask_id=sub.id, chat_id=chat_id,

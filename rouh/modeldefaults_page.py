@@ -168,7 +168,9 @@ def shown(org_id: str | None = None, cfg=None, *, who=None) -> dict:
     except Exception:                       # noqa: BLE001 - the text models still draw
         log.exception("the media models could not be read")
         out["media"] = None
-    return out
+    from .wording import ours
+
+    return ours("", out)
 
 
 def _names(models) -> str:

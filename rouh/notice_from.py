@@ -25,6 +25,7 @@ from __future__ import annotations
 import logging
 import re
 from urllib.parse import unquote
+from .wording import w
 
 log = logging.getLogger("rouh.notice_from")
 
@@ -176,7 +177,7 @@ def _of(who, rows) -> dict[int, dict]:
         tasks = notices._leads({"link": row.link, "links": row.links, "decision_id": row.decision_id})[1]
         if tasks:
             folder, name = next(iter(tasks.items()))
-            out[row.id] = {"kind": "task", "words": f"From the task “{name}”", "href": f"/task/{folder}"}
+            out[row.id] = {"kind": "task", "words": f"{w("From the task “")}{name}”", "href": f"/task/{folder}"}
             continue
         words = _made_words(row, made.get(run_of.get(row.id, ""), ""))
         if words:
@@ -200,7 +201,7 @@ def put(who, rows, items: list[dict]) -> list[dict]:
             # The column draws the list alone when there is one, so where it led goes in it first.
             links.insert(0, {"to": "", "label": one.get("link_label") or "Open it", "href": one["link"],
                              "title": one.get("link_label") or "Open it"})
-        label = "Chat" if got["kind"] == "chat" else "Task"
+        label = "Chat" if got["kind"] == "chat" else w("Task")
         links.append({"to": got["kind"], "label": label, "href": got["href"], "title": f"Open the {label.lower()} this came from"})
         one["links"] = links
     return items

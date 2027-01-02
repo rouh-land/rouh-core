@@ -59,6 +59,7 @@ from typing import Any, Awaitable, Callable
 from urllib.parse import urlsplit
 
 from . import notice_from
+from .wording import w
 
 log = logging.getLogger("rouh.notices")
 
@@ -173,7 +174,7 @@ def label_for(link: str) -> str:
     if link.startswith("/"):
         for start, words in LABELS:
             if link.startswith(start):
-                return words
+                return w(words)
         return "Open it"
     host = urlsplit(link).hostname or ""
     host = host[4:] if host.startswith("www.") else host
@@ -1080,7 +1081,7 @@ def browse(who, raw: dict | None = None, now: float | None = None) -> dict:
     subs = {g: 0 for g, _ in JOB_GROUPS}
     for r in base:
         subs[r["group"]] = subs.get(r["group"], 0) + 1
-    counts["sub"] = [{"id": g, "name": name, "n": subs[g]} for g, name in JOB_GROUPS] \
+    counts["sub"] = [{"id": g, "name": w(name), "n": subs[g]} for g, name in JOB_GROUPS] \
         if base else []
     base = [r for r in light if _passes(r, c, now, skip="when")]
     windows = {}
@@ -1096,7 +1097,7 @@ def browse(who, raw: dict | None = None, now: float | None = None) -> dict:
         for p in r["places"]:
             places[p] = places.get(p, 0) + 1
     porder = list(PLACE_NAMES)
-    counts["to"] = [{"id": p, "name": PLACE_NAMES.get(p, p.capitalize()), "n": n}
+    counts["to"] = [{"id": p, "name": w(PLACE_NAMES.get(p, p.capitalize())), "n": n}
                     for p, n in sorted(places.items(), key=lambda kv: (
                         porder.index(kv[0]) if kv[0] in porder else len(porder)))]
     base = [r for r in light if _passes(r, c, now, skip="task")]
@@ -1128,7 +1129,7 @@ def browse(who, raw: dict | None = None, now: float | None = None) -> dict:
         one["tasks"] = [{"id": f, "name": n} for f, n in light_row["tasks"].items()]
         if light_row["group"]:
             one["group"] = light_row["group"]
-            one["group_name"] = JOB_GROUP_NAMES.get(light_row["group"], "")
+            one["group_name"] = w(JOB_GROUP_NAMES.get(light_row["group"], ""))
         return one
 
     items = []
@@ -1139,7 +1140,7 @@ def browse(who, raw: dict | None = None, now: float | None = None) -> dict:
         if len(card) > 1:
             key = card[0]["stack"]
             if key.startswith("task:"):
-                about = "task " + (card[0]["tasks"].get(key[5:]) or task_name(key[5:]))
+                about = w("task ") + (card[0]["tasks"].get(key[5:]) or task_name(key[5:]))
             else:
                 about = "this job"
             rest = [one for one in (whole_row(r) for r in card[1:1 + STACK_DRAWN]) if one]

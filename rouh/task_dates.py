@@ -32,6 +32,7 @@ import logging
 import re
 import time
 from datetime import date, datetime
+from .wording import w
 
 log = logging.getLogger("rouh.task_dates")
 
@@ -262,9 +263,9 @@ async def again(who, brief: dict, root) -> None:
     if got:
         from . import evolution
 
-        brief["task_dates"] = {"ok": True, "source": "Your tasks' notes", **got}
+        brief["task_dates"] = {"ok": True, "source": w("Your tasks' notes"), **got}
         await sync_to_async(evolution.used)(SWITCH, "shown", who=who,
-                                           detail=f"{got['count']} dates the tasks wait on")
+                                           detail=f"{got['count']}{w(" dates the tasks wait on")}")
 
 
 class Refused(ValueError):
@@ -276,22 +277,22 @@ def act(who, key: str, what: str) -> dict:
     from . import evolution
 
     if what == "task":
-        evolution.used(SWITCH, "task", who=who, detail="opened a task waiting on a date")
+        evolution.used(SWITCH, "task", who=who, detail=w("opened a task waiting on a date"))
         return {"ok": True}
     if what == "context":
-        evolution.used(SWITCH, "context", who=who, detail="opened what a task's notes say about a date")
+        evolution.used(SWITCH, "context", who=who, detail=w("opened what a task's notes say about a date"))
         return {"ok": True}
     held = kept(who)
     if what == "done":
         held[key] = {"at": time.time()}
         _keep(who, held)
-        evolution.used(SWITCH, "done", who=who, detail="put away a date a task waited on")
+        evolution.used(SWITCH, "done", who=who, detail=w("put away a date a task waited on"))
         return {"ok": True}
     if what == "undo":
         held.pop(key, None)
         _keep(who, held)
         return {"ok": True}
-    raise Refused("Open the task, Done, or Undo.")
+    raise Refused(w("Open the task, Done, or Undo."))
 
 
 __all__ = ["AHEAD_DAYS", "KEPT", "PAST_DAYS", "SWITCH", "TITLE", "Refused", "act", "again",

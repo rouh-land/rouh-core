@@ -10,6 +10,7 @@ import logging
 from . import forks, objects
 from .owning_describing import owner_of
 from .owning_store import store
+from .wording import w
 
 log = logging.getLogger("rouh.owning")
 
@@ -99,13 +100,13 @@ def detach_fork_into(chat_id: str, task_id: str) -> dict:
     if not forks.parent_of(chat_id):
         return {"ok": False, "why": "That chat is not a fork beside another one any more."}
     if not task_id:
-        return {"ok": False, "why": "Pick the task it goes to: a fork is only detached "
-                "into a task, so no chat is left loose."}
+        return {"ok": False, "why": f"{w("Pick the task it goes to: a fork is only detached ")}"
+                f"{w("into a task, so no chat is left loose.")}"}
     task = st.get_task(task_id)
     if task is None:
-        return {"ok": False, "why": "That task is not there any more."}
+        return {"ok": False, "why": w("That task is not there any more.")}
     if task.archived_at is not None:
-        return {"ok": False, "why": "That task is archived. Pick one that is still open."}
+        return {"ok": False, "why": w("That task is archived. Pick one that is still open.")}
     got = attach("chat", chat_id, "task", task_id)
     if got.get("ok"):
         forks.detach(chat_id)

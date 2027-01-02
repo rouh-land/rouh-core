@@ -71,6 +71,7 @@ from urllib.parse import quote, urlencode
 from django.core import signing
 
 from . import docview, objectindex, pages
+from .wording import w
 
 log = logging.getLogger("rouh.taskshare")
 
@@ -139,16 +140,16 @@ def shareable(root, rel: str) -> tuple[str, str]:
     """
     folder = folder_of(rel)
     if not folder or not _is_dir(root, folder):
-        raise pages.Refused("There is no task there to share.")
+        raise pages.Refused(w("There is no task there to share."))
     store, tree, here = _here(root, folder)
     if here is None:
-        raise pages.Refused("There is no task there to share.")
+        raise pages.Refused(w("There is no task there to share."))
     if str(here.get("type") or "task") == "project":
-        raise pages.Refused("A task or a subtask can be shared, and a project cannot.")
+        raise pages.Refused(w("A task or a subtask can be shared, and a project cannot."))
     called = objectindex._called(tree, here)
     shown = _number(here)
     name = here.get("title") or here.get("slug") or folder.rsplit("/", 1)[-1]
-    return PREFIX + folder, (f"{called} {shown}: {name}" if shown else name)[:200]
+    return PREFIX + folder, (f"{w(called)} {shown}: {name}" if shown else name)[:200]
 
 
 # --- a task whose folder moved -------------------------------------------------------------
@@ -333,7 +334,7 @@ def _back(root, base: str, top: str, level: str, tree) -> str:
     words = over_rel.rsplit("/", 1)[-1]
     if over is not None:
         shown = _number(over)
-        words = (f"{objectindex._called(tree, over)} {shown}".strip() + " · "
+        words = (f"{w(objectindex._called(tree, over))} {shown}".strip() + " · "
                  + (over.get("title") or over.get("slug") or words))
     href = _link(base, _inside(top, over_rel) or "")
     return (f'<p class="oback"><a href="{html.escape(href, quote=True)}">'
@@ -345,7 +346,7 @@ def _level(root, top: str, level: str, base: str, owner: str,
     """One level of the shared task: its pages, its notes and its subtasks."""
     store, tree, here = _here(root, level)
     if here is None or str(here.get("type") or "task") == "project":
-        raise pages.Missing("There is no task there.")
+        raise pages.Missing(w("There is no task there."))
     under = objectindex._Under(store)
     now = datetime.now()
     called = objectindex._called(tree, here)
@@ -394,7 +395,7 @@ def _level(root, top: str, level: str, base: str, owner: str,
             cls="opages one" if len(built) == 1 else "opages", cut=False))
     if subs:
         body.append(objectindex._section(
-            "Subtasks", len(subs), "".join(objectindex._subtask_row(s) for s in subs),
+            w("Subtasks"), len(subs), "".join(objectindex._subtask_row(s) for s in subs),
             cls="osubs", cut=False))
     if goals:
         body.append(objectindex._section(
@@ -414,7 +415,7 @@ def _level(root, top: str, level: str, base: str, owner: str,
             f'<span>{html.escape(here.get("title") or here.get("slug") or level)}</span>'
             f'{status}</h1>{objectindex._changed_on(when, now)}</div></header>')
     rest = ('<p class="osaid">Its chats, runs and files are not shared: only its pages, '
-            'its notes and its subtasks are.</p>')
+            f"{w('its notes and its subtasks are.</p>')}")
     title = here.get("title") or here.get("slug") or level.rsplit("/", 1)[-1]
     return _shell(head + ("".join(body) or '<p class="none">Nothing in this yet.</p>') + rest,
                   title, owner, _back(root, base, top, level, tree), can_edit, home, editable)
@@ -436,7 +437,7 @@ def _note(root, top: str, level: str, name: str, base: str, owner: str,
     words = level.rsplit("/", 1)[-1]
     if here is not None:
         shown = _number(here)
-        words = (f"{objectindex._called(tree, here)} {shown}".strip() + " · "
+        words = (f"{w(objectindex._called(tree, here))} {shown}".strip() + " · "
                  + (here.get("title") or here.get("slug") or words))
     if back_at is not None:
         words = "Back to the page"
@@ -470,16 +471,16 @@ def _place(root, rel: str, at: str, *, person: bool = False) -> tuple[str, str, 
     if goal:
         found = linked_goals(root, top).get(goal) if person and top else None
         if found is None:
-            raise pages.Refused("That is not a place in this task.")
+            raise pages.Refused(w("That is not a place in this task."))
         top = found["folder"]
     parts = _parts(str(at or "")[:AT_MAX])
     if not top or parts is None:
-        raise pages.Refused("That is not a place in this task.")
+        raise pages.Refused(w("That is not a place in this task."))
     if not _is_dir(root, top):
-        raise pages.Missing("This task is not there any more.")
+        raise pages.Missing(w("This task is not there any more."))
     level, rest = objectindex.subtask_within(root, top, "/".join(parts))
     if "/" in rest:
-        raise pages.Missing("That is not a place in this task.")
+        raise pages.Missing(w("That is not a place in this task."))
     return top, level, rest
 
 
@@ -532,7 +533,7 @@ def view(root, rel: str, at: str, base: str, owner: str = "",
     if rest in held["md"] and not objectindex.instructions_file(rest):
         return (_note(root, top, level, rest, base, owner, can_edit, home),
                 pages.TYPES[".html"])
-    raise pages.Missing("That is not a place in this task.")
+    raise pages.Missing(w("That is not a place in this task."))
 
 
 # --- a file a shared page links to ------------------------------------------------------------
@@ -573,21 +574,21 @@ def file_at(root, rel: str, token: str, base: str, *, person: bool = False) -> t
     try:
         said = signing.loads(str(token or ""), salt=_FILE_SALT)
     except signing.BadSignature:
-        raise pages.Refused("That is not a file of this task.") from None
+        raise pages.Refused(w("That is not a file of this task.")) from None
     if not isinstance(said, dict) or said.get("b") != str(base) \
             or not isinstance(said.get("p"), str) or not isinstance(said.get("a"), str):
-        raise pages.Refused("That is not a file of this task.")
+        raise pages.Refused(w("That is not a file of this task."))
     top = folder_of(rel)
     goal, _rest = goal_of(said["a"])
     if goal:
         found = linked_goals(root, top).get(goal) if person and top else None
         if found is None:
-            raise pages.Refused("That is not a file of this task.")
+            raise pages.Refused(w("That is not a file of this task."))
         top = found["folder"]
     path = "/".join(part for part in said["p"].split("/") if part)
     inside = _inside(top, path) if top else None
     if not inside or objectindex.instructions_file(inside.rsplit("/", 1)[-1]):
-        raise pages.Refused("That is not a file of this task.")
+        raise pages.Refused(w("That is not a file of this task."))
     return top, inside, objectindex.doc_download(root, top, inside), said["a"]
 
 

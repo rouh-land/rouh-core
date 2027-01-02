@@ -13,6 +13,7 @@ from .models.objects import (AGENTS, ARTIFACT_KINDS, CHAT_STATES, KINDS, OWNS, P
                              STATE_STATUS, STATUS_STATE, TASK_STATES, TASK_STATUSES)
 from .objects_types import (Artifact, Chat, NotDownward, Project, Refused, Run, Task, UnknownKind, _kind, _new_id,
                             _one_of, _text, may_own)
+from .wording import w
 
 
 class Making:
@@ -78,11 +79,13 @@ class Making:
         elif kind == "task":
             # Either word does: a state in three ("open") or a status in five
             # ("in-progress"). The row keeps both, the one the other's summary.
+            from . import taskrecord
+
             if status in TASK_STATUSES:
                 word = status
             else:
-                word = "not-started" if status == "open" else STATE_STATUS.get(
-                    _one_of(status, TASK_STATES, "a task's state"), "not-started")
+                word = taskrecord.begins() if status == "open" else STATE_STATUS.get(
+                    _one_of(status, TASK_STATES, w("a task's state")), "not-started")
             row = Task(
                 id=id or _new_id("task"), number=number, slug=slug, title=title,
                 state=STATUS_STATE[word], folder=folder,
@@ -103,7 +106,7 @@ class Making:
                 closed_at=row.closed_at, seen_at=row.seen_at, status=row.status,
                 origin=dict(origin or {}))
         else:
-            raise UnknownKind(f"only a project and a task nest, so {kind!r} is not"
+            raise UnknownKind(f"{w("only a project and a task nest, so ")}{kind!r} is not"
                               " made with an owner")
         if owner is not None:
             _kind(owner[0], "an owner type")
@@ -111,7 +114,7 @@ class Making:
                 raise NotDownward(
                     f"a {owner[0]} may not own a {kind}: ownership points down "
                     f"{' > '.join(KINDS)}, and only a project may own a project "
-                    "and a task a task")
+                    f"{w("and a task a task")}")
         with self._writing():
             made.save(force_insert=True)
             if owner is not None:

@@ -164,7 +164,7 @@ def _take_in_step(st, base: Path, task, path: Path, by_folder: dict, mine: dict)
 
         row = st.create_task(str(said.get("title") or "").strip()
                              or steps._words(path.name), id=ident or None,
-                             slug=path.name, state="not-started", folder=rel,
+                             slug=path.name, state=taskrecord.begins(), folder=rel,
                              created_at=task.created_at, origin=task_origin.under(task.id))
         st.attach("task", task.id, "task", row.id)
         taskrecord.apply_pending(st, row.id)

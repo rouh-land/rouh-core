@@ -26,6 +26,7 @@ import os
 import re
 from typing import Any, Callable, Mapping
 from urllib.parse import urlsplit
+from .wording import w
 
 __all__ = ["WHAT_MAX", "DETAIL_MAX", "redact", "words", "describe_step", "describe_helper",
            "given", "describe_doing", "command_input", "command_output", "plain_doing"]
@@ -619,11 +620,11 @@ def _show_canvas(a):
     if step:
         said = "Opening a step on the canvas"
     elif task:
-        said = "Opening a task on the canvas"
+        said = w("Opening a task on the canvas")
     elif _arg(a, "mode") == "now":
         said = "Going back to the live work"
     else:
-        said = "Opening the task browser"
+        said = w("Opening the task browser")
     return (said, where)
 
 
@@ -632,14 +633,14 @@ def _work_named(said: str) -> str:
     if re.fullmatch(r"\d{1,4}-\d{1,3}", said):
         return f"step {said}"
     if re.fullmatch(r"\d{1,4}", said):
-        return f"task {said}"
+        return f"{w("task ")}{said}"
     return os.path.basename(said.rstrip("/")) or said
 
 
 @_step("publish_task")
 def _publish_task(a):
     said = _arg(a, "task")
-    work = _work_named(said) if said else "a task"
+    work = _work_named(said) if said else w("a task")
     if _arg(a, "access").lower() == "off":
         return f"Taking {work} down, so it is not public any more", said
     return f"Making {work} public", said
@@ -648,7 +649,7 @@ def _publish_task(a):
 @_step("share_with_person")
 def _share_with_person(a):
     said, email = _arg(a, "task"), _arg(a, "email")
-    work = _work_named(said) if said else "a task"
+    work = _work_named(said) if said else w("a task")
     can = " to edit" if _arg(a, "role").lower() == "edit" else ""
     return (f"Sharing {work} with {email or 'somebody'}{can} and emailing them the link",
             email)
@@ -657,7 +658,7 @@ def _share_with_person(a):
 @_step("check_task_sharing")
 def _check_task_sharing(a):
     said = _arg(a, "task")
-    return f"Checking whether {_work_named(said) if said else 'a task'} is public", said
+    return f"Checking whether {_work_named(said) if said else w('a task')} is public", said
 
 
 @_step("show_again")
@@ -697,7 +698,7 @@ def _looked_back(a):
 @_step("set_panels")
 def _panels(a):
     said = []
-    for key, words in (("tasks", "the task list"), ("transcript", "the conversation"),
+    for key, words in (("tasks", w("the task list")), ("transcript", "the conversation"),
                        ("canvas", "the canvas"), ("orb", "the orb")):
         value = a.get(key)
         if value in ("open", "closed", True, False):
@@ -1923,10 +1924,10 @@ def plain_doing(name: Any) -> str:
     if name.startswith(_GATEWAY):
         name = name[len(_GATEWAY):]
     if name in PLAIN:
-        return PLAIN[name]
+        return w(PLAIN[name])
     tool = name.split("__")[-1] if name.startswith("mcp__") else name
     if tool in PLAIN:
-        return PLAIN[tool]
+        return w(PLAIN[tool])
     for pattern, said in _PLAIN_TOPICS:
         if pattern.search(name):
             return said

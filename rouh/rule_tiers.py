@@ -66,9 +66,9 @@ TOPICS: dict[str, tuple[str, tuple[str, ...]]] = {
                                              r"/(?:mail/case|task|chat|decisions?|run)/\S+")),
     "workspace": ("the workspace", (r"\bworkspace\b", r"\bAGENTS\.md\b")),
     "tasks": ("tasks, threads and the canvas", (
-        r"\btasks?\s*#?\d+", r"\bsteps?\s*\d+(?:-\d+)?", r"\b\d{1,4}\s*-\s*\d{1,3}\b", r"\bmake (?:a|it a|this a) task\b",
+        r"\b(?:tasks?|(?:sub)?items?)\s*#?\d+", r"\bsteps?\s*\d+(?:-\d+)?", r"\b\d{1,4}\s*-\s*\d{1,3}\b", r"\bmake (?:a|an|it an?|this an?) (?:task|item)\b",
         r"\bthis is work now\b", r"\bfile (?:that|this)(?: one)?\b", r"\bput (?:that|this) on the record\b",
-        r"\bmove (?:task|this|it|that)\b", r"\b(?:un)?pin\b", r"\bprioriti[sz]e\b", r"\bcontrol room\b",
+        r"\bmove (?:task|item|this|it|that)\b", r"\b(?:un)?pin\b", r"\bprioriti[sz]e\b", r"\bcontrol room\b",
         r"\brename (?:this|the) chat\b", r"\bcall this chat\b")),
     "waiting": ("a task waiting on the person", (r"\bis waiting on me\b", r"\bis done, and it asked me this\b",
                                                  r"\bmy answer:", r"\bwhat does it need from me\b")),

@@ -10,6 +10,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 
+from .wording import w
 from .delegation_kinds import DECISION_SOURCES, NEVER, Refused, _models, _norm, words_are_theirs
 from .delegation_record import BOOKKEEPING, log_act
 from .delegation_scope import Scope, covers_decision, never_for_decision
@@ -188,7 +189,7 @@ def scope_text(turn: Turn) -> str:
     if not scope.decides():
         return f"{turn.contact.name} decides nothing now (no grant, or it was revoked)."
     lines = [f"{turn.contact.name} may decide for: {scope.words()}.",
-             "Never theirs, even there: " + "; ".join(NEVER.values()) + "."]
+             "Never theirs, even there: " + "; ".join(w(x) for x in NEVER.values()) + "."]
     open_rows = Decision.objects.filter(user_id=str(turn.who.user_id),
                                         org_id=str(turn.who.org_id),
                                         status__in=dmod.ANSWERABLE,

@@ -69,7 +69,7 @@ def plan(goal, *, why: str = "", steps=(), add: bool = False) -> list:
     # same tool call (`unsplit`, `split`), so a goal never reaches its page
     # as one stream waiting for somebody to split it.
     meta["goal"] = block
-    if meta.get("status") in (None, "", "not-started"):
+    if meta.get("status") in (None, "", "none", "not-started"):
         meta["status"] = "in-progress"
     _write_meta(folder, meta)
     return made

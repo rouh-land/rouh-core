@@ -137,7 +137,14 @@ def copied(text: str, theirs: list[list[str]] | None = None) -> str:
 
 
 def content() -> dict:
-    """The data file, read again whenever it changes on disk."""
+    """The data file, read again whenever it changes on disk, in the words this Rouh's screen uses."""
+    from .wording import ours
+
+    got = _content()
+    return ours("ideas", got, id(got))
+
+
+def _content() -> dict:
     try:
         at = os.path.getmtime(FILE)
     except OSError:

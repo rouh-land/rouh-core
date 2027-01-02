@@ -73,6 +73,7 @@ from pathlib import Path
 from django.db import IntegrityError, transaction
 
 from . import fileutil
+from .wording import w
 
 log = logging.getLogger("rouh.offline")
 
@@ -245,7 +246,7 @@ def _ranked(who) -> tuple[dict[str, dict], str]:
         got = controlslots.state(who)
     except Exception as exc:  # noqa: BLE001 - every task's row still comes
         log.exception("offline: Active could not be read")
-        return {}, f"Active could not be read, so no task is whole: {exc}"
+        return {}, f"{w("Active could not be read, so no task is whole: ")}{exc}"
     out: dict[str, dict] = {}
     for slot in got.get("slots") or []:
         name = " ".join(x for x in (str(slot.get("emoji") or ""), str(slot.get("word") or "")) if x) or "Active"
@@ -257,7 +258,7 @@ def _ranked(who) -> tuple[dict[str, dict], str]:
 
 
 #: A status as its task's own page says it.
-STATUS_SAID = {"in-progress": "in progress", "not-started": "not started", "waiting": "needs you"}
+STATUS_SAID = {"none": "", "in-progress": "in progress", "not-started": "not started", "waiting": "needs you"}
 
 
 def _statuses(folders: set[str]) -> dict[str, str]:
@@ -739,7 +740,7 @@ def label_of(kind: str, payload: dict) -> str:
     if kind == "reminder":
         return f"Reminder: {payload.get('title') or payload.get('what') or ''}"[:140]
     if kind == "task":
-        return f"New task: {payload.get('title') or ''}"[:140]
+        return f"{w("New task: ")}{payload.get('title') or ''}"[:140]
     if kind == "note":
         return "Voice note" if payload.get("audio") else f"Note: {payload.get('text') or ''}"[:140]
     if kind == "clock":
@@ -1088,7 +1089,7 @@ def _note_path(path: str) -> Path:
 
     asked = str(path or "").strip()
     if not asked.lower().endswith(".md") or not saving._kept_in_place(asked):
-        raise Refused("Only a task's own notes can be edited offline.")
+        raise Refused(w("Only a task's own notes can be edited offline."))
     try:
         found = workspace.resolve(_root(), asked)
     except workspace.Refused as exc:
@@ -1185,10 +1186,10 @@ async def _task(who, row) -> None:
     p = row.payload or {}
     title = str(p.get("title") or "").strip()
     if not title:
-        raise Refused("A new task needs a name.")
+        raise Refused(w("A new task needs a name."))
     made = await asyncio.to_thread(owning.new_task, title)
     if made is None:
-        raise Refused("A task could not be made.")
+        raise Refused(w("A task could not be made."))
     note = str(p.get("note") or "").strip()
     if note:
         with contextlib.suppress(Exception):
@@ -1202,7 +1203,7 @@ async def _task(who, row) -> None:
         await runtime.announce_objects()
         await runtime._announce_workspace()
         runtime.NewTasks.maybe_file(made.id)
-    await asyncio.to_thread(_finish, row, "done", f"Task {made.number or ''} made: {made.title}.".replace("  ", " "),
+    await asyncio.to_thread(_finish, row, "done", f"{w("Task ")}{made.number or ''} made: {made.title}.".replace("  ", " "),
                             task=made.number)
 
 

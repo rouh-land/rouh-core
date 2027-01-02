@@ -10,6 +10,7 @@ from .reading_items import items
 from .reading_settings import settings
 from .reading_tasks import _label, Item, task_of
 from .reading_words import _plural, size_word
+from .wording import w
 
 
 # --- the panel and the strip --------------------------------------------------------------------
@@ -40,6 +41,7 @@ def content(chat_id: str, s: dict, got: list[Item], task, subs: list) -> dict:
     a chat with no choice at all (General, a chat of its own) has an empty list, and no panel."""
     groups = []
     for key, title, sub in GROUPS:
+        title, sub = w(title), w(sub)
         of = [i for i in got if i.group == key]
         # A history choice is drawn wherever it belongs, even before there is anything said to bring in.
         belongs = {"steps": bool(subs), "step_histories": bool(subs),
@@ -65,7 +67,7 @@ def content(chat_id: str, s: dict, got: list[Item], task, subs: list) -> dict:
         if key == "cases":
             g["locked"] = True
         if key == "parent_task" and of:
-            g["title"] = f"Parent task: {of[0].label.removeprefix('Task ')}"
+            g["title"] = f"Parent task: {of[0].label.removeprefix(w('Task '))}"
         groups.append(g)
     return {"groups": groups, "tree": tree(got), "summary": strip(chat_id, s, got, task, subs=subs)}
 
@@ -105,7 +107,7 @@ def strip(chat_id: str, s: dict | None = None, got: list[Item] | None = None, ta
     if task is not None:
         step = subtasknotes.parent_of(task.id) is not None
         name = (f"Sub-task {subtasknotes.step_number(task)}" if step and subtasknotes.step_number(task)
-                else f"Task {_label(task).split(' · ')[0]}")
+                else f"{w("Task ")}{_label(task).split(' · ')[0]}")
         if not s["task"]:
             bits.append(f"{name} left out")
         else:
@@ -122,15 +124,15 @@ def strip(chat_id: str, s: dict | None = None, got: list[Item] | None = None, ta
             bits.append(_plural(others, "other file"))
         if subs:
             if s["subtasks"] == "none":
-                bits.append("sub-tasks left out")
+                bits.append(w("sub-tasks left out"))
             else:
                 n = len({i.owner for i in on if i.group == "steps" and i.kind == "task"})
                 what = {"md": " (notes)", "html": " (pages)"}.get(s["steps_what"], "")
-                bits.append(_plural(n, "sub-task") + what)
+                bits.append(_plural(n, w("sub-task")) + what)
         if any(i.group == "step_histories" for i in on):
-            bits.append("sub-tasks' chats")
+            bits.append(w("sub-tasks' chats"))
         if any(i.group == "parent_task" for i in on):
-            bits.append("parent task")
+            bits.append(w("the parent task")[4:])
         if any(i.group == "parent_task_history" for i in on):
             bits.append("parent's chats")
         cut = sum(1 for i in on if i.how == "outline")

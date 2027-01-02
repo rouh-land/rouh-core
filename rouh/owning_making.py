@@ -12,6 +12,7 @@ from pathlib import Path
 from . import objects
 from .owning_removing import KEEP
 from .owning_store import MAX_STEPS_DEEP, _workspace, store
+from .wording import w
 
 log = logging.getLogger("rouh.owning")
 
@@ -45,7 +46,7 @@ def new_task(title: str) -> objects.Task | None:
     st = store()
     if st is None:
         return None
-    title = str(title or "").strip()[:200] or "A task"
+    title = str(title or "").strip()[:200] or w("A task")
     root = _workspace()
     if root and objecttree.has_map(root):
         try:

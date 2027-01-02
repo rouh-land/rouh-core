@@ -42,6 +42,7 @@ import re
 import time
 
 from . import decisions
+from .wording import w as _w
 
 log = logging.getLogger("rouh.actions")
 
@@ -269,7 +270,7 @@ def work_of(row, task, run_id: str) -> list[dict]:
     if row.source == "goal" and row.link:
         out.append({"label": row.context or row.title, "href": row.link})
     elif task is not None:
-        name = (f"Task {task.number}" if task.number else "Its task") + (
+        name = (f"{_w("Task ")}{task.number}" if task.number else _w("Its task")) + (
             f", {task.title}" if task.title else "")
         out.append({"label": name, "href": "/task/" + str(task.folder or "").strip("/")
                     if task.folder else ""})
@@ -326,7 +327,7 @@ def material_of(who, row) -> tuple[str, dict]:
             lines.append(said[:5000])
     task = _task_of(row, run_id)
     if task is not None:
-        lines.append(f"It belongs to task {task.number}: {task.title}. Its status: {task.status}."
+        lines.append(f"{_w("It belongs to task ")}{task.number}: {task.title}. Its status: {task.status}."
                      + (f" Its summary: {task.summary}" if task.summary else ""))
     for e in _models().DecisionEvent.objects.filter(decision_id=row.id).order_by("at")[:12]:
         if e.detail:
@@ -626,7 +627,7 @@ async def after_applied(who, row, got) -> str:
         return ""
     await asyncio.to_thread(lambda: _models().Decision.objects.filter(id=row.id).update(
         action={**page, "routed": True}))
-    number = f"task {task.number}" if task.number else "its task"
+    number = f"{_w("task ")}{task.number}" if task.number else _w("its task")
     return (f" The job that asked had ended, so it went to {number}'s chat too, where Rouh hands "
             "it to a job that carries the work on" + (" and checks it." if verb == DONE else "."))
 
@@ -642,7 +643,7 @@ def stale_reason(row, tasks: dict, runs: dict) -> str:
         return ""          # he opened it again himself: his, whatever its work says
     t = tasks.get(str(page.get("task_id") or ""))
     if t is not None:
-        name = f"Task {t['number']}" if t.get("number") else "Its task"
+        name = f"{_w("Task ")}{t['number']}" if t.get("number") else _w("Its task")
         if t.get("archived_at"):
             return f"{name} was put away."
         if t.get("state") == "done":

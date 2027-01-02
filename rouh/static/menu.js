@@ -110,6 +110,10 @@
   };
   // Reminders (`rouh/reminders.py`): hold one, and let it go on.
   // A page as a printable PDF (`rouh/page_pdf.py`): a sheet, and the PDF kept beside it to save.
+  // What is chosen of several, and the room it takes beside one that is not (`objectindex_panels_menus.py`).
+  ICONS.check = '<path d="M5 12.5 10 17.5 19.5 7"/>';
+  ICONS.blank = '<path d=""/>';
+  ICONS.status = '<circle cx="12" cy="12" r="8"/><path d="M8.5 12.2 11 14.7l4.6-5"/>';
   ICONS.pdf = '<path d="M6 3.5h8.5L18.5 7.5v13H6z"/><path d="M14 3.5v4.5h4.5"/><path d="M9 12.5h6M9 16h6"/>';
   // Share (fr_167c36b97e6e): a box with an arrow going up out of it, the
   // share sign every phone uses, and the one on the canvas bar's own button.

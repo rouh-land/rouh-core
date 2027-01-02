@@ -899,7 +899,9 @@ def nav_groups(switch_on: Callable[[str], bool] = _always, extra: Iterable[dict]
         out.append({"id": gid, "name": gname, "label": GROUP_LABELS.get(gid, gname), "icon": GROUP_ICONS[gid],
                     "counted": gid == COUNTED_GROUP, "foot": gid == FOOT_GROUP,
                     "genes": rows})
-    return out
+    from ..wording import ours
+
+    return ours("", out)
 
 
 def about(m: dict) -> str:
@@ -967,7 +969,9 @@ def anatomy(switch_on: Callable[[str], bool] = _always) -> list[dict]:
 def for_page(switch_on: Callable[[str], bool] = _always, extra: Iterable[dict] = ()) -> dict:
     """What the page is handed as JSON: the groups, and every gene it can open, the shared
     genes of the organisation's lab (`extra`) among them."""
-    return {
+    from ..wording import ours
+
+    return ours("", {
         "groups": [{"id": g, "name": n} for g, n in GROUPS],
         "anatomy": anatomy(switch_on),
         "moved": sorted(MOVED),
@@ -983,7 +987,7 @@ def for_page(switch_on: Callable[[str], bool] = _always, extra: Iterable[dict] =
             "row": row_id(m) if m["nav"]["place"] == "list" else "",
             "shared": bool(m.get("shared")),
         } for m in (*GENES, *extra) if shown(m, switch_on)],
-    }
+    })
 
 
 def nav_keys() -> tuple[tuple[str, str], ...]:

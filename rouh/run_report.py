@@ -92,6 +92,7 @@ import logging
 import posixpath
 import re
 from urllib.parse import quote
+from .wording import w as _w
 
 log = logging.getLogger("rouh.run_report")
 
@@ -362,9 +363,9 @@ def _task_words(folder: str, row) -> str:
     if step:
         what = f"step {step}"
     elif number is not None:
-        what = f"task {number}"
+        what = f"{_w("task ")}{number}"
     else:
-        what = "the task"
+        what = _w("the task")
     return f"Open {what}" + (f": {title}" if title else "")
 
 
@@ -431,7 +432,7 @@ def _destinations(run_id: str, *, chat: str, page: str, files, coded: bool) -> l
         out.append({"to": CHAT, "label": LABELS[CHAT], "href": chat_address(chat),
                     "title": f"Open {said}"})
     if folder:
-        out.append({"to": TASK, "label": LABELS[TASK], "href": task_address(folder),
+        out.append({"to": TASK, "label": _w(LABELS[TASK]), "href": task_address(folder),
                     "title": _task_words(folder, row)})
     if page:
         out.append({"to": VISUAL, "label": LABELS[VISUAL], "href": task_address(page),
@@ -527,7 +528,7 @@ def footer(run_id: str, *, ended: str, why: str = "", page: str = "", sha: str =
                               page=page, files=list(touched or ()) or list(files or ()),
                               coded=coded)
         if places:
-            words = {RUN: run_words(coded), TASK: "Open the task",
+            words = {RUN: run_words(coded), TASK: _w("Open the task"),
                      VISUAL: "Open the page"}
             for to in places:
                 if to["to"] in words:

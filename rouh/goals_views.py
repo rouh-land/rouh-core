@@ -89,7 +89,7 @@ def view(goal, *, reminders_by_id: dict | None = None, delegates: bool = True,
 
     def step_view(row, m, depth) -> dict:
         b = m.get("goal_step") if isinstance(m.get("goal_step"), dict) else {}
-        status = str(m.get("status") or "not-started")
+        status = _step_status(m)
         result = result_of(row)
         rouh_done = b.get(ROUH_DONE) if isinstance(b.get(ROUH_DONE), dict) else None
         # A step Rouh does that says done with nothing to show for it, which
@@ -190,7 +190,7 @@ def view(goal, *, reminders_by_id: dict | None = None, delegates: bool = True,
         "address": page_address(goal), "task_address": "/task/" + goal.folder,
         "stage": stage, "streams": lanes,
         "waiting_streams": sum(1 for lane in lanes if lane["state"] == "you"),
-        "status": str(meta.get("status") or "not-started"),
+        "status": _step_status(meta),
         "about": _about(folder), "why": block.get("why") or "",
         "chat": block.get("chat") or "", "created_at": block.get("created_at") or 0,
         "steps": top, "count": len(flat), "done": done, "challenges": challenges,
@@ -581,4 +581,5 @@ from .goals_finding import _all_steps, _flat, _goal_tasks  # noqa: E402
 from .goals_results import result_of  # noqa: E402
 from .goals_steps import (  # noqa: E402
     DONE_BY, _options, _your_steps, held_who, is_complete, who_means, who_words)
+from .goals_steps import _step_status  # noqa: E402
 from .goals_streams import streams_of  # noqa: E402

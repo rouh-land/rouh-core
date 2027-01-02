@@ -133,7 +133,7 @@ def waiting_on(goal, step_id: str) -> list:
         block = meta.get("goal_step") or {}
         run = block.get("run") or {}
         if (run.get("mode") == "after" and run.get("after") == step_id
-                and str(meta.get("status") or "not-started") in ("not-started", "")):
+                and str(meta.get("status") or "not-started") in ("not-started", "none", "")):
             out.append(row)
     return out
 

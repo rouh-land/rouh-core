@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from .wording import w
+
 
 class Kind(NamedTuple):
     name: str
@@ -88,7 +90,7 @@ GOES = {
 
 def told() -> dict:
     """What the page needs of them."""
-    return {"dests": [[k, {"name": v.name, "line": v.line, "where": v.where, "today": v.today, "now": v.now, "offered": v.offered}] for k, v in DESTS.items()]}
+    return {"dests": [[k, {"name": w(v.name), "line": w(v.line), "where": w(v.where), "today": w(v.today), "now": v.now, "offered": v.offered}] for k, v in DESTS.items()]}
 
 
 __all__ = ["DESTS", "GOES", "KINDS", "PRIVATE", "Dest", "Kind", "told"]

@@ -76,8 +76,9 @@ function chatRefs(root) {
    "step 4" of a setup had each of them drawn as tasks 1, 3 and 4 - Lego
    wheels, Ipi group research, a Bricklink store. A step of a task always has
    a dash in its number (98-23), so "step 4" is the fourth step of what is
-   being said and never a task. */
-var REF_MARK = /(?<![\w.:\/-])(\d{1,3}-\d{2}(?:-\d{2})*)(?![\w-])|\b((?:sub-?task|task|step)\s+)(\d{1,3}-\d{2}(?:-\d{2})*|(?<=(?<![\w-])task\s+)\d{1,3})\b/gi;
+   being said and never a task. An item is what a task is called where Content is on (`rouh/wording.py`);
+   "item 4" is the fourth of a list, so only two or three digits after it are one. */
+var REF_MARK = /(?<![\w.:\/-])(\d{1,3}-\d{2}(?:-\d{2})*)(?![\w-])|\b((?:sub-?(?:task|item)|task|item|step)\s+)(\d{1,3}-\d{2}(?:-\d{2})*|(?<=(?<![\w-])task\s+)\d{1,3}|(?<=(?<![\w-])item\s+)\d{2,3})\b/gi;
 var REF_AMOUNT = /^\s*(?:%|percent|min|mins|minutes?|hours?|hrs?|days?|weeks?|months?|years?|seconds?|secs?|people|persons?|euros?|eur|lev|leva|usd|dollars?|pages?|items?|times?|km|kg|m|cm)\b/i;
 var REF_SKIP = 'a, code, pre, button, sup.cites, .sources-list, .turn-acts, .card-head, .tool, .task-ref';
 //: What Rouh said each number is (`known`), the numbers it said no task is

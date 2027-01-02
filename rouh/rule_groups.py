@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import re
 
+from .wording import w
+
 #: The three sections, in the order the page lists them: its key (the page's colour for it), its name.
 SECTIONS: tuple[tuple[str, str], ...] = (
     ("rouh", "About Rouh"),
@@ -126,11 +128,11 @@ def known(key: str) -> bool:
 
 def listing() -> list[dict]:
     """The groups, in order, each with its section, for the page."""
-    return [{"key": k, "name": n, "section": sec} for k, n, sec, _ in GROUPS]
+    return [{"key": k, "name": w(n), "section": sec} for k, n, sec, _ in GROUPS]
 
 
 def sections() -> list[dict]:
-    return [{"key": k, "name": n} for k, n in SECTIONS]
+    return [{"key": k, "name": w(n)} for k, n in SECTIONS]
 
 
 __all__ = ["FALLBACK", "GROUPS", "KEYS", "NAMES", "SECTIONS", "SECTION_OF", "known", "listing", "sections", "sort"]

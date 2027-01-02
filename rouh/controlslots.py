@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import logging
 import time
+from .wording import w
 
 log = logging.getLogger(__name__)
 
@@ -224,9 +225,9 @@ def put(who, *, kind: str, ref: str, title: str = "", emoji: str = "", colour: s
     if kind == "task" and (ref or folder):
         ref = _task_of(ref, folder)
         if not ref:
-            return {"ok": False, "why": "Rouh cannot find that task."}
+            return {"ok": False, "why": w("Rouh cannot find that task.")}
     if kind not in KINDS or not ref:
-        return {"ok": False, "why": "Say which chat, run, task or live space to add to Active."}
+        return {"ok": False, "why": w("Say which chat, run, task or live space to add to Active.")}
     if kind == "space":
         space_title = _space_of(who, ref)
         if space_title is None:

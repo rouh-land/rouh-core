@@ -3301,6 +3301,20 @@ So when Rouh has answered or work reports back in a chat, Rouh drafts the messag
 - **What he can know.** The first draft he was ever shown was "very funny and stupid": he had asked one passing question, it was answered and mended, and the draft reported in his name faults Rouh's own try had dug up on screens he never opened. So the try keeps what he will run into (`faults`) apart from what only digging finds (`dug_up`), and the drafter knows he has read the report and nothing else, sizes the matter (passing or working), closes a passing one that is answered, asks for a check ("can you double check", his own change to that first draft) where the thing he complained of can still happen, and reads the message back as him before giving it.
 - **Cases are the truth, notes are readings.** Each case is kept whole: what was shown, what the try found, every idea, the draft, the choice, the final words, a later undo. `chief_learn` reads one case at a time, names the step that missed, and writes at most one note, which must stand on the person's exact words. A better way of learning can read every case again and replace the notes (`ChiefTaste.made_by`).
 
+## Content: what was the task browser
+
+‹owner›, 2 January 2027: "We need content management ... we have all of that and we can structure it just like Notion. It is simply called tasks and this is confusing."
+So, on the screen: **Content, project, item, subitem**, and a status that is optional.
+One switch, `content_items` (`rouh/content.py`), the Creator Rouh's alone until ‹he› says otherwise; with it off nothing differs.
+
+- **The words** are exchanged on their way out, never written twice (`rouh/wording.py`): a script as it is served (at an address of its own), a template as it is read, Rouh's lists, and lines of Python through `w()`.
+  The code, the tables, the addresses, `rouh-task` and the folders keep the word task, and old numbers and links open what they did.
+  `python -m rouh.wording` prints every changed line.
+- **Status** has a sixth word, `none` (migration 0367).
+  Something new has none (`taskrecord.begins`); what ‹he› asks for as a task, in words, is not started.
+  It is given and taken off under Status in the three dots.
+  `manage.py content_status` takes "not started" off what nobody ever gave a status, and `--undo` puts it back.
+
 ## The midnight look
 
 ‹owner›, 1 January 2027 (task 259), of three drawings of it: "Wow the overall design is something I really love. As long as you don't break the functionality you are clear to implement that all around on the black screens".

@@ -30,6 +30,7 @@ from __future__ import annotations
 import logging
 import re
 from urllib.parse import parse_qs, unquote, urlsplit
+from .wording import w as _w
 
 log = logging.getLogger("rouh.slow_reads")
 
@@ -194,7 +195,7 @@ def name_item(kind: str, ident: str) -> str:
                 words = m.group(3).replace("-", " ").replace(".md", "")
                 if m.group(2):
                     return f"step {m.group(1)}-{m.group(2)}, {words}"
-                return f"task {m.group(1)}, {words}"
+                return f"{_w("task ")}{m.group(1)}, {words}"
         return (bits[-1] if bits else ident) if kind != "page" else ident
     if kind in ("chat", "run", "card"):
         try:
@@ -293,7 +294,7 @@ def describe(method: str, path: str, ms: float, status: int, *, timing: str = ""
     screen_name = str(screen_name or "").strip()[:80] or screen
     p = urlsplit(path).path
     endpoint = endpoint_of(path)
-    what = what_for(path)
+    what = _w(what_for(path))
     kind, ident = item_of(path)
     scope = "kind" if kind else "page"
     item = name_item(kind, ident) if kind else ""
@@ -301,7 +302,7 @@ def describe(method: str, path: str, ms: float, status: int, *, timing: str = ""
     parts = parse_timing(timing)
     lines, biggest = where_time_went(ms, parts)
     if scope == "kind":
-        one, every = KINDS.get(kind, KINDS["item"])
+        one, every = map(_w, KINDS.get(kind, KINDS["item"]))
         target = f"kind:{endpoint.split('?')[0]}"
         fix = f"Fix it: one run speeds up {every}, not only {item or one}."
         fix_long = (f"One run that makes {what} quick for {every}, in the code they all go through "

@@ -48,6 +48,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+from .wording import w
 
 log = logging.getLogger("rouh")
 
@@ -373,7 +374,7 @@ def approve(who, kind: str, ref: str) -> dict:
     if kind in ("task", "step"):
         ref = folder_of(ref)
         if not ref:
-            raise ValueError("There is no task or step there.")
+            raise ValueError(w("There is no task or step there."))
     ref = str(ref or "").strip()[:500]
     if not ref:
         raise ValueError("Nothing was named.")
@@ -630,7 +631,7 @@ def tool_allowed(name: str) -> bool:
 def refused(name: str) -> str:
     return (f"{name} is not available in demo mode: it would read the person's own data, and "
             "the screen is being shown to an audience. Answer from what is on the screen and in "
-            "the tasks approved for the demo.")
+            f"{w("the tasks approved for the demo.")}")
 
 
 def readable(rel: str) -> bool:
@@ -713,11 +714,11 @@ def make_copy(who, asked: str) -> dict:
     root = _root()
     rel = folder_of(asked)
     if not rel:
-        raise ValueError("There is no task there to copy.")
+        raise ValueError(w("There is no task there to copy."))
     store = objects.shared_store(even_when_off=True)
     src = store.by_folder("task", rel)
     if src is None:
-        raise ValueError("There is no task there to copy.")
+        raise ValueError(w("There is no task there to copy."))
     # Beside its original, in the same project.
     _rows, owners, _under = objecttree.tree_now(store)
     owner = owners.get(getattr(src, "id", ""), "") or ""

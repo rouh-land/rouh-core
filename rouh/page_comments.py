@@ -48,6 +48,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import comments
+from .wording import w
 
 log = logging.getLogger("rouh.page_comments")
 
@@ -152,14 +153,14 @@ def _numbered(root: Path, said: str) -> str:
         log.exception("could not look up task %s", task)
     folder = (getattr(row, "folder", "") or "").strip("/") if row is not None else ""
     if not folder or not (root / folder).is_dir():
-        raise Refused(f"There is no task {task} in the workspace.")
+        raise Refused(f"{w("There is no task ")}{task} in the workspace.")
     if not step:
         return folder
     want = f"{task}-{step}"
     for name in sorted(os.listdir(root / folder)):
         if (name == want or name.startswith(want + ".")) and (root / folder / name).is_dir():
             return f"{folder}/{name}"
-    raise Refused(f"Task {task} has no step {want}.")
+    raise Refused(f"{w("Task ")}{task} has no step {want}.")
 
 
 def page_of(root, said: str) -> str:

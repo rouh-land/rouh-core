@@ -34,6 +34,7 @@ import re
 import time
 from pathlib import Path
 from urllib.parse import quote, unquote, urlparse
+from .wording import w
 
 log = logging.getLogger("rouh.page_pdf")
 
@@ -444,8 +445,8 @@ def target(at: str) -> str:
     """
     text = str(at or "").strip()
     if text.startswith("_task/"):
-        raise Refused("A PDF is made of one item, not a whole task: open the menu on the page "
-                      "or the .md you want on the task's page.")
+        raise Refused(f"{w("A PDF is made of one item, not a whole task: open the menu on the page ")}"
+                      f"{w("or the .md you want on the task's page.")}")
     return text
 
 
@@ -537,12 +538,12 @@ async def _make_then_tell(who, root, rel: str, page_file: Path, size: str, key: 
               "title": f"Save {made['doc']}"}]
     if not is_index:
         links.append({"to": "page", "label": "Open the page", "href": places["page"]})
-    links.append({"to": "task", "label": "Open the task", "href": places["task"]})
+    links.append({"to": "task", "label": w("Open the task"), "href": places["task"]})
     base = str(notices.hooks.public_url or "").rstrip("/")
     await notices.notify(
         who=who, kind="page_pdf", key=f"page_pdf:{key[2]}:{size}:{time.time():.0f}",
         title=f"Your PDF is ready: {made['title']}"[:120],
-        body=(f"{made['title']}, laid out for {made['paper']} paper: {pages}. Kept in the task "
+        body=(f"{made['title']}, laid out for {made['paper']} paper: {pages}{w(". Kept in the task ")}"
               f"beside it, as {made['doc']}."
               + ("" if not made["as_is"] else " Its content could not be taken out of its layout, "
                  "so it is printed as it is drawn.")),
@@ -583,13 +584,13 @@ def chat_place(root, chat_id: str, at: str) -> tuple[str, dict]:
     rel = str(at or "").strip().strip("/")
     folder = (base / rel).resolve() if rel else base
     if not rel or (base not in folder.parents) or not folder.is_dir():
-        raise Refused("A chat's PDF is made from its task's page.")
+        raise Refused(w("A chat's PDF is made from its task's page."))
     owners = {conversations.folder_of(chat_id)}
     root_chat = forks.root_of(chat_id)
     if root_chat and root_chat != chat_id:
         owners.add(conversations.folder_of(root_chat))
     if rel not in owners:
-        raise Refused("That chat is not one of this task's.")
+        raise Refused(w("That chat is not one of this task's."))
     return rel, row
 
 
@@ -885,12 +886,12 @@ async def _chat_then_tell(who, root, chat_id: str, rel: str, size: str, key: tup
         who=who, kind="page_pdf", key=f"page_pdf:{key[2]}:{size}:{time.time():.0f}",
         title=f"Your PDF is ready: {made['title']}"[:120],
         body=(f"The chat {made['title']}, laid out for {made['paper']} paper: {pages}. Kept in the "
-              f"task, as {made['doc']}."),
+              f"{w("task, as ")}{made['doc']}."),
         link=chat_at,
         links=[{"to": "file", "label": "Download the PDF", "href": made["link"],
                 "title": f"Save {made['doc']}"},
                {"to": "chat", "label": "Open the chat", "href": chat_at},
-               {"to": "task", "label": "Open the task", "href": task_at}],
+               {"to": "task", "label": w("Open the task"), "href": task_at}],
         phone_text=(f"Your PDF is ready: {made['title']} ({pages}, {made['paper']}).\n"
                     f"{base}{task_at}" if base else ""))
 

@@ -1131,6 +1131,7 @@ slack_listener = slack_listen_mod.Listener(
 #: Each does nothing until it is set up on its page.
 from . import chat_apps as chat_apps_mod  # noqa: E402
 from . import discord_chat, imessage_chat, signal_chat, whatsapp_chat  # noqa: E402
+from .wording import w
 
 chat_app_hub = chat_apps_mod.Hub(
     public_url=config.public_url,
@@ -2242,7 +2243,7 @@ class Session:
             chat_id = str(msg.get("id") or "") or self.session_id
             if await promote_thread(chat_id) is None:
                 await self.emit({"type": "error",
-                                 "message": "There is no such chat to make a task of.",
+                                 "message": w("There is no such chat to make a task of."),
                                  "fatal": False})
 
         elif kind == "file_card":
@@ -2267,8 +2268,8 @@ class Session:
                     await self.emit({
                         "type": "error", "fatal": False,
                         "message": "There is nowhere to file it: this thread is not "
-                                   "a task, or the workspace is not on this machine. "
-                                   "Make the chat a task and everything it drew goes "
+                                   f"{w("a task, or the workspace is not on this machine. ")}"
+                                   f"{w("Make the chat a task and everything it drew goes ")}"
                                    "in with it."})
 
         elif kind == "card_ask":
@@ -2596,7 +2597,7 @@ class Session:
             made = owning.new_task(str(msg.get("title") or ""))
             if made is None:
                 await self.emit({"type": "error", "fatal": False,
-                                 "message": "A task could not be made."})
+                                 "message": w("A task could not be made.")})
             else:
                 await announce_objects()
                 await _announce_workspace()

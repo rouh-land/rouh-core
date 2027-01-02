@@ -176,7 +176,7 @@ def promote(chat_id: str, *, title: str = "", why: str = "asked",
     # Filed, never moved: said in the chat itself, never in General (`signposts.filed`).
     from . import signposts
 
-    signposts.filed(chat_id, f"task {number}", title=task.title)
+    signposts.filed(chat_id, f"{w("task ")}{number}", title=task.title)
     root = conversations._root()
     # And what it drew comes with it: every card the chat owned is given to the
     # task and written out as one of its numbered steps. That is the half of
@@ -323,7 +323,7 @@ def adopt_made_task(run_id: str, files) -> objects.Task | None:
     # Filed, never moved: said in the chat itself, never in General (`signposts.filed`).
     from . import signposts
 
-    signposts.filed(chat_id, f"task {task.number}", title=task.title)
+    signposts.filed(chat_id, f"{w("task ")}{task.number}", title=task.title)
     log.info("chat %s asked for run %s, which made task %s (%s): it is that task's chat",
              chat_id, run_id, task.number, task.folder)
     return task
@@ -371,3 +371,4 @@ def _task_row(task: objects.Task) -> dict:
 # `_root` is read off `conversations` each time, so whoever puts another there is heard here.
 from . import conversations  # noqa: E402
 from .conversations_reconcile import reconcile  # noqa: E402
+from .wording import w

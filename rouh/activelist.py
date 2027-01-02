@@ -26,6 +26,7 @@ import time
 from urllib.parse import unquote, urlsplit
 
 from . import active_runs, controlslots
+from .wording import w as _w
 
 log = logging.getLogger("rouh.activelist")
 
@@ -200,7 +201,7 @@ def _task_now(item: dict, runs: list[dict], answering, row: dict | None, chat_ta
     from . import pinning
 
     if row is None:
-        return {"title": item.get("title") or "A task", "address": f"/task/{item.get('folder') or ''}", "gone": True,
+        return {"title": item.get("title") or _w("A task"), "address": f"/task/{item.get('folder') or ''}", "gone": True,
                 "turn": False, "working": False, "done": False, "stopped": False, "run": None}
     under = _with_steps(row)
     ids = {r["id"] for r in under}
@@ -442,7 +443,7 @@ def _a_task(ident: str) -> dict:
     st = owning.store()
     row = st.get_task(ident) if st is not None and ident else None
     if row is None:
-        raise Refused("Rouh cannot find that task.")
+        raise Refused(_w("Rouh cannot find that task."))
     return _found("task", row.id, f"{pinning.number_of(row.slug, row.number)} {row.title}".strip())
 
 
@@ -454,7 +455,7 @@ def thing_meant(who, said, here: str) -> dict:
     if not text:
         text = here
         if not text:
-            raise Refused("Say what to add: a task, a chat or a run.")
+            raise Refused(_w("Say what to add: a task, a chat or a run."))
     path = urlsplit(text).path if "://" in text else text.split("?")[0].split("#")[0]
     at = re.search(r"(?:^|/)(chat|run|task|link/space|live/space)/(.+?)/?$", path) if "/" in path else None
     if at:
@@ -469,7 +470,7 @@ def thing_meant(who, said, here: str) -> dict:
         text = ref
         if kind == "chat" and conversations.chat(ref) is None or kind == "run" and runs.get(ref) is None:
             raise Refused(f"Rouh cannot find that {kind}.")
-    named = re.sub(r"^(?:chat|run|task|step)\s+", "", text, flags=re.I)
+    named = re.sub(r"^(?:chat|run|task|item|step|subitem)\s+", "", text, flags=re.I)
     row = conversations.chat(text) or conversations.chat(named)
     if row is not None:
         return _a_chat(row)
@@ -486,7 +487,7 @@ def thing_meant(who, said, here: str) -> dict:
         return _a_chat(chats[0])
     more = task.get("choices") or [f"{c['title']} ({c['id']})" for c in chats]
     raise Refused((f"“{text}” could be: " + "; ".join(more[:8]) + ". Say which, by its number or id.") if more else
-                  f"Rouh finds no chat, task or run called “{text}”.")
+                  f"{_w("Rouh finds no chat, task or run called “")}{text}”.")
 
 
 # --- changing it --------------------------------------------------------------------------------

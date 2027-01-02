@@ -12,6 +12,7 @@ import html
 
 from . import task_origin
 from .objectindex_rows import _its_emoji
+from .wording import w
 
 
 #: An arrow up out of a tray: Upload (`_upload_button`).
@@ -38,7 +39,7 @@ def _room_button(what: str, sub: str = "", title: str = "", small: bool = False)
     its Put in box over the page (`taskPageAct`). Drawn hidden: only Rouh's own frame shows it."""
     marks = (f' data-sub="{html.escape(sub, quote=True)}"' if sub else "") + (
         f' data-title="{html.escape(title, quote=True)}"' if title else "")
-    said = f"Add this {what} to Active"
+    said = f"Add this {w(what)} to Active"
     return (f'<button type="button" class="opin tk-room{" tk-room-s" if small else ""}"{marks} hidden '
             f'aria-haspopup="dialog" aria-label="{said}"><span class="tk-room-face" aria-hidden="true">{ROOM_SVG}</span>'
             f'<span class="opin-w">Add to Active</span>'
@@ -53,7 +54,7 @@ def _upload_button(called: str) -> str:
     for it to be there when the task is open (fr_f79f49b86538). It opens the
     browser's own picker, which takes several files at once (`taskpage.js`).
     """
-    what = "subtask" if called == "Subtask" else "task"
+    what = w("subtask" if called == "Subtask" else "task")
     return (f'<button type="button" class="opin oup" id="tkUpload" '
             f'aria-label="Upload files to this {what}" '
             f'title="Upload files to this {what}">{UPLOAD_SVG}'
@@ -61,7 +62,7 @@ def _upload_button(called: str) -> str:
 
 
 def _task_dots(called: str, shelved: bool = False,
-               uploads: bool = False, made_for=None, page: str = "") -> str:
+               uploads: bool = False, made_for=None, page: str = "", status: str = "") -> str:
     """The three dots at the right of a task's or a subtask's name, and their
     menu: Rename, Move, Archive (or Unarchive, when it is archived), whose task
     it is, and Delete.
@@ -98,7 +99,7 @@ def _task_dots(called: str, shelved: bool = False,
     Drawn hidden, and shown by `taskpage.js` when Rouh is around the page to
     hand the press to: at the page's own address nothing can be changed.
     """
-    what = "subtask" if called == "Subtask" else "task"
+    what = w("subtask" if called == "Subtask" else "task")
     up = _upload_button(called) if uploads else ""
     return (f'<div class="obar" id="tkBar" hidden>{_room_button(what)}{up}'
             f'<button type="button" class="odots" id="tkMore" aria-haspopup="menu" '
@@ -110,6 +111,7 @@ def _task_dots(called: str, shelved: bool = False,
             f'data-icon="rename">Rename</button>'
             f'<button type="button" class="menu-item" id="tkMove" role="menuitem" '
             f'data-icon="move">Move</button>'
+            f'{_status_items(status)}'
             # The Control room (`rouh/controlslots.py`): the owner, 13 December 2026, "The
             # subtasks have no way to be added to the control room. And they need to be added.
             # Just like chats." Rouh opens its Put in box over the page (`taskPageAct`).
@@ -141,7 +143,7 @@ def _live_items(page: str = "") -> str:
                 f'data-icon="people">Work on it live with another Rouh</button>')
     return (f'<div class="menu-head">Work on it live with another Rouh</div>'
             f'<button type="button" class="menu-item" id="tkLive" role="menuitem" '
-            f'data-icon="people">As a live task page</button>'
+            f'{w('data-icon="people">As a live task page</button>')}'
             f'<button type="button" class="menu-item" id="tkLivePage" role="menuitem" '
             f'data-icon="people" data-item="{html.escape(page, quote=True)}">This page, live</button>'
             f'<hr class="menu-rule">')
@@ -157,12 +159,35 @@ def _move_out_items(called: str, ids: str = "") -> str:
         return ""
     own = (lambda name: f' id="{ids}{name}"') if ids else (lambda name: "")
     return (f'<button type="button" class="menu-item"{own("NewTask")} role="menuitem" '
-            f'data-icon="newtask" data-act="new_task">Move to new task</button>'
+            f'{w('data-icon="newtask" data-act="new_task">Move to new task</button>')}'
             f'<button type="button" class="menu-item"{own("Promote")} role="menuitem" '
-            f'data-icon="promote" data-act="promote">Promote to task</button>')
+            f'{w('data-icon="promote" data-act="promote">Promote to task</button>')}')
 
 
 #: Whose a task can be said to be, from its menu: the act handed up, the words, the icon.
+#: What a status is called where it is given and where it is read, in the order it is offered.
+STATUS_SAID = {"none": "None", "not-started": "To do", "in-progress": "Doing", "waiting": "Waiting",
+               "stopped": "Stopped", "done": "Done"}
+
+
+def _status_items(status: str) -> str:
+    """Status in the menu of something in Content (`rouh/content.py`), unfolded in place by a press.
+
+    ‹owner›, 2 January 2027: "Status is optional." A task is an item with a status; None takes it off again.
+    Nothing where the item has no row to keep one in, and nothing while Content is off."""
+    from . import content
+
+    if status not in STATUS_SAID or not content.on():
+        return ""
+    picks = "".join(
+        f'<button type="button" class="menu-item tkstat" role="menuitemradio" data-status="{key}" '
+        f'aria-checked="{"true" if key == status else "false"}" data-icon="{"check" if key == status else "blank"}">'
+        f'{said}</button>' for key, said in STATUS_SAID.items())
+    return (f'<button type="button" class="menu-item" id="tkStatus" role="menuitem" data-icon="status" '
+            f'data-stay="1" aria-expanded="false" aria-controls="tkStatusPick">Status: {STATUS_SAID[status]}</button>'
+            f'<div id="tkStatusPick" class="tkstats" role="group" aria-label="Status" hidden>{picks}</div>')
+
+
 WHOSE_ITEMS = (("person", "mine", "This is my task", "people"),
                ("other", "not_mine", "Made for someone else", "people"),
                ("process", "rouhs", "Made by Rouh", "rouh"))
@@ -174,7 +199,7 @@ def _whose_items(made_for) -> str:
     now = "process" if now.startswith(task_origin.PROCESS) else now
     return "".join(
         f'<button type="button" class="menu-item tkwhose" id="tkWhose-{kind}" role="menuitem" '
-        f'data-icon="{icon}" data-act="{act}">{words}</button>'
+        f'data-icon="{icon}" data-act="{act}">{w(words)}</button>'
         for kind, act, words, icon in WHOSE_ITEMS if kind != now)
 
 
@@ -306,7 +331,7 @@ def _subtask_dots(one: dict, rel: str, person) -> str:
     page = str(one.get("page_file") or "")
     parts = []
     if page and _item_acts(page, person):
-        parts.append(_PDF_ITEMS.format(what="subtask's page"))
+        parts.append(_PDF_ITEMS.format(what=w("subtask's page")))
     shelved = bool(one.get("archived"))
     parts.append(_menu_item("move", "move", "Move")
                  # Into the Control room, as from its own page's dots (`_task_dots`).

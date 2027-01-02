@@ -14,6 +14,7 @@ from __future__ import annotations
 import html
 from datetime import datetime
 
+from .wording import w
 from . import addressing, pages
 from .objectindex_shared import _Under, stamp
 
@@ -68,7 +69,7 @@ def _count_words(counts: dict[str, int]) -> str:
         many = counts.get(kind) or 0
         if many:
             one, lots = KIND_WORDS[kind]
-            said.append(f'<span>{many} {one if many == 1 else lots}</span>')
+            said.append(f'<span>{many} {w(one if many == 1 else lots)}</span>')
     return "".join(said) or "<span>Nothing in it yet</span>"
 
 
@@ -79,7 +80,7 @@ def _holds_words(counts: dict[str, int]) -> str:
         many = counts.get(kind) or 0
         if many:
             one, lots = KIND_WORDS[kind]
-            said.append(f"{many} {one if many == 1 else lots}")
+            said.append(f"{many} {w(one if many == 1 else lots)}")
     return " · ".join(said) or "Nothing in it yet"
 
 

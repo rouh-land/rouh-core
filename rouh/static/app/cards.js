@@ -4870,7 +4870,7 @@ function taskPageAct(frame, m) {
   var folder = taskPageFolder();
   if (frame !== tasksFrame() || !ownPage(frame) || !folder
       || ['rename', 'delete', 'archive', 'unarchive', 'move', 'new_task', 'promote',
-          'drop_file', 'mine', 'not_mine', 'rouhs', 'pdf', 'cards', 'slack_unlink',
+          'drop_file', 'mine', 'not_mine', 'rouhs', 'status', 'pdf', 'cards', 'slack_unlink',
           'slack_remove', 'check_sources', 'doc_changes', 'doc_names', 'doc_on_page', 'doc_add',
           'doc_comments', 'doc_comments_apply', 'deck_rehearse', 'deck_picture', 'deck_rehearsed', 'doc_attach',
           'retitle', 'to_send', 'open_item', 'task_time', 'live', 'link', 'room'].indexOf(m.act) === -1) {
@@ -5215,6 +5215,22 @@ function taskPageAct(frame, m) {
       }).catch(function () {
         projectSay(frame, m.id, { ok: false, error: 'Rouh could not be reached. Try again in a moment.' });
       });
+    return;
+  }
+  if (m.act === 'status') {
+    // Its status, or none at all (`objectindex_panels_menus._status_items`). The page is loaded again and wears it.
+    var stood = CANVAS.at;
+    clockPost(FILING, { action: 'status', folder: folder, status: String(m.status || '') }).then(function (answer) {
+      var out = answer.out || {};
+      if (!answer.ok || !out.ok) {
+        projectSay(frame, m.id, { ok: false, error: out.error || 'The status could not be changed.' });
+        return;
+      }
+      projectSay(frame, m.id, { ok: true });
+      if (tasksViewing() && CANVAS.at === stood) frameLoad(frame, stood);
+    }).catch(function () {
+      projectSay(frame, m.id, { ok: false, error: 'Rouh could not be reached. Try again in a moment.' });
+    });
     return;
   }
   if (m.act === 'mine' || m.act === 'not_mine' || m.act === 'rouhs') {

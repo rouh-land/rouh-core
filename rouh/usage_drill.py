@@ -48,6 +48,7 @@ from django.db import connection
 
 from . import clock, costs
 from .usage import _money, named
+from .wording import w as _w
 
 #: What a level may be split by, in the order the screen goes down unless told otherwise.
 ORDER = ("purpose", "provider", "model", "day", "origin", "person")
@@ -282,7 +283,7 @@ def use_named(purpose: str) -> str:
     if not purpose:
         return "Not named by the code that sent it"
     if purpose in USES:
-        return USES[purpose]
+        return _w(USES[purpose])
     words = purpose.replace("_", " ").strip()
     if words.startswith("synapse "):
         words = "Memory: " + words[len("synapse "):]
@@ -348,7 +349,7 @@ def origin_named(key: str, known: dict) -> dict:
                 "link": "/task/" + re.sub(r"/index(\.html)?$", "", key)}
     m = re.match(r"^task-(\d+)$", key)
     if m:
-        return {"name": f"Task {m.group(1)}", "kind": "task", "link": ""}
+        return {"name": f"{_w("Task ")}{m.group(1)}", "kind": "task", "link": ""}
     m = re.match(r"^INC-(\d+)$", key)
     if m:
         return {"name": f"Incubator idea {m.group(1)}", "kind": "idea", "link": ""}
@@ -860,7 +861,7 @@ def item_named(key: str, known: dict) -> str:
         return known[key]
     m = re.match(r"^task:task-(\d+)$", key)
     if m:
-        return f"Task {m.group(1)}"
+        return f"{_w("Task ")}{m.group(1)}"
     for prefix, said in (("file:", "File "), ("chat:", "Chat "), ("card:", "Card "), ("thread:", "Thread ")):
         if key.startswith(prefix):
             return said + key[len(prefix):][:120]

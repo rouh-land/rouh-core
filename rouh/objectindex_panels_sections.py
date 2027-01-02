@@ -17,6 +17,7 @@ from . import addressing, clock, task_origin
 from .objectindex_panels_menus import _item_line
 from .objectindex_rows import MOST_LISTED, _object_row, _section
 from .objectindex_shared import log, stamp
+from .wording import w
 
 
 #: Slack's mark, as its gene draws it (`rouh/genes/manifests/slack.json`).
@@ -119,7 +120,7 @@ def _sent_up_row(one: dict, now: datetime) -> str:
 
     where = addressing.url_for("chat", one["chat"]) if one.get("chat") else ""
     step = subtasknotes.step_of_folder(one.get("folder"))
-    name = one.get("from") or "A subtask that is no longer there"
+    name = one.get("from") or w("A subtask that is no longer there")
     if step and name.startswith(step + " · "):
         name = name[len(step) + 3:]
     when = f'{stamp(one["at"], now)} {clock.clock(one["at"])}'.strip()

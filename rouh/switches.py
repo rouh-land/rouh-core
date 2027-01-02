@@ -208,6 +208,9 @@ CREATOR_OWN = {"orb_cornfield": "The open orb's music as Cornfield Chase, Hans Z
                "midnight_yellow": "The Chats button in yellow, as the main button, while Chats is not the screen you are on",
                # The owner, 2 January 2027: the method has met few real Notions and still misses private pages, so it is theirs
                # until they say otherwise. Then this line goes, and every Rouh has it (`rouh/notion_read.py`).
+               # The owner, 2 January 2027: "okay we go with this. this is our plan. do it". Theirs first; other people's Rouhs, the
+               # launch site and its texts stay as they are until they say otherwise (`rouh/content.py`).
+               "content_items": "Content, items and subitems, each item opening on its main page, and every page typed in",
                "notion_understands": "Import from Notion finds out what your Notion is, thing by thing, for you to check"}
 
 _trial_names: set[str] = set()
@@ -340,6 +343,10 @@ def set_on(name: str, value: bool, *, by: str, org_id: str | None = None,
             setattr(row, k, v)
     with _lock:
         _seen.pop((org, key), None)
+    if key == "content_items":
+        from . import content
+
+        content.forget()
     log.info("feature switch %s is %s now (%s)", key, "on" if value else "off", by)
     return view(row)
 

@@ -117,8 +117,9 @@ TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
         "DIRS": [],
-        "APP_DIRS": True,
         "OPTIONS": {
+            # What `APP_DIRS` is, kept as Django keeps it, in the words this Rouh's screen uses (`rouh/wording.py`).
+            "loaders": [("rouh.web.template_words.Loader", ["django.template.loaders.app_directories.Loader"])],
             "context_processors": [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",

@@ -25,6 +25,7 @@ from .objecttree_disk import Refused, sidecar_path, write_sidecar
 from .objecttree_map import ensure_imported
 from .objecttree_numbers import (_free_folder, _highest_on_disk, _next_step_number, _number_above,
                                  slug_of)
+from .wording import w
 
 log = logging.getLogger("rouh.objecttree")
 
@@ -125,7 +126,7 @@ def _may_hold(owner_row: dict | None, type: str, what: str) -> None:
         return
     if not objects.may_own(owner_row["type"], type):
         raise Refused(
-            f"“{owner_row['title']}” is a task, and a task may never hold a "
+            f"“{owner_row['title']}{w("” is a task, and a task may never hold a ")}"
             f"project. A project goes under a project, or at the top on its own. "
             f"Put “{what}” somewhere else.")
     if not owner_row.get("folder"):
@@ -193,7 +194,7 @@ def create(root: str | Path, store: objects.ObjectStore, *, type: str, title: st
     root = Path(root).resolve()
     type = (type or "").strip().lower()
     if type not in objects.NESTS:
-        raise Refused("An object in the workspace is a project or a task, "
+        raise Refused(f"{w("An object in the workspace is a project or a task, ")}"
                       "and nothing else.")
     title = " ".join(str(title or "").split())
     if not title:
@@ -238,7 +239,7 @@ def create(root: str | Path, store: objects.ObjectStore, *, type: str, title: st
                     # losing it is not losing the task: ask again.
                     log.warning("task number %s was taken; asking for the next", number)
             if row is None:
-                raise Refused("No free task number could be found.")
+                raise Refused(w("No free task number could be found."))
             ident, number_of = row.id, row.number
         else:
             if type == "task":

@@ -195,6 +195,10 @@ class TaskTools:
             return ("No task could be made: the workspace refused it, and the log "
                     "says why. Tell them it did not work.")
         where = made.get("rel") or "no folder on this machine"
+        if task is None:
+            # Asked for in words, so it is something to do: it has a status from the start, where a page made with
+            # New has none (`taskrecord.begins`).
+            await asyncio.to_thread(self._to_do, made["number"])
         if task is not None:
             return (f"This thread is already task {made['number']}, {made['name']}, "
                     f"at {where}. Nothing was made; say which one it is.")
@@ -212,6 +216,16 @@ class TaskTools:
         return (f"This thread is now task {made['number']}, {made['name']}, at "
                 f"{where}. Everything it has drawn went in with it as its numbered "
                 "steps. Say the number.")
+
+    @staticmethod
+    def _to_do(number) -> None:
+        from .. import taskrecord
+
+        try:
+            if taskrecord.begins() == "none":
+                taskrecord.change(str(number), status="not-started")
+        except taskrecord.Refused:
+            log.exception("task %s was made and could not be given its status", number)
 
     def _project_named(self, args) -> "filing.Named":
         """The project `project` and `category` name, one made where there was none, or why not."""

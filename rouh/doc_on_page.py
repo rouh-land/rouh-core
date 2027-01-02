@@ -26,6 +26,7 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
+from .wording import w
 
 log = logging.getLogger("rouh.doc_on_page")
 
@@ -133,8 +134,8 @@ def said(name: str, total: int, got: dict) -> str:
     if not total:
         return f"{name} has no paragraphs of {FEWEST_WORDS} words or more to look for."
     if not got["pages"]:
-        return "This task has no pages to look on."
-    lines = [f"{got['on']} of {total} paragraphs of {name} are on this task's pages word for word"
+        return w("This task has no pages to look on.")
+    lines = [f"{got['on']} of {total} paragraphs of {name}{w(" are on this task's pages word for word")}"
              + (f", most of them on {got['most']}." if got["most"] else ".")]
     if not got["off"]:
         lines.append("Every paragraph is on a page.")
@@ -158,7 +159,7 @@ async def check(who, google, root, folder: str, doc: str) -> dict:
     docs = await sync_to_async(task_docs.linked)(root, folder)
     one = next((d for d in docs if d["id"] == doc), None)
     if one is None or one["kind"] != "Google Doc":
-        return {"ok": False, "error": "That Google Doc is not linked in this task's notes."}
+        return {"ok": False, "error": w("That Google Doc is not linked in this task's notes.")}
     if google is None:
         return {"ok": False, "error": "Google is not set up here, so nothing can be read."}
     from .google_oauth import NotConnected
@@ -176,7 +177,7 @@ async def check(who, google, root, folder: str, doc: str) -> dict:
     name = str(read.get("title") or one.get("title") or "the document")
     await sync_to_async(evolution.used)(
         SWITCH, "checked", who=who,
-        detail=f"{got['on']} of {len(paras)} paragraphs on the task's {got['pages']} pages")
+        detail=f"{got['on']} of {len(paras)}{w(" paragraphs on the task's ")}{got['pages']} pages")
     return {"ok": True, "text": said(name, len(paras), got), "on": got["on"], "of": len(paras)}
 
 

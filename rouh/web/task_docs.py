@@ -28,6 +28,7 @@ from rouh.config import config
 
 from .comments import NO_STORE
 from .common import answer, body_of, only, refuse, who
+from ..wording import w
 
 
 @only("POST")
@@ -40,7 +41,7 @@ async def changes(request: HttpRequest):
     doc = str(sent.get("doc") or "")[:200]
     if (not folder or not doc
             or any(p in ("", ".", "..") for p in folder.split("/"))):
-        return refuse("Which task, and which of its documents.", 400)
+        return refuse(w("Which task, and which of its documents."), 400)
     from rouh import runtime
 
     done = await task_docs.changes(me, getattr(runtime, "brief_google", None),
@@ -57,7 +58,7 @@ async def names(request: HttpRequest):
         return refuse("Sign in to Rouh first.", 401)
     folder = str(body_of(request).get("folder") or "").strip("/")
     if not folder or any(p in ("", ".", "..") for p in folder.split("/")):
-        return refuse("Which task.", 400)
+        return refuse(w("Which task."), 400)
     from rouh import runtime
 
     done = await task_docs.names(me, getattr(runtime, "brief_google", None),
@@ -76,7 +77,7 @@ async def add(request: HttpRequest):
     folder = str(sent.get("folder") or "").strip("/")
     link = str(sent.get("link") or "")[:2000]
     if not folder or not link or any(p in ("", ".", "..") for p in folder.split("/")):
-        return refuse("Which task, and which document.", 400)
+        return refuse(w("Which task, and which document."), 400)
     from rouh import runtime
 
     done = await task_docs.add(me, getattr(runtime, "brief_google", None),
@@ -103,7 +104,7 @@ async def comments(request: HttpRequest):
         return refuse("Sign in to Rouh first.", 401)
     asked = _folder_and_doc(request, False)
     if asked is None:
-        return refuse("Which task.", 400)
+        return refuse(w("Which task."), 400)
     from rouh import runtime
 
     done = await task_comments.open_comments(me, getattr(runtime, "brief_google", None),
@@ -120,7 +121,7 @@ async def apply_comments(request: HttpRequest):
         return refuse("Sign in to Rouh first.", 401)
     asked = _folder_and_doc(request, True)
     if asked is None:
-        return refuse("Which task, and which of its documents.", 400)
+        return refuse(w("Which task, and which of its documents."), 400)
     from rouh import runtime
 
     done = await task_comments.apply(me, getattr(runtime, "brief_google", None),
@@ -137,7 +138,7 @@ async def rehearse_deck(request: HttpRequest):
         return refuse("Sign in to Rouh first.", 401)
     asked = _folder_and_doc(request, True)
     if asked is None:
-        return refuse("Which task, and which of its decks.", 400)
+        return refuse(w("Which task, and which of its decks."), 400)
     from rouh import runtime
 
     done = await rehearse.deck(me, getattr(runtime, "brief_google", None), config.assistant_repo, *asked)
@@ -154,7 +155,7 @@ async def slide_picture(request: HttpRequest):
     asked = _folder_and_doc(request, True)
     slide = str(body_of(request).get("slide") or "")[:200]
     if asked is None or not slide:
-        return refuse("Which task, which deck and which slide.", 400)
+        return refuse(w("Which task, which deck and which slide."), 400)
     from rouh import runtime
 
     done = await rehearse.picture(me, getattr(runtime, "brief_google", None), config.assistant_repo,

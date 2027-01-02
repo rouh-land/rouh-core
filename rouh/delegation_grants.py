@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from . import owner as owners
 from .delegation_kinds import ACTIVE, KIND_WORDS, Refused, _Who, _store, _tree
+from .wording import w
 
 
 def _task_of(ref):
@@ -68,10 +69,10 @@ def _target_of(kind: str, ref, who) -> tuple[str, int, str]:
     if kind == "goal":
         folder = goals._folder(task)
         if folder is None or not goals.is_goal(goals._meta(folder)):
-            raise Refused(f"Task {task.number} is not a goal.")
+            raise Refused(f"{w("Task ")}{task.number} is not a goal.")
     if kind == "step":
         if not _is_step(task):
-            raise Refused(f"{task.number or ref} “{task.title}” is a task, not a step.")
+            raise Refused(f"{task.number or ref} “{task.title}{w("” is a task, not a step.")}")
         number = _top_number(task.id)
         return task.id, number, task.title
     if kind == "task" and _is_step(task):

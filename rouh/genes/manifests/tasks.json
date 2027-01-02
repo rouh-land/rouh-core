@@ -11,7 +11,9 @@
     "workspace",
     "browse",
     "steps",
-    "all tasks"
+    "all tasks",
+    "content",
+    "items"
   ],
   "group": "work",
   "route": "/tasks",

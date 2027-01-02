@@ -24,7 +24,7 @@ log = logging.getLogger("rouh.workpicker")
 LIMIT = 20
 
 #: Words said in front of a number that only say what kind it is: "task 98", "step 98-03".
-_LEAD = re.compile(r"^(?:sub-?task|task|step|goal|quest|number|no\.?|#)\s*", re.IGNORECASE)
+_LEAD = re.compile(r"^(?:sub-?(?:task|item)|task|item|step|goal|quest|number|no\.?|#)\s*", re.IGNORECASE)
 #: A number as typed: parts split by a dash, a dot or spaces.
 _NUMBER = re.compile(r"^#?\s*(\d+(?:\s*[-.\s]\s*\d+)*)$")
 #: The parts of a code as written: 98, 98-03, 98-03-01.

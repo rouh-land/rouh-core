@@ -28,6 +28,7 @@ import re
 import threading
 import time
 from pathlib import Path
+from .wording import w
 
 log = logging.getLogger("rouh.task_docs")
 
@@ -235,7 +236,7 @@ def add_link(root, rel: str, link: dict, title: str, note: str) -> dict:
 
     path = notes_of(root, rel)
     if path is None:
-        raise ValueError("That is not a task with notes, so there is nowhere to keep the link.")
+        raise ValueError(w("That is not a task with notes, so there is nowhere to keep the link."))
     task = steps.task_part(rel)
     if holding(root, link["id"], [task]):
         return {"ok": True, "added": False, "line": "", "task": task}
@@ -312,7 +313,7 @@ async def add(who, google, root, folder: str, pasted: str) -> dict:
     if not await sync_to_async(on)(getattr(who, "org_id", None)) or not await sync_to_async(doc_add_on)(who):
         return {"ok": False, "error": "Adding documents here is switched off."}
     if _is_step(folder):
-        return {"ok": False, "error": "Documents are added on the task's own page."}
+        return {"ok": False, "error": w("Documents are added on the task's own page.")}
     link = link_of(pasted)
     if link is None:
         return {"ok": False, "error": "That is not a link to a Google Doc, Sheet or Slides deck."}
@@ -323,14 +324,14 @@ async def add(who, google, root, folder: str, pasted: str) -> dict:
             readable = True
         except Exception as exc:  # noqa: BLE001 - kept all the same, and said
             log.info("the document %s could not be opened to be named: %r", link["id"], exc)
-    note = "added on the task's page" + ("" if readable else
+    note = w("added on the task's page") + ("" if readable else
                                          ", not yet open to Rouh's Google account")
     try:
         done = await sync_to_async(add_link)(root, folder, link, title, note)
     except ValueError as exc:
         return {"ok": False, "error": str(exc)}
     if not done["added"]:
-        return {"ok": False, "error": "This task's notes already link that document."}
+        return {"ok": False, "error": w("This task's notes already link that document.")}
     # The documents the tasks link, and the new comments on them, are each kept a quarter of an
     # hour; the one just added is read the next time, not after that.
     from . import comments_in_docs, new_comments
@@ -340,7 +341,7 @@ async def add(who, google, root, folder: str, pasted: str) -> dict:
     if title:
         await sync_to_async(_keep_names)(who, {link["id"]: title})
     await sync_to_async(evolution.used)(DOC_ADD, "added", who=who,
-                                        detail=f"added a {link['kind']} on a task's page")
+                                        detail=f"added a {link['kind']}{w(" on a task's page")}")
     return {"ok": True, "doc": {**link, "title": title or link["kind"]}, "readable": readable}
 
 
@@ -380,7 +381,7 @@ async def names(who, google, root, folder: str) -> dict:
     from asgiref.sync import sync_to_async
 
     if not await sync_to_async(on)(getattr(who, "org_id", None)):
-        return {"ok": False, "error": "The task's documents are switched off."}
+        return {"ok": False, "error": w("The task's documents are switched off.")}
     if google is None:
         return {"ok": False, "error": "Google is not set up here."}
     docs = await sync_to_async(linked)(root, folder)
@@ -425,11 +426,11 @@ async def changes(who, google, root, folder: str, doc: str) -> dict:
     from . import doc_changes, evolution
 
     if not await sync_to_async(on)(getattr(who, "org_id", None)):
-        return {"ok": False, "error": "The task's documents are switched off."}
+        return {"ok": False, "error": w("The task's documents are switched off.")}
     docs = await sync_to_async(linked)(root, folder)
     one = next((d for d in docs if d["id"] == doc), None)
     if one is None:
-        return {"ok": False, "error": "That document is not linked in this task's notes."}
+        return {"ok": False, "error": w("That document is not linked in this task's notes.")}
     if google is None:
         return {"ok": False, "error": "Google is not set up here, so nothing can be read."}
     since = await sync_to_async(_since)(who, folder)
@@ -439,7 +440,7 @@ async def changes(who, google, root, folder: str, doc: str) -> dict:
         log.info("what changed in %s could not be read: %r", doc, exc)
         return {"ok": False, "error": "It could not be read from Drive. Try again."}
     await sync_to_async(evolution.used)(SWITCH, "what_changed", who=who,
-                                        detail=f"what changed in a {one['kind']} on a task's page")
+                                        detail=f"what changed in a {one['kind']}{w(" on a task's page")}")
     return {"ok": True, "text": said, "since": since}
 
 

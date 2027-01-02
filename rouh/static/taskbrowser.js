@@ -606,8 +606,8 @@
     }).map(function (x) {
       var s = x.s, kids = x.kids, shut = !!folded[s.id];
       var arrow = kids.length ?
-        '<button type="button" class="stw" data-fold="' + esc(s.id) + '" aria-expanded="' + !shut + '" title="' +
-        (shut ? 'Show' : 'Hide') + ' its ' + plural(kids.length, 'step') + '">' + CHEVRON + '</button>' :
+        '<button type="button" class="stw" data-fold="' + esc(s.id) + '" aria-expanded="' + !shut + '" data-about="' +
+        (shut ? 'Show' : 'Hide') + ' its ' + plural(kids.length, 'sub step') + '">' + CHEVRON + '</button>' :
         '<span class="stw" aria-hidden="true"></span>';
       var mark = s.id && s.id === latest ?
         '<span class="snew" role="img" title="Worked on last" aria-label="Worked on last"></span>' : '';
@@ -630,7 +630,7 @@
     li.classList.toggle('shut', shut);
     b.setAttribute('aria-expanded', !shut);
     var n = kids.children.length;
-    b.title = (shut ? 'Show' : 'Hide') + ' its ' + plural(n, 'step');
+    b.setAttribute('data-about', (shut ? 'Show' : 'Hide') + ' its ' + plural(n, 'sub step'));
     buildStops();
   }
   /* A step, however deep, by its id, in a task's tree. */

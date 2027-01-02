@@ -34,6 +34,7 @@ import re
 import threading
 import time
 from pathlib import Path
+from .wording import w
 
 log = logging.getLogger("rouh.page_facts")
 
@@ -132,11 +133,11 @@ def keep(cfg, who, doc: str, fact: str, words: str) -> str:
         raise ValueError("There was no fact in that. Nothing was kept.")
     path = notes_for(cfg.assistant_repo, doc)
     if path is None:
-        raise ValueError("This page is in no task, so there is nowhere to keep it.")
+        raise ValueError(w("This page is in no task, so there is nowhere to keep it."))
     with _lock:
         text = path.read_text(encoding="utf-8")
         if fact.lower() in text.lower():
-            return "That is already in the task's notes. Nothing more was kept."
+            return w("That is already in the task's notes. Nothing more was kept.")
         new = line(fact, words, doc)
         if HEADING in text:
             at = text.index(HEADING) + len(HEADING)
@@ -156,7 +157,7 @@ def keep(cfg, who, doc: str, fact: str, words: str) -> str:
     saving.poke()
     evolution.used(SWITCH, "fact_kept", who=who, detail=f"kept for {path.parent.name}: \"{fact[:80]}\"")
     log.info("page facts: kept a fact in %s", path)
-    return "Kept for the task. Say so on a line of its own in your answer (\"Kept for the task: ...\")."
+    return w("Kept for the task. Say so on a line of its own in your answer (\"Kept for the task: ...\").")
 
 
 def _write(path: Path, text: str) -> None:

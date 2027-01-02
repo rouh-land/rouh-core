@@ -52,7 +52,7 @@ ASSISTANT = "assistant"
 _ADDRESS = re.compile(r"(?:https?://[^\s<>()\[\]\"']+|(?<![\w/.])/(?:task|project|pages|workspace)/[^\s<>()\[\]\"']+)")
 
 #: How a brief names a task: "task 94", "task #94", or a step "94-53".
-_TASK = re.compile(r"\btask\s*#?(\d{1,5})(?:-(\d{1,3}))?\b", re.I)
+_TASK = re.compile(r"\b(?:task|item)\s*#?(\d{1,5})(?:-(\d{1,3}))?\b", re.I)
 _STEP = re.compile(r"(?<![\w.-])(\d{1,5})-(\d{2,3})(?![\w-])")
 
 #: Pictures with a brief: how many, and how big each may be (a drop's own limit, `one/drops.py`).

@@ -657,7 +657,7 @@ function runBriefUsed(name, event, detail) {
 /** @param {string} brief @returns {string[]} */
 function runTaskNamed(brief) {
   var out = [], m, text = String(brief || '');
-  var task = /\btask\s*#?(\d{1,5})(?:-(\d{1,3}))?\b/gi, step = /(^|[^\w.-])(\d{1,5})-(\d{2,3})(?![\w-])/g;
+  var task = /\b(?:task|item)\s*#?(\d{1,5})(?:-(\d{1,3}))?\b/gi, step = /(^|[^\w.-])(\d{1,5})-(\d{2,3})(?![\w-])/g;
   while ((m = task.exec(text))) { var k = m[1] + (m[2] ? '-' + m[2] : ''); if (out.indexOf(k) < 0) out.push(k); }
   while ((m = step.exec(text))) { var s = m[2] + '-' + m[3]; if (out.indexOf(s) < 0) out.push(s); }
   return out;
@@ -3782,7 +3782,7 @@ function moveOpen(folder, name) {
   MOVE.places = [];
   MOVE.pick = '';
   MOVE.what = /^\d+\./.test(folder.split('/').pop()) ? 'task' : 'subtask';
-  $('moveHead').textContent = 'Move this ' + MOVE.what;
+  $('moveHead').textContent = 'Move ' + (MOVE.what === 'task' ? 'this task' : 'this subtask');
   $('moveWhat').textContent = '“' + (name || CANVAS.title || folder.split('/').pop()) + '”';
   $('moveFind').value = '';
   $('moveList').textContent = '';
@@ -3802,7 +3802,7 @@ function moveOpen(folder, name) {
       if (!got.ok) { moveRefused(got.why || got.error || 'It cannot be moved from here.'); return; }
       MOVE.places = got.places || [];
       MOVE.what = got.what || MOVE.what;
-      $('moveHead').textContent = 'Move this ' + MOVE.what;
+      $('moveHead').textContent = 'Move ' + (MOVE.what === 'task' ? 'this task' : 'this subtask');
       if (got.title) {
         $('moveWhat').textContent = '“' + (got.label ? got.label + ' · ' : '')
           + got.title + '”';
@@ -8551,11 +8551,12 @@ var SHARE_KNOWN = Object.create(null);
 //: (`taskshare.PREFIX`).
 var SHARE_TASK = '_task/';
 
-/* What the panel is about, in one word: "page", "task" or "subtask". */
+/* What the panel is about, in one word, as the screen calls it: "page", "task" or "subtask" (an item or a
+   subitem where Content is on, `rouh/wording.py`, which changes what is said and not a word on its own). */
 function shareWord(rel) {
   var at = String(rel === undefined ? SHARE.rel : rel || '');
   if (at.indexOf(SHARE_TASK) !== 0) return 'page';
-  return /^\d+-/.test(at.split('/').pop() || '') ? 'subtask' : 'task';
+  return /^\d+-/.test(at.split('/').pop() || '') ? 'this subtask'.slice(5) : 'this task'.slice(5);
 }
 
 function sharePanel() { return $('sharePanel'); }

@@ -31,6 +31,7 @@ from django.views.decorators.csrf import csrf_exempt
 from rouh import filestore, taskrecord
 
 from .common import answer, body_of, from_this_machine, only
+from ..wording import w
 
 log = logging.getLogger(__name__)
 
@@ -42,7 +43,7 @@ class Refused(ValueError):
 def _task(ref: str):
     row = taskrecord.find(taskrecord._store(), ref)
     if row is None:
-        raise Refused(f"Rouh has no task {ref}.")
+        raise Refused(f"{w("Rouh has no task ")}{ref}.")
     return row
 
 
@@ -57,9 +58,9 @@ def _owner(said: dict) -> tuple[str, str, str]:
             raise Refused("That is not a chat's id.")
         task = filestore.task_of_chat(chat)
         if task:
-            return "task", task, f"the task of chat {chat}"
+            return "task", task, f"{w("the task of chat ")}{chat}"
         return "chat", chat, f"chat {chat}"
-    raise Refused("Say which task (task=58 or 58-03) or which chat (chat=<id>).")
+    raise Refused(w("Say which task (task=58 or 58-03) or which chat (chat=<id>)."))
 
 
 def _legacy_root() -> str:
@@ -109,7 +110,7 @@ def _add(said: dict, run: str) -> dict:
     path = str(said.get("path") or "")
     if not os.path.isabs(path) or not os.path.isfile(path) or not filestore.inside(path):
         raise Refused(f"{path or 'That'} is not a file in the store ({filestore.root()}). Move it "
-                      "into the task's folder there first; rouh-files add does that.")
+                      f"{w("into the task's folder there first; rouh-files add does that.")}")
     kind, ident, label = _owner(said)
     folder = filestore.folder_of(kind, ident)
     if os.path.dirname(os.path.realpath(path)) != os.path.realpath(folder):

@@ -37,6 +37,7 @@ import logging
 import os
 import re
 from pathlib import Path
+from .wording import w
 
 log = logging.getLogger(__name__)
 
@@ -276,7 +277,7 @@ async def pick(rows: list[tuple[str, str, str]], *, who=None) -> dict[str, str]:
         try:
             got = await llm.ask(USE, system=SYSTEM, messages=_question(some),
                                 max_tokens=40 * len(some) + 200, who=who, timeout=TIMEOUT,
-                                subject=f"{len(some)} task icons", read_only=True)
+                                subject=f"{len(some)}{w(" task icons")}", read_only=True)
             out.update(read_back(got.text, some))
         except asyncio.CancelledError:
             raise
@@ -345,7 +346,7 @@ def save_picture(task_id: str, data: bytes) -> dict:
         return {"ok": False, "why": "An icon can be a PNG, JPEG, GIF or WebP picture."}
     store = objects.shared_store(even_when_off=True)
     if store is None or store.get_task(task_id) is None:
-        return {"ok": False, "why": "There is no task here with that id."}
+        return {"ok": False, "why": w("There is no task here with that id.")}
     safe = re.sub(r"[^A-Za-z0-9_-]", "_", task_id)[:80] or "task"
     name = f"{safe}-{hashlib.sha256(data).hexdigest()[:12]}.{ext}"
     here = folder()
@@ -372,7 +373,7 @@ def set_emoji(task_id: str, said: str) -> dict:
         return {"ok": False, "why": "That is not an emoji."}
     store = objects.shared_store(even_when_off=True)
     if store is None or store.get_task(task_id) is None:
-        return {"ok": False, "why": "There is no task here with that id."}
+        return {"ok": False, "why": w("There is no task here with that id.")}
     store.set_task_icon(task_id, emoji, by=PERSON)
     return {"ok": True}
 

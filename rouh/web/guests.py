@@ -73,6 +73,7 @@ from rouh.config import config
 from rouh.tenancy import GUEST_ORG, Identity
 
 from .common import answer, body_of, only, refuse, who
+from ..wording import w
 
 log = logging.getLogger("rouh.guests")
 
@@ -146,7 +147,7 @@ LAND_SAID = ("To view it you need a rouh.land account for {email}. If you have n
 
 def _what(rel) -> str:
     """What a share is, in the words a letter and a door say it: a task, a testing run or a page."""
-    return ("a task" if taskshare.is_task(rel) else
+    return (w("a task") if taskshare.is_task(rel) else
             "a testing run" if trialshare.is_trial(rel) else
             "a dream reading" if dreamshare.is_dream(rel) else
             "a watch list" if str(rel or "").startswith("_watch/") else
@@ -164,9 +165,9 @@ def _letter(owner: str, share: dict, has_account: bool, message: str = "") -> ma
     title = share["title"] or what
     edit = sharing.can_edit(share["role"])
     decide = share["role"] == sharing.DECIDE
-    if what == "a task":
-        can = ("read it, its pages, its notes and its subtasks, and change its pages with "
-               "Rouh's AI" if edit else "read it, its pages, its notes and its subtasks")
+    if taskshare.is_task(share["rel"]):
+        can = (f"{w("read it, its pages, its notes and its subtasks, and change its pages with ")}"
+               "Rouh's AI" if edit else w("read it, its pages, its notes and its subtasks"))
         if decide:
             can += f", and decide for {owner} there by email"
     elif what == "a testing run":
@@ -199,7 +200,7 @@ def _letter(owner: str, share: dict, has_account: bool, message: str = "") -> ma
         link = base + share["path"]
         text = (head + f"You can {can}. Open it here, signed in as {share['email']}:\n\n"
                 f"  {link}\n\nEverything shared with you is at " + base + "/shared\n")
-        button, lead = f"Open the {what[2:]}", f"You can {can}."
+        button, lead = f"Open the {what.split(" ", 1)[1]}", f"You can {can}."
     else:
         # Through rouh.land (step 176-26): the link is the share on this Rouh's relay address, and
         # opening it asks rouh.land who they are. No account is made here and no form is filled in.
@@ -210,7 +211,7 @@ def _letter(owner: str, share: dict, has_account: bool, message: str = "") -> ma
                 + LAND_SAID.format(email=share["email"]) + "\n\n"
                 f"This invitation is for {share['email']} alone. If you were not expecting "
                 "it, you can ignore this letter.\n")
-        button = f"Open the {what[2:]}"
+        button = f"Open the {what.split(" ", 1)[1]}"
         lead = f"You can {can}. " + LAND_SAID.format(email=share["email"])
     e = html.escape
     said = ("" if not message else
@@ -686,7 +687,7 @@ async def shared_back(request: HttpRequest):
 
 
 #: A task's status as the list of what is shared says it (`models.TASK_STATUSES`).
-STATUS_WORDS = {"not-started": "Not started", "in-progress": "In progress",
+STATUS_WORDS = {"none": "", "not-started": "Not started", "in-progress": "In progress",
                 "waiting": "Waiting", "stopped": "Stopped", "done": "Done"}
 
 _STEP_CODE = re.compile(r"^(\d+(?:-\d+)+)\.")

@@ -71,7 +71,7 @@ Everything else about a task is in its own `AGENTS.md`, in the task's folder und
 NO_SUMMARY = "No summary yet: give it one with `rouh-task summary`."
 
 #: The row's five statuses, as the line says them.
-STATES = {"not-started": "not started", "in-progress": "in progress",
+STATES = {"none": "no status", "not-started": "not started", "in-progress": "in progress",
           "waiting": "waiting on ‹owner›", "stopped": "stopped", "done": "done"}
 
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 from . import notion_import as ni
 from . import notion_plan as np
 from . import notion_sorting as sorting
+from .wording import w
 
 #: Why a group of each kind would do well that way: a reason from what such pages are, not from these ones.
 WHY_WAY = {
@@ -29,7 +30,7 @@ WHY_WAY = {
 
 def why_way(topic: str) -> str:
     way = np._suggest(topic)
-    return WHY_WAY["app"] if way == "app" else WHY_WAY.get(topic) or WHY_WAY["keep"]
+    return WHY_WAY["app"] if way == "app" else w(WHY_WAY.get(topic) or "") or WHY_WAY["keep"]
 
 
 def why_group(topic: str, name: str) -> str:
@@ -130,8 +131,8 @@ class Gives:
             if some:
                 return {"what": "" if len(some) == 1 and not some[0].get("of") else
                         f"{doing._n(len(some), 'new task')}: {_names([t['title'] for t in some])}", "none": False}
-            return {"what": "Everything on it is done, so there is no task to make." if done else
-                    "What is inside it goes page by page." if row.n in self.parents else "There is nothing to do on it, so no task.", "none": True}
+            return {"what": w("Everything on it is done, so there is no task to make.") if done else
+                    "What is inside it goes page by page." if row.n in self.parents else w("There is nothing to do on it, so no task."), "none": True}
         if way == "people":
             card = doing._person(title, text)
             if card is None:

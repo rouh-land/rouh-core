@@ -279,7 +279,7 @@ def _level(store: objects.ObjectStore, root, tree: _Tree, here: dict, rel: str,
     # was made in.
     sent_up = _sent_up(ident)
     if sent_up:
-        body.append(_section("From its subtasks", len(sent_up),
+        body.append(_section(w("From its subtasks"), len(sent_up),
                              "".join(_sent_up_row(one, at.now) for one in sent_up[:MOST_LISTED]),
                              cls="onotes"))
     if subs:
@@ -291,7 +291,7 @@ def _level(store: objects.ObjectStore, root, tree: _Tree, here: dict, rel: str,
     body.append(_task_files_section(ident))
     if rows:
         body.append(_section(
-            f"Directly in this {called.lower()}", here_many, "".join(rows), cls="oown",
+            f"Directly in this {w(called).lower()}", here_many, "".join(rows), cls="oown",
             cut=False,
             tail=(f'<p class="omore">and {" and ".join(more)} more</p>' if more else "")))
     body.extend(_last_sections(at))
@@ -301,8 +301,32 @@ def _level(store: objects.ObjectStore, root, tree: _Tree, here: dict, rel: str,
 
     head = _head(at, status, shelved, made_for, main_page, when)
     return head + ("".join(body) or
-                   '<p class="none">Nothing in this yet. A subtask, a page, a .md, a chat, '
+                   f"{w('<p class="none">Nothing in this yet. A subtask, a page, a .md, a chat, ')}"
                    'a run or a card filed here appears on this page.</p>')
+
+
+def _status_of(at: _Here) -> str:
+    """The status it really has, of the six, for the menu that changes it; "" where it has no row."""
+    try:
+        row = at.store.get_task(at.ident) if at.ident else None
+    except Exception:
+        log.exception("the status of %s could not be read", at.ident)
+        row = None
+    return str(getattr(row, "status", "") or "")
+
+
+def _status_said(at: _Here, state: str) -> str:
+    """To do, Doing or Stopped beside its name, where a status is something he gave it (`rouh/content.py`).
+    Waiting and Done have said theirs already, and one with no status says nothing."""
+    from . import content
+
+    now = _status_of(at) if state == "open" and content.on() else ""
+    if now not in ("not-started", "in-progress", "stopped"):
+        return ""
+    from .objectindex_panels_menus import STATUS_SAID
+
+    return (f'<button type="button" class="task-status tkpill" data-status="open" data-help="item-status" '
+            f'aria-label="Status: {STATUS_SAID[now]}. Change it">{html.escape(STATUS_SAID[now])}</button>')
 
 
 def _asks_and_status(at: _Here, names=()) -> tuple[tuple | None, str, str]:
@@ -327,7 +351,7 @@ def _asks_and_status(at: _Here, names=()) -> tuple[tuple | None, str, str]:
     status = (f'<span class="task-status" data-status="{html.escape(pill)}">'
               f'{html.escape(STATE_WORDS.get(pill, pill))}</span>'
               if pill and pill != "open" else "")
-    status += _silo_chips(at.person, at.ident)
+    status += _status_said(at, state) + _silo_chips(at.person, at.ident)
     return asking, state, status
 
 
@@ -524,7 +548,7 @@ def _head(at: _Here, status: str, shelved: bool, made_for, main_page: str, when:
         # it is in.
         up = (str(over["number"]) if over.get("number") is not None
               else _step_number(over))
-        words = f"{_called(at.tree, over)} {up}".strip() + " · " + (
+        words = f"{w(_called(at.tree, over))} {up}".strip() + " · " + (
             over.get("title") or over.get("slug") or over.get("folder") or "")
         back = (f'<p class="oback"><a href="{html.escape(_own_page(over), quote=True)}">'
                 f'<span aria-hidden="true">←</span> {html.escape(words)}</a></p>')
@@ -537,7 +561,7 @@ def _head(at: _Here, status: str, shelved: bool, made_for, main_page: str, when:
             f'<span id="tkName">{html.escape(here["title"] or here["slug"] or rel)}</span>'
             f'</span>{status}{ARCHIVED_PILL if shelved else ""}{_for_pill(made_for)}</h1>'
             f'{_was_line(at.store, ident, _changed_on(when, at.now))}'
-            f'{_task_dots(called, shelved, bool(ident), made_for, main_page)}</div>'
+            f'{_task_dots(called, shelved, bool(ident), made_for, main_page, _status_of(at))}</div>'
             f'</header>')
 
 
@@ -552,3 +576,4 @@ from .objectindex_panels import (  # noqa: E402
 from .objectindex import (  # noqa: E402
     GOAL_DOC, _changed, _changed_on, _contents, _facts, _holds, _md_title, _mended, _page_of,
     _step_title, _was_line, built_pages, doc_url)
+from .wording import w

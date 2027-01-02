@@ -44,13 +44,14 @@ RELS: tuple[str, ...] = (OWNS, "made", "from", "about")
 
 TASK_STATES: tuple[str, ...] = ("open", "waiting", "done")
 
-#: How far along a task is, in the five words the workspace has always used.
+#: How far along a task is, in the five words the workspace has always used, or "none": it has no status, because
+#: it is kept rather than done - a note, a journal, a page of research (`rouh/content.py`, 2 January 2027).
 #: `task.status` holds one of them and `task.state` is the three-way summary of
 #: it the rest of Rouh asks about, kept in step by the store and by a CHECK
 #: (`rouh/taskrecord.py`).
-TASK_STATUSES: tuple[str, ...] = ("not-started", "in-progress", "waiting", "stopped", "done")
+TASK_STATUSES: tuple[str, ...] = ("none", "not-started", "in-progress", "waiting", "stopped", "done")
 #: What each of the five comes to in three.
-STATUS_STATE: dict[str, str] = {"not-started": "open", "in-progress": "open", "stopped": "open",
+STATUS_STATE: dict[str, str] = {"none": "open", "not-started": "open", "in-progress": "open", "stopped": "open",
                                 "waiting": "waiting", "done": "done"}
 #: And the word a state is given when only the state is said: a task opened
 #: again from waiting or done is being worked on, and one made open has not
@@ -196,7 +197,7 @@ class Task(models.Model):
                                    name="task_status_known"),
             models.CheckConstraint(
                 condition=(Q(status="done", state="done") | Q(status="waiting", state="waiting")
-                           | Q(status__in=("not-started", "in-progress", "stopped"),
+                           | Q(status__in=("none", "not-started", "in-progress", "stopped"),
                                state="open")),
                 name="task_status_is_its_state"),
         ]

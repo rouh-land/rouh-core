@@ -50,7 +50,8 @@ STATUSES = TASK_STATUSES
 
 #: The other words for a status the workspace has always understood (`pages._STATUS_WORDS`),
 #: and the ones a person or a model is likely to say.
-WORDS = {"new": "not-started", "to-do": "not-started", "todo": "not-started",
+WORDS = {"no": "none", "no-status": "none", "nothing": "none", "note": "none", "none": "none",
+         "new": "not-started", "to-do": "not-started", "todo": "not-started",
          "not-started": "not-started", "open": "not-started",
          "started": "in-progress", "working": "in-progress", "doing": "in-progress",
          "in-progress": "in-progress",
@@ -220,7 +221,8 @@ def change(ref, *, status: str | None = None, summary: str | None = None,
     _changed()
     did = []
     if "status" in fields:
-        did.append(f"{name} is {now.status} now (it was {row.status})")
+        was = "it had none" if row.status == "none" else f"it was {row.status}"
+        did.append(f"{name} has no status now ({was})" if now.status == "none" else f"{name} is {now.status} now ({was})")
     if "summary" in fields:
         did.append(f"{name} has a new summary")
     return {"ok": True, "did": "; ".join(did), "task": view(now)}
@@ -303,6 +305,14 @@ def status_at(folder: Path | str, root: str | Path) -> str:
         log.exception("the status of %s could not be read", rel)
         return ""
     return str(got or "")
+
+
+def begins() -> str:
+    """The status something new starts with. Where Content is on that is none (‹owner›, 2 January 2027: "Status is
+    optional"): a task is an item somebody gave a status, and a note or a page of research is not unfinished work."""
+    from . import content
+
+    return "none" if content.on() else "not-started"
 
 
 def state_of(status: str) -> str:

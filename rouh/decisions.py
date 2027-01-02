@@ -69,6 +69,7 @@ import time
 from dataclasses import dataclass, field
 
 from . import answered_in_chat, decision_gate
+from .wording import w
 
 log = logging.getLogger("rouh.decisions")
 
@@ -696,7 +697,7 @@ def as_dict(row, *, events: list | None = None) -> dict:
     rec = next((o for o in row.options or [] if o.get("id") == row.recommended), None)
     out = {
         "id": row.id, "number": row.number, "name": name_of(row), "source": row.source,
-        "source_label": source.label if source else row.source.title(),
+        "source_label": w(source.label) if source else row.source.title(),
         "source_id": row.source_id, "link": row.link, "context": row.context,
         "project": row.project, "batch": row.batch, "title": row.title,
         "question": row.question, "why": row.why, "then": row.then,
@@ -757,7 +758,7 @@ def line_of(row, source=None, rec: dict | None = None) -> dict:
     own = bool(source is not None and source.own_page and row.link)
     # What kind of thing it is, drawn as the line's badge with its icon and colour; the tags
     # are the rest (its project, what the source adds).
-    kind = (source.tag or source.label) if source else row.source.title()
+    kind = w(source.tag or source.label) if source else row.source.title()
     tags = []
     for t in [row.project, *(line.get("tags") or [])]:
         t = " ".join(str(t or "").split())
@@ -1062,9 +1063,9 @@ def stale_reasons(rows, now: float | None = None) -> dict[int, str]:
             out[r.id] = (f"Its own time, {_said_day(when)} {when:%H:%M}, has passed." if when
                          else "Its own time has passed.")
         elif t is not None and t.get("archived_at"):
-            out[r.id] = f"Task {t['number']} is archived." if t.get("number") else "Its task is archived."
+            out[r.id] = f"{w("Task ")}{t['number']} is archived." if t.get("number") else w("Its task is archived.")
         elif t is not None and t.get("state") == "done":
-            out[r.id] = f"Task {t['number']} is done." if t.get("number") else "Its task is done."
+            out[r.id] = f"{w("Task ")}{t['number']} is done." if t.get("number") else w("Its task is done.")
         else:
             when = deadline_in_words(r)
             if when is not None and when < today:
@@ -1145,7 +1146,7 @@ def plural(kind: str) -> str:
     from . import decision_sources
 
     src = decision_sources.sources().get(kind)
-    return SOURCE_PLURAL.get(kind) or (src.label if src else "") or kind
+    return w(SOURCE_PLURAL.get(kind) or (src.label if src else "")) or kind
 
 
 def source_names() -> list[list[str]]:

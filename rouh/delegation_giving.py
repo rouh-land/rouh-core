@@ -9,6 +9,7 @@ from .delegation_grants import (
     LEVEL_OF, POWER_OF, _grants_of, _is_step, _kind_of, _target_of, _task_of, name_of_row, rows)
 from .delegation_kinds import KINDS, POWERS, Refused, _tree
 from .delegation_record import log_act
+from .wording import w as _w
 
 
 def _contact(user_id, org_id, contact_id):
@@ -63,7 +64,7 @@ def grant(who, contact_id, kind: str, ref, *, power: str = "decide", pending: st
 
     kind = str(kind or "").strip().lower()
     if kind not in KINDS:
-        raise Refused("A grant is over a goal, a quest, a task or a step.")
+        raise Refused(_w("A grant is over a goal, a quest, a task or a step."))
     power = power if power in POWERS else "decide"
     contact = _contact(who.user_id, who.org_id, contact_id)
     if contact is None:
@@ -82,7 +83,7 @@ def grant(who, contact_id, kind: str, ref, *, power: str = "decide", pending: st
         q = quests.get(who, target)
         ident = getattr(q, "task_id", "") if q is not None else ""
         if not ident:
-            raise Refused(f"Quest {number} has no task to give anybody.")
+            raise Refused(f"Quest {number}{_w(" has no task to give anybody.")}")
     try:
         task_access.set_level(who, contact, ident, LEVEL_OF[power],
                               pending=None if pending is None else
@@ -174,7 +175,7 @@ def set_on(who, contact_id, ident: str, level: str, *, channel: str = "settings"
             raise Refused(str(exc)) from None
     tree = _tree()
     if tree is None or ident not in tree.rows:
-        raise Refused("That is not one of your tasks.")
+        raise Refused(_w("That is not one of your tasks."))
     kind, target = _kind_of(tree, task_access._root(), ident, who)
     row = grant(who, contact_id, kind, f"record:{target}" if kind == "quest" else ident,
                 power=POWER_OF[level], pending=None, channel=channel)

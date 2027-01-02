@@ -37,6 +37,7 @@ import logging
 import time
 from datetime import date
 from urllib.parse import quote, urlencode
+from .wording import w
 
 log = logging.getLogger("rouh.to_send")
 
@@ -178,15 +179,15 @@ def act(person, root, rel: str, n, do: str, subject: str = "") -> dict:
     if person is None or not on(person):
         raise Refused("To send from your mail is switched off.")
     if not rel or steps.is_step(rel):
-        raise Refused("That is not a task's page.")
+        raise Refused(w("That is not a task's page."))
     try:
         n = int(n)
     except (TypeError, ValueError):
-        raise Refused("That reply is not on this task.") from None
+        raise Refused(w("That reply is not on this task.")) from None
     entries = sent_by_you._entries(taskmeta.get(rel, root))
     entry = entries[n] if 0 <= n < len(entries) and isinstance(entries[n], dict) else None
     if entry is None or (subject and str(entry.get("subject") or "").strip() != subject.strip()):
-        raise Refused("That reply is not on this task any more. Reload the page.")
+        raise Refused(w("That reply is not on this task any more. Reload the page."))
     if do == "opened":
         evolution.used(SWITCH, "opened", who=person, detail=f"Write it in Gmail: {entry.get('subject')}")
         return {"ok": True}
@@ -207,9 +208,9 @@ def act(person, root, rel: str, n, do: str, subject: str = "") -> dict:
             data[sent_by_you.KEY] = held[0] if isinstance(data.get(sent_by_you.KEY), dict) else held
         return data
 
-    done = taskmeta.change(rel, how, root, by="the person, on the task's page")
+    done = taskmeta.change(rel, how, root, by=w("the person, on the task's page"))
     if done is None:
-        raise Refused("The task's notes could not be changed. Try again in a moment.")
+        raise Refused(w("The task's notes could not be changed. Try again in a moment."))
     if do == "let_go":
         evolution.used(SWITCH, "let_go", who=person, detail=f"Not sending: {entry.get('subject')}")
     return {"ok": True, "at": time.time()}

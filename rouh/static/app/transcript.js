@@ -706,12 +706,12 @@ function linkMark(a, info, words) {
   if (plain) a.classList.add('task-ref');
   var made = refLink(Object.assign({}, info, { url: a.getAttribute('href') || '' }));
   var num = made.querySelector('.task-ref-num'), icon = made.querySelector('.task-ref-icon');
-  var said = info.number ? words.replace(/^(?:the\s+)?(?:sub-?task|task|step)\s+/i, '') : '';
+  var said = info.number ? words.replace(/^(?:the\s+)?(?:sub-?(?:task|item)|task|item|step)\s+/i, '') : '';
   // Its words are only its number, "197-09" or "step 197-21": the name says the rest, as for a number in an answer.
   if (plain && said && said === info.number) { a.replaceChildren(...made.childNodes); return; }
   // Its words begin with its number, "197-09, Every place": the icon goes after it, as everywhere.
   var first = a.firstChild, led = first && first.nodeType === 3 && info.number
-    ? (first.nodeValue || '').replace(new RegExp('^\\s*(?:(?:sub-?task|task|step)\\s+)?' + info.number + '(?![\\w-])[\\s,:.]*', 'i'), '') : '';
+    ? (first.nodeValue || '').replace(new RegExp('^\\s*(?:(?:sub-?(?:task|item)|task|item|step)\\s+)?' + info.number + '(?![\\w-])[\\s,:.]*', 'i'), '') : '';
   if (plain && first && led && led !== first.nodeValue) { first.nodeValue = led; words = led; }
   // Said once: a number or an icon its own words have already is not put in front of them again.
   var has = !!info.number && new RegExp('(?:^|[^\\w-])' + info.number + '(?![\\w-])').test(words);

@@ -203,8 +203,11 @@ def has_tree(root) -> bool:
 
 def _asset(name: str) -> str:
     """One of the front-end files in `static/`, or "" when it cannot be read."""
+    from . import content, wording
+
     try:
-        return (HERE / name).read_text(encoding="utf-8")
+        text = (HERE / name).read_text(encoding="utf-8")
+        return wording.script(text) if name.endswith(".js") and content.on() else text
     except OSError:
         log.warning("the task browser is drawn without %s: it could not be read", name)
         return ""
@@ -1139,7 +1142,7 @@ def build_task(store: objects.ObjectStore, root, rel: str, names=(),
             # What is in it, in words, rather than where it is: the folder was
             # on this line until 23 September 2026 and was the one thing on it
             # nobody reads.
-            inside = [f"{steps_under} subtask" + ("" if steps_under == 1 else "s")
+            inside = [f"{steps_under}{w(" subtask")}" + ("" if steps_under == 1 else "s")
                       ] if steps_under else []
             held_docs = _doc_count(root, folder,
                                    [kid.get("folder") for kid in tree.kids(one["id"], "task")])
@@ -1152,7 +1155,7 @@ def build_task(store: objects.ObjectStore, root, rel: str, names=(),
                 chip,
                 str(one["number"]) if one.get("number") is not None
                 else _step_number(one)))
-        body.append(_section("Tasks", len(tasks), "".join(rows)))
+        body.append(_section(w("Tasks"), len(tasks), "".join(rows)))
 
     if docs:
         body.append(_section(
@@ -1222,7 +1225,7 @@ def build_task(store: objects.ObjectStore, root, rel: str, names=(),
             f'</header>')
 
     return head + ("".join(body) or
-                   '<p class="none">Nothing in this yet. A task, a document, a chat, a '
+                   f"{w('<p class="none">Nothing in this yet. A task, a document, a chat, a ')}"
                    'run or a card filed here appears on this page.</p>')
 
 
@@ -1322,7 +1325,7 @@ def build_doc(store: objects.ObjectStore, root, rel: str, doc: str,
     called = _called(tree, here)
     shown = (str(here["number"]) if here.get("number") is not None
              else _step_number(here))
-    back = (f"{called} {shown}" if shown else called) + " \u00b7 " + (
+    back = (f"{w(called)} {shown}" if shown else w(called)) + " \u00b7 " + (
         here["title"] or here["slug"] or rel)
     links = [(f'<a href="{html.escape(_own_page(here), quote=True)}">'
               f'<span aria-hidden="true">\u2190</span> {html.escape(back)}</a>')]
@@ -1446,7 +1449,7 @@ def _frame(data: dict, framed: bool) -> str:
     read = "" if framed else (
         '<p class="readonly">This page is open at its own address, away from '
         "Rouh, so it is read only: nothing on it can be moved or renamed from "
-        "here. Open the task browser in Rouh to change anything.</p>")
+        f"{w("here. Open the task browser in Rouh to change anything.</p>")}")
     # The search, and on its line what is not a filter: Save view, Manage
     # projects and [?], which shows the keyboard's line under it, hidden until
     # pressed. Petar, 22 October 2026 (fr_d2222b1e45af): "This button along
@@ -1466,7 +1469,7 @@ def _frame(data: dict, framed: bool) -> str:
   spellcheck="false" placeholder="Filter by task, step, title or project"><kbd>/</kbd></label>{tools}</div>
   <div class="status" id="keysLine" hidden><span class="hint"><kbd>/</kbd> search <kbd>esc</kbd> clear
   <kbd>&#8593;</kbd><kbd>&#8595;</kbd> move <kbd>&#8592;</kbd><kbd>&#8594;</kbd> column <kbd>space</kbd> expand
-  <kbd>enter</kbd> open{'<span>&middot; drag a task onto a label to add it, onto the &times; of the one pressed to take it off</span>' if framed else ''}</span></div>
+  <kbd>enter</kbd> open{w('<span>&middot; drag a task onto a label to add it, onto the &times; of the one pressed to take it off</span>') if framed else ''}</span></div>
   <div class="bar" id="bar" role="toolbar" aria-label="Filters"></div>
 </div>
 <main>
@@ -1627,9 +1630,9 @@ def task_page(root, rel: str, raw: str = "", at: str | None = None,
         from . import subtasknotes
 
         step = subtasknotes.step_number(task) if task.number is None else ""
-        about = f"subtask {step}" if step else "this task"
+        about = f"{w("subtask ")}{step}" if step else w("this task")
     else:
-        about = f"task {task.number}" if task.number is not None else "its task"
+        about = f"{w("task ")}{task.number}" if task.number is not None else w("its task")
     said = {"task": task.id, "about": about, "framed": at is not None}
     return _shell(body, title, at, said, named="ROUH_TASK", script=TASK_SCRIPT)
 
@@ -1681,7 +1684,7 @@ def goal_page(store: objects.ObjectStore, root, rel: str, at: str | None,
     # it, the way back to the task is the one thing kept.
     back = ""
     if at is None:
-        shown = f"Task {task.number} · " if task.number is not None else "Task · "
+        shown = f"{w("Task ")}{task.number} · " if task.number is not None else w("Task · ")
         back = (f'<p class="oback"><a href="{html.escape(goal["task_href"], quote=True)}">'
                 f'<span aria-hidden="true">←</span> {html.escape(shown + task.title)}</a></p>')
     body = (f'<header class="ohead gphead">{back}<div class="gp-top">'
@@ -2073,3 +2076,4 @@ from .objectindex_write import (  # noqa: E402, F401
     SAVED_VIEW, attach_to_project, attach_to_task, change, files_block, icon_change, icon_upload,
     save_view, saved_view)
 from .objectindex_level import _chat_rows, _level, _subtasks  # noqa: E402, F401
+from .wording import w

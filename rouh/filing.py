@@ -71,6 +71,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass
+from .wording import w
 
 log = logging.getLogger("rouh.filing")
 
@@ -405,7 +406,7 @@ def find(store, project: str, category: str = "", *, for_tasks: bool = True) -> 
             inside = [one for one in offered
                       if one.folder.startswith(f"{row['folder']}/")]
             return Named(None, (
-                f"{row['title']} is a column, not a project: a task goes in one of "
+                f"{row['title']}{w(" is a column, not a project: a task goes in one of ")}"
                 "the projects inside it, which are "
                 + (", ".join(_said_as(one) for one in inside) or "none")
                 + ". Ask which one they mean."),
@@ -413,7 +414,7 @@ def find(store, project: str, category: str = "", *, for_tasks: bool = True) -> 
         if for_tasks and not row.get("folder"):
             return Named(None, (
                 f"{row['title']} is one of their projects for chats and has no folder "
-                "in the workspace, so a task cannot go in it. The projects a task can "
+                f"{w("in the workspace, so a task cannot go in it. The projects a task can ")}"
                 f"go in are these - {_listing(offered)}. Ask which one they mean."))
     if _segments(category) and _segments(project):
         elsewhere = find(store, project, for_tasks=for_tasks)

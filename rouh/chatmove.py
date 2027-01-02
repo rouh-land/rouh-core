@@ -25,6 +25,7 @@ from __future__ import annotations
 import logging
 
 from . import forks, objects, owning
+from .wording import w
 
 log = logging.getLogger("rouh.chatmove")
 
@@ -190,9 +191,9 @@ def move(chat_id: str, to: str, target: str = "") -> dict:
     if to == "task":
         task = st.get_task(target) if target else None
         if task is None:
-            return {"ok": False, "why": "That task is not there any more."}
+            return {"ok": False, "why": w("That task is not there any more.")}
         if task.archived_at is not None:
-            return {"ok": False, "why": "That task is archived. Pick one that is still open."}
+            return {"ok": False, "why": w("That task is archived. Pick one that is still open.")}
         got = owning.attach("chat", chat_id, "task", target)
         if got.get("ok"):
             forks.detach(chat_id)
@@ -216,4 +217,4 @@ def move(chat_id: str, to: str, target: str = "") -> dict:
         forks.adopt(chat_id, target)
         return {"ok": True, "owner": None,
                 "under": {"id": target, "label": parent.get("title") or "a chat"}}
-    return {"ok": False, "why": "Pick where it goes: your Chats, a task, or another chat."}
+    return {"ok": False, "why": w("Pick where it goes: your Chats, a task, or another chat.")}

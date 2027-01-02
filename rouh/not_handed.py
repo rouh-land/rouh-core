@@ -32,6 +32,7 @@ import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
+from .wording import w
 
 log = logging.getLogger("rouh.not_handed")
 
@@ -198,7 +199,7 @@ async def again(who, brief: dict, root) -> None:
     if got:
         from . import evolution
 
-        brief["not_handed"] = {"ok": True, "source": "Your tasks' notes and your shares", **got}
+        brief["not_handed"] = {"ok": True, "source": w("Your tasks' notes and your shares"), **got}
         await sync_to_async(evolution.used)(SWITCH, "shown", who=who,
                                            detail=f"{got['count']} things made and not handed over")
 
@@ -212,19 +213,19 @@ def act(who, key: str, what: str) -> dict:
     from . import evolution
 
     if what == "task":
-        evolution.used(SWITCH, "task", who=who, detail="opened a task whose work is not handed over")
+        evolution.used(SWITCH, "task", who=who, detail=w("opened a task whose work is not handed over"))
         return {"ok": True}
     held = kept(who)
     if what == "handed":
         held[key] = {"at": time.time()}
         _keep(who, held)
-        evolution.used(SWITCH, "handed", who=who, detail="said a task's work was handed over")
+        evolution.used(SWITCH, "handed", who=who, detail=w("said a task's work was handed over"))
         return {"ok": True}
     if what == "undo":
         held.pop(key, None)
         _keep(who, held)
         return {"ok": True}
-    raise Refused("Open the task, Handed over, or Undo.")
+    raise Refused(w("Open the task, Handed over, or Undo."))
 
 
 __all__ = ["KEPT", "SWITCH", "TITLE", "Refused", "act", "again", "found", "on", "to_whom"]

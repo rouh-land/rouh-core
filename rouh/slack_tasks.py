@@ -37,6 +37,7 @@ import time
 from pathlib import Path
 
 from . import owner, slack
+from .wording import w
 
 log = logging.getLogger("rouh.slack_tasks")
 
@@ -109,20 +110,20 @@ def task_named(said: str):
     found = pinning.find(str(said or ""))
     if not found.get("ok"):
         more = found.get("choices") or []
-        return None, (found.get("why") or "That task could not be found.") + (
+        return None, (found.get("why") or w("That task could not be found.")) + (
             " It could be: " + "; ".join(more) + "." if more else "")
     store = _store()
     task = store.get_task(found["id"]) if store is not None else None
     if task is None:
-        return None, "That task could not be found."
+        return None, w("That task could not be found.")
     if task.number is None:
-        return None, (f"{found.get('name') or 'That'} is a step. A channel is linked to a whole task: "
-                      "say the task's number.")
+        return None, (f"{found.get('name') or 'That'}{w(" is a step. A channel is linked to a whole task: ")}"
+                      f"{w("say the task's number.")}")
     return task, ""
 
 
 def task_words(task) -> str:
-    return f"task {task.number} · {task.title}" if task is not None else "a task that is gone"
+    return f"{w("task ")}{task.number} · {task.title}" if task is not None else w("a task that is gone")
 
 
 def notes_of(task) -> Path | None:
@@ -208,7 +209,7 @@ def _conn_for(who):
     if conn is None or not conn.bot_sealed:
         return None, f"Slack is not connected. ‹Owner› connects it in Settings, Connections, Slack ({slack.PAGE})."
     if str(conn.user_id) != str(who.user_id):
-        return None, "Only the person who connected Slack can link its channels to tasks."
+        return None, w("Only the person who connected Slack can link its channels to tasks.")
     return conn, ""
 
 
@@ -221,7 +222,7 @@ def _channel(conn, said: str):
     if conv is None:
         return None, f"Rouh sees no channel called {said} in Slack."
     if conv.kind not in KINDS or conv.private:
-        return None, ("That is a direct message. Only a channel can be linked to a task: nothing from "
+        return None, (f"{w("That is a direct message. Only a channel can be linked to a task: nothing from ")}"
                       "a direct message is ever written into one.")
     if not conv.is_member:
         how = ("Rouh can join it on your word (slack_join)" if conv.kind == "channel"
@@ -268,7 +269,7 @@ def link(who, channel_said: str, task_said: str = "", task=None) -> str:
                                      made_at=now, updated_at=now)
         moved = ""
     return (f"{name} is linked to {task_words(task)}. From now on, each decision made there is written "
-            f"into the task's notes, under Decided in Slack, with a link to the message." + moved)
+            f"{w("into the task's notes, under Decided in Slack, with a link to the message.")}" + moved)
 
 
 def links_of(who, *, task_id: str = "") -> list:
@@ -304,7 +305,7 @@ def unlink(who, channel_said: str = "", task_said: str = "", *, link_id=None) ->
                 return why + " Nothing was unlinked."
             q = q.filter(task_id=task.id)
         if not channel_said and not task_said:
-            return "Say which channel or which task to unlink. Nothing was unlinked."
+            return w("Say which channel or which task to unlink. Nothing was unlinked.")
     rows = list(q)
     if not rows:
         return "No channel is linked like that. Nothing was unlinked."
@@ -325,7 +326,7 @@ def listing(who) -> str:
     conn = slack.connection(str(who.org_id))
     rows = links_of(who)
     if not rows or conn is None:
-        return "No Slack channel is linked to a task."
+        return w("No Slack channel is linked to a task.")
     store = _store()
     out = []
     for r in rows:
@@ -405,21 +406,21 @@ def from_page(person, folder: str, act: str, ident) -> dict:
         return {"ok": False, "why": "Rouh could not tell who you are. Reload and try again."}
     task_id = owning.task_at(folder)
     if not task_id:
-        return {"ok": False, "why": "There is no task here."}
+        return {"ok": False, "why": w("There is no task here.")}
     try:
         n = int(ident)
     except (TypeError, ValueError):
-        return {"ok": False, "why": "That is not one of this task's."}
+        return {"ok": False, "why": w("That is not one of this task's.")}
     if act == "unlink":
         if not SlackTaskLink.objects.filter(id=n, task_id=task_id, org_id=str(person.org_id),
                                             user_id=str(person.user_id)).exists():
-            return {"ok": False, "why": "That channel is not linked to this task any more.",
+            return {"ok": False, "why": w("That channel is not linked to this task any more."),
                     "slack": for_page(person, task_id)}
         did = unlink(person, link_id=n)
     elif act == "remove":
         if not SlackTaskDecision.objects.filter(id=n, task_id=task_id, org_id=str(person.org_id),
                                                 user_id=str(person.user_id)).exists():
-            return {"ok": False, "why": "That decision is not in this task's notes.",
+            return {"ok": False, "why": w("That decision is not in this task's notes."),
                     "slack": for_page(person, task_id)}
         did = remove(person, n)
     else:

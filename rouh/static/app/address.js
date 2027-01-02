@@ -1015,7 +1015,7 @@ function addrTitle() {
 
 /** A state in words: a chat's, as the Chats list says it, and a task's or a step's status. */
 var FACE_STATE = /** @type {Record<string, string>} */ ({ working: 'Working', needs: 'Needs you', done: 'Done',
-  'in-progress': 'In progress', 'not-started': 'Not started', waiting: 'Needs you', stopped: 'Stopped' });
+  'in-progress': 'In progress', 'not-started': 'Not started', none: '', waiting: 'Needs you', stopped: 'Stopped' });
 
 /** The emoji of each kind of screen, by the first part of its address: a browser shows no picture of ours. */
 var FACE_ICON = /** @type {Record<string, string>} */ ({ chat: '💬', task: '📋', step: '📄', project: '📁',

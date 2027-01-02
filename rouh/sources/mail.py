@@ -8,6 +8,7 @@ from __future__ import annotations
 from .. import decisions
 from ..decisions import Applied, Ask, Settled
 from .base import Source, hooks, log
+from ..wording import w
 
 
 def _status(ask: dict) -> str:
@@ -131,7 +132,7 @@ class MailSource(Source):
                     "options": [o for o in ("grant", "once", "decline", "mine")
                                 if o in (i.get("options") or [])],
                     # Letting them edit a task is no grant, and is not called one (D28).
-                    **({"names": {"grant": f"Let {first} edit task {i['task']}"}}
+                    **({"names": {"grant": f"Let {first}{w(" edit task ")}{i['task']}"}}
                        if i.get("task") else {}),
                     # A grant Rouh's code proposes: the one sentence it gives, made from its
                     # fields, is what Give says (CAPABILITIES.md).
@@ -189,7 +190,7 @@ class MailSource(Source):
                      for i in (waiting + failed + ready + approved)][:3]
             asked = [a if len(a) <= 90 else a[:89].rsplit(" ", 1)[0] + "\u2026" for a in asked if a]
             then = (("Approve and run gives each what it needs - the grant, or the edit "
-                     "permission of the task, for good where one can be given, once where not - "
+                     f"{w("permission of the task, for good where one can be given, once where not - ")}"
                      "and starts it: one message tells "
                      f"{first} what you approved and has started, and each started one sends its "
                      "own result when it is done. Allow once and run lets each go this once. "
@@ -203,7 +204,7 @@ class MailSource(Source):
             out.append(Ask(
                 source_id=str(approval.id), key=self._key(approval),
                 title=(f"{kind_said} from {name}" + (f" about {about}" if about else "")
-                       + (f", task {', '.join(tasks)}" if tasks else "")),
+                       + (f"{w(", task ")}{', '.join(tasks)}" if tasks else "")),
                 question=question,
                 why=(standing_why + why.strip())[:1500],
                 then=then,

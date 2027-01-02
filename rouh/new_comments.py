@@ -29,6 +29,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from .wording import w
 
 log = logging.getLogger("rouh.new_comments")
 
@@ -166,7 +167,7 @@ async def again(who, brief: dict, root, google=None) -> None:
     if got:
         from . import evolution
 
-        brief["new_comments"] = {"ok": True, "source": "Your tasks' documents", **got}
+        brief["new_comments"] = {"ok": True, "source": w("Your tasks' documents"), **got}
         await sync_to_async(evolution.used)(SWITCH, "shown", who=who,
                                            detail=f"{got['count']} new comments on documents")
 
@@ -183,7 +184,7 @@ def act(who, key: str, what: str) -> dict:
         evolution.used(SWITCH, "opened", who=who, detail="opened a new comment on a document")
         return {"ok": True}
     if what == "task":
-        evolution.used(SWITCH, "task", who=who, detail="opened the task of a new comment")
+        evolution.used(SWITCH, "task", who=who, detail=w("opened the task of a new comment"))
         return {"ok": True}
     held = kept(who)
     if what == "seen":
@@ -195,7 +196,7 @@ def act(who, key: str, what: str) -> dict:
         held.pop(key, None)
         _keep(who, held)
         return {"ok": True}
-    raise Refused("Open the comment, Open the task, Let it be, or Undo.")
+    raise Refused(w("Open the comment, Open the task, Let it be, or Undo."))
 
 
 __all__ = ["KEPT", "SWITCH", "Refused", "act", "again", "found", "is_new", "on"]

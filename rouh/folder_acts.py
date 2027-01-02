@@ -28,6 +28,7 @@ import unicodedata
 from pathlib import Path
 
 from . import workspace
+from .wording import w
 
 log = logging.getLogger("rouh.folder_acts")
 
@@ -56,14 +57,14 @@ def _base(root, rel: str) -> Path:
     """The object's own folder, or Refused."""
     parts = [p for p in str(rel or "").split("/") if p]
     if not parts or any(p in (".", "..") or p.startswith(".") for p in parts):
-        raise Refused("That is not a task's folder.")
+        raise Refused(w("That is not a task's folder."))
     base = (Path(str(root)) / "/".join(parts)).resolve()
     try:
         base.relative_to(Path(str(root)).resolve())
     except ValueError:
-        raise Refused("That is not a task's folder.") from None
+        raise Refused(w("That is not a task's folder.")) from None
     if not (base / SIDECAR).is_file():
-        raise Refused("That is not a task's folder.")
+        raise Refused(w("That is not a task's folder."))
     return base
 
 
@@ -74,12 +75,12 @@ def _inside(root, rel: str, doc: str) -> tuple[Path, Path]:
     parts = name.split("/")
     if (not name or "\\" in name or "\x00" in name
             or any(not p or p.startswith((".", "_")) or workspace.is_secret_name(p) for p in parts)):
-        raise Refused(f"{name or 'Nothing'} is not a working folder or file of this task.")
+        raise Refused(f"{name or 'Nothing'}{w(" is not a working folder or file of this task.")}")
     path = base / name
     if path.is_symlink() or not path.exists():
         raise Refused(f"There is no {parts[-1]} here any more.")
     if base not in path.resolve().parents:
-        raise Refused(f"{parts[-1]} is not inside this task.")
+        raise Refused(f"{parts[-1]}{w(" is not inside this task.")}")
     return base, path
 
 
@@ -97,7 +98,7 @@ def clean_name(raw: str) -> str:
     if workspace.is_secret_name(name):
         raise Refused(f"{name} is a name secrets are kept under, so it is not used here.")
     if name.lower() in NOTES:
-        raise Refused(f"{name} is the name of a task's own notes.")
+        raise Refused(f"{name}{w(" is the name of a task's own notes.")}")
     return name
 
 
@@ -114,9 +115,9 @@ def _holds_object(path: Path) -> bool:
 def _guard_item(path: Path) -> None:
     """Refused for what is not this menu's to rename or take away."""
     if path.is_file() and path.name.lower() in NOTES:
-        raise Refused(f"{path.name} is the task's own notes, and stays.")
+        raise Refused(f"{path.name}{w(" is the task's own notes, and stays.")}")
     if _holds_object(path):
-        raise Refused(f"{path.name} holds a task or a step. Use its own three dots to move or "
+        raise Refused(f"{path.name}{w(" holds a task or a step. Use its own three dots to move or ")}"
                       "delete it.")
 
 
@@ -162,7 +163,7 @@ def upload(root, rel: str, doc: str, filename: str, data: bytes) -> dict:
         raise Refused(f"{here.name} is a file, and files are uploaded into a folder.")
     if len(data) > MOST_BYTES:
         raise Refused(f"{attachments.safe_name(filename) or 'That file'} is "
-                      f"{_human(len(data))}, and a file put into a task's folder can be at most "
+                      f"{_human(len(data))}{w(", and a file put into a task's folder can be at most ")}"
                       f"{_human(MOST_BYTES)}.")
     called = attachments.safe_name(filename).lstrip("._") or "file"
     try:

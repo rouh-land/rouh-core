@@ -91,6 +91,7 @@ from django.shortcuts import render
 from rouh import addressing, genes
 
 from .common import answer, body_of, only, refuse, who
+from ..wording import w as _w
 
 log = logging.getLogger("rouh.trusted")
 
@@ -345,7 +346,7 @@ def _contacts_now(me) -> dict:
         "silos": [s.chip() for s in silos.of(me.user_id, me.org_id)],
         "silos_others": silos.others(me.user_id, me.org_id),
         "tree": tree,
-        "never": list(delegation.NEVER.values()),
+        "never": [_w(x) for x in delegation.NEVER.values()],
         "trusted_count": sum(1 for r in rows if r.trusted),
         "telegram_off": _bot_owner(me),
         "timing": mail_cases.timing_of(me.user_id, me.org_id),
@@ -554,7 +555,7 @@ async def _row_press(act: str, form: dict, me) -> str:
             objs = _object_store()
             rows = trust.Tree(objs).rows if objs is not None else {}
             if (rows.get(node) or {}).get("type") != "project":
-                raise ValueError("Only a column or a project is ticked; a task has its level.")
+                raise ValueError(_w("Only a column or a project is ticked; a task has its level."))
             now = [g for g in await sync_to_async(_ticks_now)(me, form.get("id"))
                    if (rows.get(g) or {}).get("type") == "project"]
             want = now + [node] if form.get("on") is True else [g for g in now if g != node]
@@ -1087,7 +1088,7 @@ def _case_box(box: dict, first: str, listed: bool) -> dict:
                        + " It takes effect the moment you press it. Pressing another choice "
                          f"afterwards does not take it back: do that on {first}'s page in "
                          "Trusted contacts."),
-        ledger.ONCE: ("Rouh does it this once, and they may not edit the task." if task else
+        ledger.ONCE: (_w("Rouh does it this once, and they may not edit the task.") if task else
                       "Rouh does it this once, and grants nothing.") + later,
         ledger.DECLINE: "Rouh does not do it, and the reply says you decided not to." + later,
         ledger.MINE: "Rouh does not do it: you see to it yourself." + later,
@@ -1103,10 +1104,10 @@ def _case_box(box: dict, first: str, listed: bool) -> dict:
         said[ledger.MINE] = "Nothing Rouh has can do it: you see to it yourself." + later
     if task:
         # Letting them edit the task is no grant (D28): the same share Rouh's own pages read.
-        said[ledger.GRANT] = (f"{first} may edit task {g['task']} from now on, in Rouh, by "
+        said[ledger.GRANT] = (f"{first}{_w(" may edit task ")}{g['task']} from now on, in Rouh, by "
                               "email and on Telegram, and this and every later ask like it goes "
                               "ahead. It takes effect the moment you press it. To take it back, "
-                              f"untick the task on {first}'s page in Trusted contacts.")
+                              f"{_w("untick the task on ")}{first}'s page in Trusted contacts.")
     out = []
     for k in (ledger.GRANT, ledger.ONCE, ledger.DECLINE, ledger.MINE):
         o = options.get(k)
@@ -1124,7 +1125,7 @@ def _case_box(box: dict, first: str, listed: bool) -> dict:
         label = (f"Let {first} edit it" if task and k == ledger.GRANT else
                  "Give it" if g["state"] == "proposal" and k == ledger.GRANT else o["label"])
         if task and o["off"] and k == ledger.GRANT:
-            why = "Only somebody on your Trusted contacts can be let in to a task."
+            why = _w("Only somebody on your Trusted contacts can be let in to a task.")
         out.append({"key": k, "label": label, "said": said[k], "chosen": bool(o["chosen"]),
                     "off": bool(o["off"]), "why_off": why, "final": k == ledger.GRANT})
     return {"key": box["key"], "n": box["n"], "asks": [x["id"] for x in box["asks"]],
