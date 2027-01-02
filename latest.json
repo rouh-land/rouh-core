@@ -5,11 +5,11 @@
   "said": "",
   "reached": "Rouh's own check (rouh doctor)",
   "install_seconds": 130,
-  "reply_seconds": 212,
-  "reply": "405",
+  "reply_seconds": 185,
+  "reply": "664",
   "enter_pressed": 2,
-  "cost_usd": 0.068143,
-  "month_usd": 0.274758,
+  "cost_usd": 0.068167,
+  "month_usd": 0.342925,
   "model_calls": [
     {
       "purpose": "key_check_anthropic",
@@ -71,30 +71,30 @@
       "status": "ok",
       "http_status": 200,
       "read": 4043,
-      "wrote": 490,
-      "usd": 0.006493
+      "wrote": 501,
+      "usd": 0.006548
     },
     {
       "purpose": "synapse_map_areas",
       "model": "claude-haiku-4-5",
       "status": "ok",
       "http_status": 200,
-      "read": 325,
-      "wrote": 26,
-      "usd": 0.000455
+      "read": 327,
+      "wrote": 28,
+      "usd": 0.000467
     },
     {
       "purpose": "chat, by Claude Code",
       "model": "claude-haiku-4-5-20251001",
       "status": "ok",
       "http_status": 200,
-      "read": 47488,
-      "wrote": 67,
-      "usd": 0.0596925
+      "read": 47497,
+      "wrote": 56,
+      "usd": 0.05964875
     }
   ],
   "broken_on_purpose": "",
-  "seconds": 235,
+  "seconds": 209,
   "steps": [
     {
       "name": "Start the installer",
@@ -119,7 +119,7 @@
     {
       "name": "Install Docker",
       "ok": true,
-      "seconds": 24
+      "seconds": 25
     },
     {
       "name": "Get the updater",
@@ -134,7 +134,7 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 95
+      "seconds": 93
     },
     {
       "name": "Setup opens",
@@ -189,23 +189,23 @@
     {
       "name": "The first AI reply",
       "ok": true,
-      "seconds": 53
+      "seconds": 26
     },
     {
       "name": "Rouh's own check (rouh doctor)",
       "ok": true,
-      "seconds": 4
+      "seconds": 5
     }
   ],
   "stops_at": "one AI reply in the chat: no plan for the agents, no phone, no second day",
   "installer": "rouh.land's own install.sh",
   "base": "1.0.33",
   "release": "20261231175151",
-  "commit": "19475f5c5d",
+  "commit": "3fce6efe42",
   "v": 1,
   "result": "success",
-  "why": "Rouh 1.48.3 came out",
-  "at": "2027-01-01T20:30:49Z",
+  "why": "Rouh 1.51.0 came out",
+  "at": "2027-01-02T01:38:06Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/53194706672"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/53229834395"
 }
