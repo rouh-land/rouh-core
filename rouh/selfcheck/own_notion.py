@@ -30,13 +30,15 @@ def notion_page_talks_only_to_itself() -> None:
            "the page of an import takes in another template or unescaped markup")
     page = (STATIC / "notionimport.js").read_text()
     expect(page.count("fetch(") == 1, "the page of an import sends from more than its one place")
-    for way in ("sendBeacon", "XMLHttpRequest", "WebSocket", "EventSource", "BroadcastChannel", "localStorage", "sessionStorage",
+    for way in ("sendBeacon", "XMLHttpRequest", "WebSocket", "EventSource", "BroadcastChannel", "localStorage",
                 "indexedDB", "document.title", "history.", "console.", "import(", "innerHTML", "insertAdjacentHTML", "document.body"):
         expect(way not in page, f"the page of an import uses {way}, by which a title could leave it")
     read = (STATIC / "notionread.js").read_text()
     for way in ("fetch(", "postMessage", "sendBeacon", "XMLHttpRequest", "WebSocket", "EventSource", "BroadcastChannel", "localStorage", "sessionStorage", "indexedDB", "document.",
                 "location", "history.", "console.", "import(", "innerHTML", "insertAdjacentHTML", "attachShadow"):
         expect(way not in read, f"what shows a Notion thing by thing uses {way}, by which a title could leave it")
+    expect(page.count("sessionStorage") == 2 and "sessionStorage.setItem(PLACE, JSON.stringify(numbers([S.at, ...some])))" in page
+           and "numbers = (some) => [].concat(some || []).slice(0, 400).map(Number).filter(Number.isInteger)" in page, "an import keeps more in the browser than the numbers of the pages that stand open")
     says = re.search(r"const SAYS = Object\.freeze\(\{\n(.*?)\n  \}\);", page, re.S)
     expect(page.count("postMessage") == 1 and "const tell = (which) => { window.parent.postMessage(SAYS[which], location.origin); };" in page
            and says and re.fullmatch(r"(?:\s*\w+: \{(?: \w+: (?:'[\w-]+'|true|false),?)+ \},?)+", says.group(1)),
@@ -238,10 +240,16 @@ def _tree_of_its_owner(me, other, uid: str) -> None:
         NotionItem.objects.create(made_from=row, n=n + 1000, up=n, last=n + 1000, kind="page", thing=other_.pk, **sealed)
         NotionItem.objects.create(made_from=row, n=n + 1001, up=n, last=n + 1001, kind="page", apart=True, key="", about="")
         by = lambda got: {x["n"]: x for x in got["nodes"]}  # noqa: E731 - read where it is used
-        expect(nt.why(me, uid, n)["why"] == "quartz broth" and "basalt" in nt.page(me, uid, n)["text"] and by(nt.tree(me, uid))[n + 1000]["g"] == "private", "a page does not say why it is what it is, or cannot be read")
+        expect(nt.why(me, uid, n)["why"] == "quartz broth" and "basalt" in nt.page(me, uid, n)["text"] and [by(nt.tree(me, uid))[n + 1000].get(k) for k in ("g", "d", "o")] == ["app", "private", None], "a page does not say why it is what it is, or does not go along with its section, or a diary in it is not suggested apart")
         expect(nt.why(me, uid, n)["under"] == 1 and len(nt.page(me, uid, n)["kids"]) == 2, "a page with a locked one inside does not open, or counts it with the open ones")
         got = nt.decide(me, uid, n, "pages", "marble words")
-        expect([by(got)[x]["g"] for x in (n, n + 1000)] == ["pages", "pages"] and by(got)[n + 1000]["d"] == "private", "a word at the top does not hold for what is inside, or hides what was read there")
+        expect([by(got)[x]["g"] for x in (n, n + 1000)] == ["pages", "pages"] and by(got)[n + 1000]["d"] == "private", "a word at the top does not hold for what is inside, or hides what might be apart there")
+        try:
+            nt.decide(me, uid, n, "memory")
+        except ValueError:
+            pass
+        else:
+            expect(False, "a page can still be sent into memory page by page")
         expect(nt.why(me, uid, n + 1000)["from"] == n and nt.why(me, uid, n)["from"] is None, "a page does not say which page it follows")
         expect([(g["goes"], len(g["units"])) for g in nt.preview(me, uid)["groups"]] == [("pages", 1)], "Rouh's way of it says something else than its owner's tree")
         more = nt.decide(me, uid, n, "pages", None, True)
@@ -250,7 +258,7 @@ def _tree_of_its_owner(me, other, uid: str) -> None:
         expect(not any(w in kept for w in ("quartz", "Recipes", "marble", "basalt")), "what was said of a Notion is kept in plain")
         nt.undo(me, uid, more["fix"])
         last = nt.undo(me, uid, got["fix"])
-        expect([by(last)[x]["g"] for x in (n, n + 1000)] == ["app", "private"] and not row.marks.exists(), "a word cannot be taken back")
+        expect([by(last)[x]["g"] for x in (n, n + 1000)] == ["app", "app"] and not row.marks.exists(), "a word cannot be taken back")
         expect(not NotionItem.objects.filter(made_from=row, n=n, apart=True).exists() and not NotionRun.objects.filter(made_from=row).exclude(state="undone").exists(),
                "planning what would be locked or brought in did it")
         for ask in (lambda: nt.tree(other, uid), lambda: nt.page(other, uid, n), lambda: nt.decide(other, uid, n, "app"), lambda: nt.look(SimpleNamespace(user_id="nobody", org_id="check-org"), uid, "rec"),

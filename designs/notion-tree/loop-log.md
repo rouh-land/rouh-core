@@ -12,3 +12,9 @@ Changed: a mixed section is one calm word, with what is in it under its name, at
 **Last look, a new critic, beside the version its owner had called impressive that morning.** 1 blocker: no reason in words on a mixed section. Mended twice: the menu names what each thing in it was read as, and a page whose decision is its owner's says "What I had read" and never "Why". Shown again: **no blocker, 7.5 beside 6.5, "ship"**. Beside My dreams it was marked 8 to 9 by the critic of round 3, who would not act on it: more paint in the tree would cost the Notion that was asked for.
 
 **What could go (once): 51 found, 17 taken away.** Kept, with why: the grey sheets and the small arrows (they are what makes it look like Notion, and what can be pressed), the words of what follows its section (they are the answer he asked for in every row), the tick when all is settled, the tape's numbers, "can be undone" in the menu (a stranger asked), "nothing is locked or deleted" (its owner's own worry), the lines and headings that part the groups.
+
+# After its owner tried it, 2 January 2027
+
+"There are plenty of different things, some of which you are not sure. All of those are in reality some documents that need to be saved for reference. Same folder structure and text. Why was it so confusing? What is "memory"?"
+
+Changed: a section is one thing first. One word at its top, nothing on the pages that go along; only what is clearly something else is a quiet "maybe", with Yes and No. Pages is called Documents, in the owner's own words, and says that it has to be built. Memory is not offered. On a phone the list, the note and the menu stay clear of Rouh's round button.

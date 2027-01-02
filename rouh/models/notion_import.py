@@ -211,6 +211,8 @@ class NotionThing(models.Model):
     sure = models.IntegerField(default=0)
     #: Whether the plan would lock it. Nothing is locked by this.
     lock = models.BooleanField(default=False)
+    #: Of a to-do list: how many things on it are not done (-1: not counted yet, `notion_tree.arrange`).
+    live = models.IntegerField(default=-1, db_default=-1)
     #: How it was found: map, loose, part, found inside, not said, single; own or apart where its owner made it.
     how = models.TextField(default="map")
     #: Was whether its owner said yes to it: since 2 January 2027 their word is on a page (`NotionMark`).

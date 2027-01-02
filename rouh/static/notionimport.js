@@ -373,7 +373,12 @@
   function given(imp) { const g = S.state.imports[0] === imp ? S.state.tree : null; S.state.tree = null; return g; }
   /** How deep one is in it, for the browser's own Back: Rouh's page keeps that many steps, and says to which one went. */
   const AT = /** @type {(keyof typeof SAYS)[]} */ (['at0', 'at1', 'at2', 'at3', 'at4', 'at5', 'at6', 'at7', 'at8', 'at9']);
+  /** Which pages stand open, for the page loaded again: numbers and nothing else, in this tab alone. */
+  const PLACE = 'rouh-notion-place', numbers = (some) => [].concat(some || []).slice(0, 400).map(Number).filter(Number.isInteger);
+  const keepPlace = (some) => { try { sessionStorage.setItem(PLACE, JSON.stringify(numbers([S.at, ...some]))); } catch (e) { /* not kept */ } };
+  const keptPlace = () => { try { const got = numbers(JSON.parse(sessionStorage.getItem(PLACE))); return got[0] === S.at ? got.slice(1) : []; } catch (e) { return []; } };
   const READ = window.RouhNotionRead && window.RouhNotionRead({
+    keep: keepPlace, kept: () => { S.at = current().made_at | 0; return keptPlace(); },
     h: h, button: button, icon: icon, many: many, num: (n) => Number(n).toLocaleString('en-GB'), put: put, get: get, say: say, work: work, toast: toast, svg: (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag), hush: () => { TOAST.hidden = true; }, errorLine: errorLine, fold: fold,
     scene: (...all) => scene(...all), sheetOf: (rows) => sheetOf(rows), marked: (text, go) => marked(text, current(), go), dots: () => dots(current()), which: () => which(),
     active: () => /** @type {HTMLElement | null} */ (ROOT.activeElement), at: (n) => { tell(AT[n]); }, back: (n) => { READ.to(n); tell(AT[n]); },

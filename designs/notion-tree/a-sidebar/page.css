@@ -48,6 +48,7 @@ main:has(> .nt) { padding-bottom: 0; }
 .d-app { --bg: #cfe3f1; --fg: #163f5c; } .d-task { --bg: #fbe6b6; --fg: #5b3f0b; } .d-pages { --bg: #e5e3df; --fg: #42403b; } .d-goals { --bg: #f9d9c0; --fg: #6b3410; } .d-people { --bg: #d3ead6; --fg: #1d4a2c; }
 .d-calendar { --bg: #fbd9d4; --fg: #73231a; } .d-travel { --bg: #c9e8e4; --fg: #13494a; } .d-memory { --bg: #e4d9ef; --fg: #472765; } .d-private { --bg: #3d3a44; --fg: #fff; } .d-archive { --bg: #ebddd3; --fg: #5a3c29; }
 .tag .li_ { stroke: currentColor; } .tag .li_.lock { width: 14px; height: 14px; }
+.maybe_ { font-size: 15px; color: #7a4a1c; white-space: nowrap; } .pop > .small { margin: -6px 0 12px; } .no_ { width: 100%; min-height: 44px; margin: -4px 0 6px; text-align: center; font-weight: 600; } .tri_ { padding-left: 4px; } .grp-h > b { font-weight: 600; }
 .tag.follows { background: none; padding-right: 2px; font-weight: 500; opacity: .82; } .tag.follows.d-private { --fg: #3d3a44; }
 .tag.ask { background: #fff; box-shadow: inset 0 0 0 1.5px #c2571a; color: #9a3f0c; }
 .tag.mixed { background: none; padding: 0; gap: 5px; font-weight: 500; color: var(--n-dim); }
@@ -114,3 +115,8 @@ main:has(> .nt) { padding-bottom: 0; }
 .name .also_ { white-space: normal; }
 /* Beside a chat: one column, and Rouh's own button stands in the corner. */
 @media (min-width: 520px) and (max-width: 899px) { .bar_ header { padding-left: 62px; } .tabs { justify-content: flex-end; } .way_ { padding-left: 62px; } .side_ > .cover { height: 210px; } h1.top_ { font-size: 34px; } .strip b { padding: 0 20px; } .toast.low { bottom: 20px; } .pop { left: 50%; right: auto; bottom: 20px; width: 480px; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); transform: translateX(-50%); border-radius: 16px; animation: none; } .doc { padding: 24px 40px 0; } .crumbs { padding-left: 34px; } }
+/* On a phone Rouh's round button and its label stand over the foot of the page: everything there can be scrolled clear of
+   them, the note of a change stands above them, and a menu ends above them. */
+@media (max-width: 899px) { .outcomes ~ .outcome { display: none; } }
+@media (max-width: 519px) { .side_ { padding-bottom: 40px; } .nt:not(.on-page) .pane { padding-bottom: 190px; } .on-page .pane { padding-bottom: 190px; } .toast.low { bottom: 156px; }
+  .pop { left: 8px; right: 8px; bottom: 150px; max-height: calc(100vh - 166px); max-height: calc(100dvh - 166px); border-radius: 16px; padding-bottom: 18px; } }

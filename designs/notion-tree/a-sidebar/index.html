@@ -335,6 +335,7 @@ main:has(> .nt) { padding-bottom: 0; }
 .d-app { --bg: #cfe3f1; --fg: #163f5c; } .d-task { --bg: #fbe6b6; --fg: #5b3f0b; } .d-pages { --bg: #e5e3df; --fg: #42403b; } .d-goals { --bg: #f9d9c0; --fg: #6b3410; } .d-people { --bg: #d3ead6; --fg: #1d4a2c; }
 .d-calendar { --bg: #fbd9d4; --fg: #73231a; } .d-travel { --bg: #c9e8e4; --fg: #13494a; } .d-memory { --bg: #e4d9ef; --fg: #472765; } .d-private { --bg: #3d3a44; --fg: #fff; } .d-archive { --bg: #ebddd3; --fg: #5a3c29; }
 .tag .li_ { stroke: currentColor; } .tag .li_.lock { width: 14px; height: 14px; }
+.maybe_ { font-size: 15px; color: #7a4a1c; white-space: nowrap; } .pop > .small { margin: -6px 0 12px; } .no_ { width: 100%; min-height: 44px; margin: -4px 0 6px; text-align: center; font-weight: 600; } .tri_ { padding-left: 4px; } .grp-h > b { font-weight: 600; }
 .tag.follows { background: none; padding-right: 2px; font-weight: 500; opacity: .82; } .tag.follows.d-private { --fg: #3d3a44; }
 .tag.ask { background: #fff; box-shadow: inset 0 0 0 1.5px #c2571a; color: #9a3f0c; }
 .tag.mixed { background: none; padding: 0; gap: 5px; font-weight: 500; color: var(--n-dim); }
@@ -401,13 +402,18 @@ main:has(> .nt) { padding-bottom: 0; }
 .name .also_ { white-space: normal; }
 /* Beside a chat: one column, and Rouh's own button stands in the corner. */
 @media (min-width: 520px) and (max-width: 899px) { .bar_ header { padding-left: 62px; } .tabs { justify-content: flex-end; } .way_ { padding-left: 62px; } .side_ > .cover { height: 210px; } h1.top_ { font-size: 34px; } .strip b { padding: 0 20px; } .toast.low { bottom: 20px; } .pop { left: 50%; right: auto; bottom: 20px; width: 480px; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); transform: translateX(-50%); border-radius: 16px; animation: none; } .doc { padding: 24px 40px 0; } .crumbs { padding-left: 34px; } }
-</style></head><body><div id="notion"></div><script>window.MADE_UP_KINDS = {"dests": [["app", {"name": "App", "line": "An app of its own, from all of it", "where": "In Apps", "today": true, "now": ""}], ["task", {"name": "Tasks", "line": "Things to do, and work with an end", "where": "In the task browser", "today": true, "now": "A project comes as pages in one task, and its to-do list as tasks beside it. Keeping the two together has to be built."}], ["pages", {"name": "Pages", "line": "Kept as it is, to look up", "where": "In the task browser, as one task with its pages", "today": true, "now": ""}], ["goals", {"name": "Goals", "line": "A goal for each", "where": "In Goals", "today": false, "now": "Until then it can be kept as pages."}], ["people", {"name": "Contacts", "line": "The people in it, on your phone too", "where": "In your contacts", "today": true, "now": "Only those with a number, an address or a birthday. What you wrote about them would be kept as pages, which has to be built."}], ["calendar", {"name": "Calendar", "line": "The dates in it", "where": "In your calendar", "today": false, "now": "Until then it can be kept as pages."}], ["travel", {"name": "Travel", "line": "A trip for each", "where": "In Travel", "today": false, "now": "Until then it can be an app of its own, or pages."}], ["memory", {"name": "Memory", "line": "What Rouh should know when you ask", "where": "In Rouh's memory", "today": true, "now": ""}], ["private", {"name": "To lock", "line": "For you alone, behind your PIN", "where": "On this page, locked", "today": true, "now": "Nothing is locked from this page yet. A journal that opens beside your dreams has to be built."}], ["archive", {"name": "Archive", "line": "Out of the way, nothing deleted", "where": "On this page", "today": true, "now": ""}]]};</script><script>/* The server of the prototype: an invented Notion, and the same answers the real one gives. Nothing here is anybody's. */
+/* On a phone Rouh's round button and its label stand over the foot of the page: everything there can be scrolled clear of
+   them, the note of a change stands above them, and a menu ends above them. */
+@media (max-width: 899px) { .outcomes ~ .outcome { display: none; } }
+@media (max-width: 519px) { .side_ { padding-bottom: 40px; } .nt:not(.on-page) .pane { padding-bottom: 190px; } .on-page .pane { padding-bottom: 190px; } .toast.low { bottom: 156px; }
+  .pop { left: 8px; right: 8px; bottom: 150px; max-height: calc(100vh - 166px); max-height: calc(100dvh - 166px); border-radius: 16px; padding-bottom: 18px; } }
+</style></head><body><div id="notion"></div><script>window.MADE_UP_KINDS = {"dests": [["pages", {"name": "Documents", "line": "Saved for reference, same folder structure and text", "where": "", "today": false, "now": "Today Rouh can only put them into one flat list inside a task. Real folders, in a place to read, come first.", "offered": true}], ["app", {"name": "App", "line": "An app of its own, from all of it", "where": "In Apps", "today": true, "now": "", "offered": true}], ["task", {"name": "Tasks", "line": "A list of what is still to do", "where": "In the task browser", "today": true, "now": "", "offered": true}], ["goals", {"name": "Goals", "line": "A goal for each", "where": "In Goals", "today": false, "now": "Until then it can be kept as documents.", "offered": true}], ["people", {"name": "Contacts", "line": "The people in it, on your phone too", "where": "In your contacts", "today": true, "now": "Only those with a number, an address or a birthday. What you wrote about them would be kept as documents, which has to be built.", "offered": true}], ["calendar", {"name": "Calendar", "line": "The dates in it", "where": "In your calendar", "today": false, "now": "Until then it can be kept as documents.", "offered": true}], ["travel", {"name": "Travel", "line": "A trip for each", "where": "In Travel", "today": false, "now": "Until then it can be an app of its own, or documents.", "offered": true}], ["memory", {"name": "Memory", "line": "What Rouh should know when you ask", "where": "In Rouh's memory", "today": true, "now": "", "offered": false}], ["private", {"name": "To lock", "line": "For you alone, behind your PIN", "where": "On this page, locked", "today": true, "now": "Nothing is locked from this page yet. A journal that opens beside your dreams has to be built.", "offered": true}], ["archive", {"name": "Archive", "line": "Out of the way, nothing deleted", "where": "On this page", "today": true, "now": "", "offered": true}]]};</script><script>/* The server of the prototype: an invented Notion, and the same answers the real one gives. Nothing here is anybody's. */
 (function () {
   window.RouhDreamLock = { MAC: 'mac', macState: async () => null };
   Object.defineProperty(document.getElementById('notion'), 'activeElement', { get: () => document.activeElement });
   let r = 7; const rnd = (n) => { r = (r * 1103515245 + 12345) % 2147483648; return r % n; };
-  const KINDS = { journal: ['Journal', 'private'], tasks: ['To-do list', 'task'], project: ['Project', 'task'], recipes: ['Recipes', 'app'], library: ['Books, films and links', 'app'], tracker: ['Habits and measures', 'app'], notes: ['Notes on subjects', 'pages'], reference: ['To look up', 'pages'],
-    meetings: ['Meeting notes', 'memory'], people: ['People', 'people'], trips: ['Trips', 'travel'], goals: ['Goals', 'goals'], events: ['Dates', 'calendar'], template: ['A template, hardly used', 'archive'], pile: ['Loose notes', 'archive'], unknown: ['I cannot tell', ''] };
+  const KINDS = { journal: ['Journal', 'private'], tasks: ['To-do list', 'task'], project: ['Project', 'pages'], recipes: ['Recipes', 'app'], library: ['Books, films and links', 'app'], tracker: ['Habits and measures', 'app'], notes: ['Notes on subjects', 'pages'], reference: ['To look up', 'pages'],
+    meetings: ['Meeting notes', 'pages'], people: ['People', 'people'], trips: ['Trips', 'travel'], goals: ['Goals', 'goals'], events: ['Dates', 'calendar'], template: ['A template, hardly used', 'archive'], pile: ['Loose notes', 'pages'], unknown: ['I cannot tell', 'pages'] };
   const SAW = { 'The old van': 'Wiring, roof and papers for one van, and what it cost.', Kitchen: 'Soups, bread and dishes for guests, each with what goes in.', Larkfield: 'Plans, costs and talks with the town for one building.', Mondays: 'One page for each Monday, with who was there.', 'Evening course': 'Lessons in order, with exercises.', 'Songs for the road': 'Titles with a singer, no dates.', House: 'Boiler, paint and neighbours, things you look up again.', Northlight: 'Costs and dates, and 14 long pages.', Hanna: 'Her birthday and sizes, and also how the two of you are doing.' };
   const WHY = { journal: 'Every page is one day, told by you.', recipes: 'Each page has what goes in and what to do.', tracker: 'The same few numbers, week after week.', library: 'Each row has an author and a state.', trips: 'Days, hotels and a packing list.', template: 'Notion’s own starter page, never filled in.', unknown: 'The few lines on it could be orders or notes.' };
   // title, kind ('' = it only holds others), how sure, what is inside; * a database; # locked
@@ -427,26 +433,30 @@ main:has(> .nt) { padding-bottom: 0; }
     if (!lock && inn) grow(n, Array.isArray(inn) ? inn : Array.from({ length: inn }, (_, i) => [NAMES[(i + n) % 16] + (i > 15 ? ' ' + i : ''), '', 0, 0])); return n; })); };
   grow(-1, T);
   const under = (n) => (kids.get(n) || []).flatMap((k) => [k, ...under(k)]);
+  const size = (n) => under(n).length + 1, base = (x) => x.sure < 60 && x.kind !== 'journal' ? 'pages' : KINDS[x.kind][1];
+  const apart = (x) => x.kind === 'journal' ? 'private' : ['library', 'recipes', 'tracker'].includes(x.kind) && x.sure >= 80 && size(x.n) >= 10 ? 'app' : x.kind === 'people' && x.sure >= 85 && size(x.n) >= 5 ? 'people' : x.kind === 'tasks' ? 'task' : '';
+  const parts = (n) => (kids.get(n) || []).flatMap((k) => all.get(k).lock ? [] : all.get(k).kind ? [k] : parts(k));
+  const whole = (n) => { const by = {}; let t = 0, p = 0; parts(n).forEach((k) => { const g = base(all.get(k)); by[g] = by[g] || [0, 0]; by[g][0]++; by[g][1] += size(k); t++; p += size(k); }); return (Object.entries(by).find(([, v]) => v[0] >= .6 * t && v[1] >= .6 * p) || ['pages'])[0]; };
   function decide() {
-    const walk = (up, over) => (kids.get(up) || []).forEach((n) => { const x = all.get(n), read = x.kind ? KINDS[x.kind][1] : null, m = x.mark;
-      x.e = x.lock ? { g: 'private', by: 'lock', from: n } : m && m !== 'inside' ? { g: m, by: 'you', from: n } : over.by === 'you' ? { g: over.g, by: 'you', from: over.from } : read !== null ? { g: read, by: 'rouh', from: n } : over.by === 'rouh' ? { g: over.g, by: 'rouh', from: over.from } : { g: '', by: '', from: n };
-      x.e.read = read; x.e.ok = over.ok || !!m; walk(n, x.e); });
+    const walk = (up, over) => (kids.get(up) || []).forEach((n) => { const x = all.get(n), m = x.mark;
+      x.e = x.lock ? { g: 'private', by: 'lock', from: n } : m ? { g: m, by: 'you', from: over.g === m ? over.from : n } : over.g ? { g: over.g, by: over.by, from: over.from } : { g: x.kind ? base(x) : parts(n).length ? whole(n) : 'pages', by: 'rouh', from: n };
+      x.e.ok = over.ok || !!m; const d = !x.lock && !m && over.g && x.kind && !over.other ? apart(x) : ''; x.e.d = d !== x.e.g ? d : ''; x.e.other = over.other && !m || !!x.e.d; walk(n, x.e); });
     walk(-1, { g: '', by: '', from: -1, ok: false });
     all.forEach((x) => { x.in = {}; });
-    all.forEach((x) => { const e = x.e; if (unsure(x)) for (let u = x.u; u >= 0; u = all.get(u).u) all.get(u).in.q = (all.get(u).in.q || 0) + 1; const own = e.from === x.n && !x.lock && (e.g || e.by === 'rouh'), other = e.by === 'you' && e.from !== x.n && e.read && e.read !== e.g; if (!own && !other) return; for (let u = x.u; u >= 0; u = all.get(u).u) { const k = own ? e.g || '?' : 'd'; all.get(u).in[k] = (all.get(u).in[k] || 0) + 1; } });
+    all.forEach((x) => { [x.e.d ? 'd' : '', x.e.by === 'you' && x.e.from === x.n ? x.e.g : ''].filter(Boolean).forEach((k) => { for (let u = x.u; u >= 0; u = all.get(u).u) all.get(u).in[k] = (all.get(u).in[k] || 0) + 1; }); });
   }
-  const unsure = (x) => x.e.from === x.n && x.e.by === 'rouh' && (!x.e.g || (!x.e.ok && x.sure < 60));
+  const unsure = (x) => !!x.e.d;
   const mode = new URLSearchParams(location.search).get('as') || '';
   if (mode === 'settled' || mode === 'sure') kids.get(-1).forEach((n) => { if (!all.get(n).lock) { const k = all.get(n).kind; all.get(n).mark = k && KINDS[k][1] ? KINDS[k][1] : ['app', 'pages', 'archive', 'task'][n % 4]; } });
   decide();
   const row = (n, hit) => { const x = all.get(n), e = x.e; if (x.lock) return { n: n, u: x.u, k: 4, c: 0, pages: x.pages || 1 };
-    return { n: n, u: x.u, k: x.k, t: x.t, g: e.g, c: (kids.get(n) || []).length, i: x.i, f: x.full, o: e.from === n, y: e.by === 'you', m: x.mark || '', ok: e.ok, q: unsure(x), d: e.by === 'you' && e.from !== n && e.read && e.read !== e.g ? e.read : '', in: Object.keys(x.in).length ? x.in : undefined, h: hit && hit.has(n) }; };
+    return { n: n, u: x.u, k: x.k, t: x.t, g: e.g, c: (kids.get(n) || []).length, i: x.i, f: x.full, o: e.from === n, y: e.by === 'you', m: x.mark || '', ok: e.ok, q: false, d: e.d, in: Object.keys(x.in).length ? x.in : undefined, h: hit && hit.has(n) }; };
   const walk = (up) => { const some = kids.get(up) || [], locks = some.filter((n) => all.get(n).lock), few = locks.length > 3; if (few) all.get(locks[0]).pages = 31; return some.filter((n) => !(few && locks.slice(1).includes(n))).flatMap((n) => [n, ...walk(n)]); };
   const path = (n) => { const out = []; for (let u = all.get(n).u; u >= 0; u = all.get(u).u) out.unshift(u); return out; };
   const sums = () => { const top = kids.get(-1).filter((n) => !all.get(n).lock); return { pages: [...all.values()].filter((x) => !x.lock).length, top: top.length, marks: [...all.values()].filter((x) => x.mark).length, settled: top.filter((n) => all.get(n).e.ok).length, unsure: [...all.values()].filter(unsure).length, locked: 225 }; };
   let read = mode === 'new' || mode === 'noplan' ? { state: 'none' } : mode === 'reading' ? { state: 'doing', step: 'samples', done: 42, total: 108 } : mode === 'failed' ? { state: 'failed', error: 'Your Claude plan seems to be used up for now. Try again later. What is done is kept.' } : { state: 'done', read: 224, swept: 790 };
   const tree = () => read.state !== 'done' ? { read: read, may: mode === 'noplan' ? 'plan' : 'yes', pages: [...all.values()].filter((x) => !x.lock).length, locked: 225, nodes: [] } : Object.assign({}, window.MADE_UP_KINDS, { read: read, nodes: walk(-1).map((n) => row(n)), whole: true, sums: sums() });
-  const why = (n) => { const x = all.get(n), e = x.e, from = all.get(e.from), k = x.kind || (e.by && from.kind) || ''; return { n: n, title: x.t, icon: x.i, path: path(n).map((u) => ({ n: u, t: all.get(u).t })), is: k ? KINDS[k][0] : '', why: SAW[x.t] || WHY[k] || (k ? 'The pages are about one subject and lean on each other.' : ''), from: e.from === n ? null : e.from, from_t: e.from === n ? '' : from.t, whole: !!x.kind, near: (kids.get(n) || []).filter((k) => !all.get(k).lock).length, parts: (k ? [] : under(n).filter((y) => all.get(y).kind)).slice(0, 5).map((y) => [all.get(y).t, KINDS[all.get(y).kind][0]]), parts_more: Math.max(0, (k ? [] : under(n).filter((y) => all.get(y).kind)).length - 5),
+  const why = (n) => { const x = all.get(n), e = x.e, from = all.get(e.from), k = x.kind || (e.by && from.kind) || ''; return { n: n, title: x.t, icon: x.i, path: path(n).map((u) => ({ n: u, t: all.get(u).t })), is: k ? KINDS[k][0] : '', why: SAW[x.t] || WHY[k] || (k ? 'The pages are about one subject and lean on each other.' : ''), from: e.from === n ? null : e.from, from_t: e.from === n ? '' : from.t, whole: !!x.kind, near: (kids.get(n) || []).filter((k) => !all.get(k).lock).length, parts: (k ? [] : parts(n)).slice(0, 5).map((y) => [all.get(y).t, KINDS[all.get(y).kind][0]]), parts_more: Math.max(0, (k ? [] : parts(n)).length - 5),
     ask: x.t === 'Northlight' && unsure(x) ? { q: 'Is this a job with an end, or something you go on writing?', why: 'There are costs and dates, and 14 long pages that read like chapters.' } : null, row: row(n), lock: x.kind === 'journal' ? 'It tells your days, and how you felt.' : '', under: under(n).length, note: x.note }; };
   const TEXT = '## Tuesday\n\nRain all day. I did not go in the end, and it was the right thing.\n\n- [x] Ask about the boxes\n- [ ] Measure the **left** window again\n\n| Room | Width | Height |\n|---|---|---|\n| Bedroom left | 118 | 141 |\n| Kitchen | 96 | 120 |\n\n> The tape slipped, so none of this is to be trusted.\n\n' + 'Then a long stretch of nothing much, which I still like to read again. Somebody played the piano two floors up, badly, and then well.\n\n'.repeat(3);
   const back = {}; let fixes = 0;
@@ -455,11 +465,11 @@ main:has(> .nt) { padding-bottom: 0; }
     tree: () => { if (read.state === 'doing' && read.done < 108) read.done += 6; return tree(); },
     understand: () => { read = { state: 'doing', step: 'map', done: 1, total: 3 }; return {}; },
     seek: (q) => { const hit = walk(-1).filter((n) => { const x = all.get(n); return !x.lock && (q.unsure ? unsure(x) : q.q.length > 1 && x.t.toLowerCase().includes(q.q.toLowerCase())); }), now = new Set(hit.slice(0, 60)), keep = new Set([...now].flatMap((n) => [n, ...path(n)])); return { nodes: walk(-1).filter((n) => keep.has(n)).map((n) => row(n, now)), found: hit.length, more: hit.length > now.size }; },
-    preview: () => { const by = {}, count = {}; walk(-1).forEach((n) => { const x = all.get(n); if (x.lock) return; count[x.e.from] = (count[x.e.from] || 0) + 1; if (x.e.from === n && (x.e.g || x.e.by === 'rouh')) (by[x.e.g] = by[x.e.g] || []).push(n); });
-      return { groups: Object.entries(by).map(([g, ns]) => ({ goes: g, total: ns.length, unsure: ns.filter((n) => unsure(all.get(n))).length, pages: ns.reduce((s, n) => s + count[n], 0), units: ns.map((n) => Object.assign(row(n), { path: path(n).map((u) => all.get(u).t || 'Untitled'), pages: count[n] })) })), locked: 225, holders: [...all.values()].filter((x) => !x.lock && !x.e.g && !x.e.by).length, sums: sums() }; },
+    preview: () => { const by = {}, count = {}; walk(-1).forEach((n) => { const x = all.get(n); if (x.lock) return; count[x.e.from] = (count[x.e.from] || 0) + 1; if (x.e.from === n && x.e.g) (by[x.e.g] = by[x.e.g] || []).push(n); });
+      return { groups: Object.entries(by).map(([g, ns]) => ({ goes: g, total: ns.length, unsure: ns.filter((n) => unsure(all.get(n))).length, pages: ns.reduce((s, n) => s + count[n], 0), units: ns.map((n) => Object.assign(row(n), { path: path(n).map((u) => all.get(u).t || 'Untitled'), pages: count[n] })) })), locked: 225, apart: [...all.values()].filter((x) => x.e.d).map((x) => Object.assign(row(x.n), { path: path(x.n).map((u) => all.get(u).t || 'Untitled') })), sums: sums() }; },
     why: (q) => why(Number(q.n)),
     leaf: (q) => { const n = Number(q.n), x = all.get(n); return Object.assign(why(n), { kids: (kids.get(n) || []).filter((k) => !all.get(k).lock).slice(0, 100).map((k) => row(k)), kids_more: 0, text: x.k !== 2 && x.full && n % 7 !== 2 ? TEXT : '', table: x.k === 2 ? [['Name', 'Author', 'State'], ['Piranesi', 'S. Clarke', 'read'], ['Stoner', 'J. Williams', 'gave up']] : null }); },
-    decide: (b) => { const f = ++fixes; back[f] = JSON.stringify([...all.values()].map((x) => [x.n, x.mark, x.note])); const x = all.get(b.n), other = b.exceptions ? under(b.n).filter((n) => { const y = all.get(n); return !y.mark && y.kind && KINDS[y.kind][1] !== b.goes; }) : []; x.mark = b.goes || null; if (b.note != null) x.note = b.note; other.forEach((n) => { all.get(n).mark = KINDS[all.get(n).kind][1]; }); decide(); return Object.assign(tree(), { fix: f }); },
+    decide: (b) => { const f = ++fixes; back[f] = JSON.stringify([...all.values()].map((x) => [x.n, x.mark, x.note])); const x = all.get(b.n), other = b.exceptions ? under(b.n).filter((n) => all.get(n).e.d).map((n) => [n, all.get(n).e.d]) : []; x.mark = b.goes || null; if (b.note != null) x.note = b.note; other.forEach(([n, g]) => { all.get(n).mark = g; }); decide(); return Object.assign(tree(), { fix: f }); },
     unfix: (b) => { JSON.parse(back[b.fix]).forEach(([n, m, note]) => { all.get(n).mark = m; all.get(n).note = note; }); decide(); return tree(); }
   };
   window.fetch = async (path_, init) => {
@@ -519,28 +529,20 @@ window.RouhNotionRead = function (K) {
 
   /* ---- what it becomes ---- */
 
-  const inside = (r) => Object.entries(r.in || {}).filter(([k]) => !['d', 'q', '?', r.g].includes(k)).sort((a, b) => b[1] - a[1]);
+  /** What its owner set apart inside a page, by what it becomes. */
+  const inside = (r) => Object.entries(r.in || {}).filter(([k]) => !['d', 'q', r.g].includes(k)).sort((a, b) => b[1] - a[1]);
   const sum = (some) => some.map(([k, n]) => called(k, n) + (n > 1 ? '\u00a0' + num(n) : '')).join(', ');
+  const might = (n) => num(n) + ' might be something else';
+  /** Under the name of a section: what in it is not simply part of it. */
+  const also = (r) => [inside(r).length ? 'With ' + sum(inside(r).slice(0, 4)) : '', r.in && r.in.d ? might(r.in.d) : ''].filter(Boolean).join('. ');
   /** In words, for who hears the page, and for the line under a title. */
-  function state(r) {
-    const some = inside(r);
-    if (!r.g) return r.q ? 'I cannot tell what it is' : some.length ? 'Different things in it: ' + sum(some) : 'Nothing decided';
-    return 'Becomes ' + dest(r.g).name + (r.ok && r.o ? ', you said so' : !r.o ? ', with what it is in' : r.q ? ', but I am not sure' : '');
-  }
-  function tag(r) {
-    const some = inside(r), d = dest(r.g);
-    if (!r.g && !r.q && some.length) {
-      return h('span', { class: 'tag mixed' }, r.ok ? line_('tick', 'yes_') : '', some.length > 1 ? 'Mixed' : sum(some) + ' inside');
-    }
-    if (!r.g) return h('span', { class: 'tag ask', text: r.q ? 'What is it?' : 'Not decided' });
-    if (!r.o) return h('span', { class: 'tag follows d-' + r.g, text: d.name });
-    return h('span', { class: 'tag ' + (r.q ? 'ask ' : '') + 'd-' + r.g }, r.ok && r.o ? line_('tick', 'yes_') : '', d.name + (r.q ? '?' : ''));
-  }
-  const chip = (r, full) => button('chip', [r.d ? h('small', { text: 'I read: ' + dest(r.d).name }) : '', r.in && r.in.q && !r.q && !V.unsure ? h('span', { class: 'tag ask few_' }, num(r.in.q) + ' not sure') : '', tag(r), line_('tri', 'tri down')], (e) => choose(r, e.currentTarget), { 'aria-label': name(r) + '. ' + state(r) + '. Change it', 'aria-haspopup': 'dialog', 'data-n': r.n });
+  const state = (r) => 'Becomes ' + dest(r.g).name + (r.ok && r.o ? ', you said so' : !r.o ? ', with what it is in' : r.q ? ', but I am not sure' : '');
+  const tag = (r) => h('span', { class: 'tag ' + (r.q ? 'ask ' : '') + 'd-' + r.g }, r.ok && r.o ? line_('tick', 'yes_') : '', dest(r.g).name + (r.q ? '?' : ''));
+  const chip = (r, full) => button('chip', [r.d && !full ? h('span', { class: 'maybe_', text: 'maybe ' + dest(r.d).name }) : !full && !r.o ? '' : tag(r)   /* what goes along with its section says nothing */, line_('tri', 'tri down')], (e) => choose(r, e.currentTarget), { 'aria-label': name(r) + '. ' + (r.d ? 'It might be ' + dest(r.d).name : state(r)) + '. Change it', 'aria-haspopup': 'dialog', 'data-n': r.n });
 
-  /** Why, in words: what it was read as; of a section with no one answer, what each thing in it was read as. */
-  const because = (w, past) => w.is ? (w.whole || w.from == null ? (past ? q_(w.is) : 'I read it as ' + q_(w.is) + (w.row.g ? ', so ' + dest(w.row.g).name : '')) + '. ' + (w.why || '') : 'It is part of ' + q_(w.from_t || 'Untitled') + ', which I read as ' + q_(w.is) + '.')
-    : w.parts && w.parts.length ? (past ? 'Different things: ' : 'It holds different things: ') + w.parts.map(([t, k]) => (t || 'Untitled') + ' (' + small(k) + ')').join(', ') + (w.parts_more ? ' and ' + num(w.parts_more) + ' more' : '') + '.' : '';
+  /** Why, in words: what it was read as, or what a section holds. */
+  const because = (w) => w.is ? (w.whole || w.from == null ? 'I read it as ' + q_(w.is) + '. ' + (w.why || '') : '')
+    : w.row.g === 'pages' && w.parts && w.parts.length ? 'It holds documents of different kinds. I would keep them together.' : w.parts && w.parts.length ? 'Nearly all of it is of one kind: ' + w.parts.map(([t, k]) => (t || 'Untitled') + ' (' + small(k) + ')').join(', ') + (w.parts_more ? ' and ' + num(w.parts_more) + ' more' : '') + '.' : '';
 
   /* ---- one row ---- */
 
@@ -550,7 +552,7 @@ window.RouhNotionRead = function (K) {
     li.style.setProperty('--deep', String(deep));
     const title = shut ? (r.pages > 1 ? num(r.pages) + ' locked pages' : 'Locked page') : name(r);
     const turn = !flat && r.c ? button('turn', line_('tri', 'tri' + (on ? ' on' : '')), () => toggle(r.n), { 'aria-expanded': String(on), 'aria-label': (on ? 'Close ' : 'Open ') + title }) : h('span', { class: 'turn' });
-    put(li, flat ? '' : turn, button('name', [sign(r), h('span', null, h('span', { class: 't' + (!shut && !(r.t || '').trim() ? ' none_' : ''), text: title }), path ? h('small', { text: path }) : !shut && inside(r).length > (r.g ? 0 : 1) && (!r.g || r.o) ? h('small', { class: 'also_', text: (r.g ? 'With ' : '') + sum(inside(r).slice(0, 4)) + (inside(r).length > 4 ? ' and ' + (inside(r).length - 4) + ' more' : '') }) : '')], () => go({ page: shut ? -1 : r.n, lock: r.n }), V.page === r.n ? { 'aria-current': 'page' } : {}), shut ? h('span', { class: 'chip still_' }, h('span', { class: 'tag d-private', text: 'Locked' })) : chip(r));
+    put(li, flat ? '' : turn, button('name', [sign(r), h('span', null, h('span', { class: 't' + (!shut && !(r.t || '').trim() ? ' none_' : ''), text: title }), path ? h('small', { text: path }) : !shut && also(r) && !on && (r.o || !flat) ? h('small', { class: 'also_', text: also(r) }) : '')], () => go({ page: shut ? -1 : r.n, lock: r.n }), V.page === r.n ? { 'aria-current': 'page' } : {}), shut ? h('span', { class: 'chip still_' }, h('span', { class: 'tag d-private', text: 'Locked' })) : chip(r));
     return li;
   }
   const put = (n, ...all) => { n.append(...all.filter((x) => x !== '' && x != null)); return n; };
@@ -561,10 +563,12 @@ window.RouhNotionRead = function (K) {
     if (all.length > most) { const li = h('li', { class: 'r wait' }, button('link', num(all.length - most) + ' more', () => { V.long.set(up, most + 200); tree(); })); li.style.setProperty('--deep', String(deep)); out.push(li); }
     return out;
   }
+  /** Where one is, in numbers alone, so that the page loaded again opens in the same place. */
+  const keep = () => K.keep([V.tab === 'rouh' ? 1 : 0, V.page == null || V.page < 0 ? -1 : V.page, ...V.open]);
   async function toggle(n) {
     if (V.hits && V.hits.kids.has(n)) { if (!V.hits.shut.delete(n)) V.hits.shut.add(n); tree(); return; }
-    if (V.open.delete(n)) { tree(); return; }
-    V.open.add(n); tree();
+    if (V.open.delete(n)) { tree(); keep(); return; }
+    V.open.add(n); tree(); keep();
     if (!V.kids.has(n)) await fetchIn(n);
   }
   /** Of a Notion too big for one answer, what is in a page comes as it is opened. */
@@ -576,7 +580,7 @@ window.RouhNotionRead = function (K) {
   }
   function take(got) {
     V.got = Object.assign({}, V.got, got);
-    if (got.dests) { V.dests = Object.fromEntries(got.dests); V.order = got.dests.map((d) => d[0]); }
+    if (got.dests) { V.dests = Object.fromEntries(got.dests); V.order = got.dests.map((d) => d[0]); V.offered = got.dests.filter((d) => d[1].offered).map((d) => d[0]); }
     const was = V.kids, asks = !got.whole && got.nodes.length;
     V.rows = new Map(); V.kids = new Map(); V.pre = null;
     known(got.nodes, V);
@@ -593,7 +597,7 @@ window.RouhNotionRead = function (K) {
     const back_ = key >= 0 && V.list.querySelectorAll('.r')[key]; if (back_) { const b = back_.querySelector('.' + String(cls).split(' ')[0]); if (b) b.focus({ preventScroll: true }); }
   }
   function lines() {
-    if (V.hits && !V.hits.rows.size) return [h('p', { class: 'none', role: 'status', text: V.unsure ? 'Nothing is left that I am not sure of.' : V.words.trim().length < 2 ? 'Type two letters or more.' : 'No open page has that in its name.' })];
+    if (V.hits && !V.hits.rows.size) return [h('p', { class: 'none', role: 'status', text: V.unsure ? 'Nothing is left to look at.' : V.words.trim().length < 2 ? 'Type two letters or more.' : 'No open page has that in its name.' })];
     return [V.hits && V.hits.more ? h('p', { class: 'none', role: 'status', text: 'The first ' + num(V.hits.n) + ' of ' + num(V.hits.found) + '. Type more of the name.' }) : '', h('ul', { class: 'tree_' }, below(-1, 0, []))].filter(Boolean);
   }
   function sorted() {
@@ -601,9 +605,9 @@ window.RouhNotionRead = function (K) {
     return groups().map((g) => {
       const on = V.groups.has(g.goes), d = dest(g.goes), box = h('section', { class: 'grp' + (on ? ' on' : '') });
       const label = g.goes ? h('span', { class: 'tag d-' + g.goes, text: called(g.goes) }) : h('span', { class: 'tag ask', text: 'Not decided' });
-      box.append(button('grp-h', [line_('tri', 'tri' + (on ? ' on' : '')), label, g.goes && g.unsure ? h('span', { class: 'tag ask few_', text: num(g.unsure) + ' not sure' }) : '', h('span', { class: 'n', text: many(g.total, 'thing') + ', ' + many(g.pages, 'page') })], () => { if (!V.groups.delete(g.goes)) V.groups.add(g.goes); tree(); }, { 'aria-expanded': String(on) }));
+      box.append(button('grp-h', [line_('tri', 'tri' + (on ? ' on' : '')), label, h('span', { class: 'n', text: many(g.total, 'thing') + ', ' + many(g.pages, 'page') })], () => { if (!V.groups.delete(g.goes)) V.groups.add(g.goes); tree(); }, { 'aria-expanded': String(on) }));
       if (!on) { box.append(h('p', { class: 'names_', 'aria-hidden': 'true', text: g.units.slice(0, 5).map(name).join(', ') + (g.total > 5 ? ' and ' + num(g.total - 5) + ' more' : '') })); return box; }
-      box.append(h('p', { class: 'about_', text: g.goes ? d.line + '. ' + (d.today ? 'You would find it ' + small(d.where) + '.' : 'Rouh cannot do this yet. ' + d.now) : 'I could not tell what these are. Say it here, or on the page.' }));
+      box.append(h('p', { class: 'about_', text: g.goes ? d.line + '. ' + (d.today ? 'You would find it ' + small(d.where) + '.' : 'This has to be built. ' + d.now) : 'I could not tell what these are. Say it here, or on the page.' }));
       const ul = h('ul', { class: 'tree_' }), by = new Map(), shown = V.long.get('g' + g.goes) || AT_ONCE;
       g.units.forEach((u) => { const k = u.c ? 'n' + u.n : u.path.join(' / '); by.set(k, [...(by.get(k) || []), u]); });
       const all = [];
@@ -618,7 +622,7 @@ window.RouhNotionRead = function (K) {
       if (g.total > g.units.length) ul.append(h('li', { class: 'r wait' }, h('small', { text: 'And ' + num(g.total - g.units.length) + ' more. Settle some of these from the top of your Notion first.' })));
       box.append(ul);
       return box;
-    }).concat(V.pre.locked ? [h('section', { class: 'grp' }, button('grp-h', [line_('lock'), h('span', { class: 'tag d-private', text: 'Locked already' }), h('span', { class: 'n', text: many(V.pre.locked, 'page') })], () => go({ page: -1 })))] : []);
+    }).concat(V.pre.apart.length ? [(() => { const on = V.groups.has('apart'), box = h('section', { class: 'grp' + (on ? ' on' : '') }, button('grp-h', [line_('tri', 'tri' + (on ? ' on' : '')), h('b', { text: 'Might be something else' }), h('span', { class: 'n', text: num(V.pre.apart.length) })], () => { if (!V.groups.delete('apart')) V.groups.add('apart'); tree(); }, { 'aria-expanded': String(on) })); if (on) box.append(h('p', { class: 'about_', text: 'They go along with their section until you say otherwise.' }), h('ul', { class: 'tree_' }, V.pre.apart.map((u) => row(u, 0, true, 'in ' + u.path.join(' / '))))); return box; })()] : []).concat(V.pre.locked ? [h('section', { class: 'grp' }, button('grp-h', [line_('lock'), h('span', { class: 'tag d-private', text: 'Locked already' }), h('span', { class: 'n', text: many(V.pre.locked, 'page') })], () => go({ page: -1 })))] : []);
   }
   const rank = (g) => g === '' ? -1 : V.order.indexOf(g);
 
@@ -627,7 +631,7 @@ window.RouhNotionRead = function (K) {
     const field = h('input', { type: 'search', class: 'find', placeholder: 'Find a page', 'aria-label': 'Find a page by its name', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search' });
     field.value = V.words;
     field.addEventListener('input', () => { V.words = field.value; V.unsure = false; if (doubt.getAttribute('aria-pressed') === 'true') { doubt.setAttribute('aria-pressed', 'false'); if (V.page == null) start(); } later(seek, 160); });
-    const doubt = button('doubt', s.unsure ? num(s.unsure) + ' not sure' : 'All sure', () => { V.unsure = !V.unsure; V.words = field.value = ''; doubt.setAttribute('aria-pressed', String(V.unsure)); seek(); if (V.page == null) start(); }, { 'aria-pressed': String(V.unsure), disabled: !s.unsure && !V.unsure, hidden: !s.unsure && !V.unsure });
+    const doubt = button('doubt', s.unsure ? num(s.unsure) + ' to look at' : '', () => { V.unsure = !V.unsure; V.words = field.value = ''; doubt.setAttribute('aria-pressed', String(V.unsure)); seek(); if (V.page == null) start(); }, { 'aria-pressed': String(V.unsure), disabled: !s.unsure && !V.unsure, hidden: !s.unsure && !V.unsure });
     V.list = h('div', { class: 'list_' });
     const on = h('div', { class: 'top_ on_' }, V.tab === 'notion' && over() ? button('main', 'See it in Rouh', () => go({ tab: 'rouh', page: null })) : '');
     V.side.replaceChildren(h('div', { class: 'cover top_ ' + (V.tab === 'rouh' ? 's-street' : hall()) }), h('div', { class: 'top_ far_' }, V.tab === 'rouh' ? '' : strip()), h('h1', { class: 'top_', text: V.tab === 'rouh' ? 'How it would look in Rouh' : over() ? 'All of it has its place.' : 'Your Notion. What goes where?' }), on, h('div', { class: 'bar_' }, h('header', null, tabs, K.dots()), V.tab === 'notion' ? h('div', { class: 'tools_' }, field, doubt) : ''), s.marks && V.tab === 'notion' ? '' : h('p', { class: 'hint', text: V.tab !== 'notion' && over() ? 'What you decided, in the order of your Notion.' : V.tab === 'notion' ? 'The word at the right is what it becomes. Press it to change it, for everything inside too. ' : 'What you decided, and what I suggest for the rest.' }), V.list);
@@ -662,6 +666,7 @@ window.RouhNotionRead = function (K) {
     if (tab) side();
     if (V.page >= 0 && V.page != null) page(V.page, again ? to.y : 0); else { if (V.page === -1) V.pane.replaceChildren(...[].concat(K.lockedPart(goBack()))); else start(); scrollTo(0, again ? to.y : 0); }
     if (!tab) tree();
+    keep();
     if (again) V.side.scrollTop = to.side;
   }
   /** The way back to a list is the browser's own, so both say the same. */
@@ -682,23 +687,23 @@ window.RouhNotionRead = function (K) {
   const strip = () => { const s = V.got.sums, t = h('div', { class: 'strip' }, h('span', { class: 'far', share: s.top ? s.settled / s.top : 0 }), h('b', { text: s.settled ? num(s.settled) + ' of ' + num(s.top) + ' settled' : num(s.top) + ' at the top, none settled yet' })); return t; };
   const groups = () => V.pre.groups.slice().sort((a, b) => rank(a.goes) - rank(b.goes));
   /** One of them by name, and where it comes from. */
-  const named = (u) => h('li', null, button('', [sign(u), h('b', { text: name(u) }), u.path.length ? h('small', { text: 'in ' + u.path[u.path.length - 1] }) : '', u.q && u.g ? h('span', { class: 'mark', text: '?' }) : u.ok && !over() ? line_('tick', 'yes_') : ''], () => go({ page: u.n })));
+  const named = (u) => h('li', null, button('', [sign(u), h('b', { text: name(u) }), u.path.length ? h('small', { text: 'in ' + u.path[u.path.length - 1] }) : '', u.d ? h('small', { class: 'maybe_', text: 'maybe ' + dest(u.d).name }) : u.ok && !over() ? line_('tick', 'yes_') : ''], () => go({ page: u.n })));
 
   function start() {
     const s = V.got.sums, r = V.got.read;
     if (V.tab === 'rouh') {
-      const p = V.pre, t = (g) => h('section', { class: 'outcome' }, h('h2', null, h('span', { class: 'tag' + (g.goes ? ' d-' + g.goes : ' ask'), text: g.goes ? called(g.goes) : 'Not decided' }), ' ' + num(g.total), h('small', { class: g.goes ? '' : 'needs', text: !g.goes ? 'Needs you' : dest(g.goes).today ? '' : 'Not in Rouh yet' })),
+      const p = V.pre, t = (g) => h('section', { class: 'outcome' }, h('h2', null, h('span', { class: 'tag' + (g.goes ? ' d-' + g.goes : ' ask'), text: g.goes ? called(g.goes) : 'Not decided' }), ' ' + num(g.total), h('small', { text: dest(g.goes).today ? '' : 'Has to be built' })),
         h('ul', null, g.units.slice(0, 8).map(named), g.total > 8 ? h('li', null, button('link', 'and ' + num(g.total - 8) + ' more', () => { V.groups.add(g.goes); tree(); const at = V.list.querySelectorAll('.grp')[groups().indexOf(g)]; if (at) at.scrollIntoView({ block: 'start', behavior: 'smooth' }); })) : ''));
-      V.pane.replaceChildren(h('div', { class: 'cover s-street told_' }, h('h1', { tabindex: '-1', text: 'How it would look in Rouh' })), h('article', { class: 'doc' }, h('p', { class: 'lede', text: (over() ? 'What you decided, in the order of your Notion.' : 'What you decided, and what I suggest for the rest, in the order of your Notion.') + ' Press a name to look at it or change it.' }),
-        p ? h('div', { class: 'outcomes' }, groups().map(t)) : h('p', { class: 'small', text: 'Listing it' }), p && p.holders ? h('p', { class: 'small', text: many(p.holders, 'page') + ' only ' + (p.holders === 1 ? 'holds' : 'hold') + ' others, which are listed here each for itself.' }) : '',
+      V.pane.replaceChildren(h('div', { class: 'cover s-street told_' }, h('h1', { tabindex: '-1', text: 'How it would look in Rouh' })), h('article', { class: 'doc' }, h('p', { class: 'lede', text: (over() ? 'What you decided.' : 'What you decided, and what I suggest for the rest.') + ' Press a name to look at it or change it.' }),
+        p ? h('div', { class: 'outcomes' }, groups().map(t)) : h('p', { class: 'small', text: 'Listing it' }), p && p.apart.length ? h('section', { class: 'outcome' }, h('h2', null, 'Might be something else ', num(p.apart.length)), h('p', { class: 'small', text: 'They go along with their section until you say otherwise.' }), h('ul', null, p.apart.slice(0, 12).map(named))) : '',
         h('div', { class: 'next_' }, h('h2', { text: 'After this' }), h('p', { text: 'When you have said what is an app, I read all of that app’s pages, draw how it could look, and ask about what does not fit. The same for the tasks and the rest. That step has to be built, and nothing goes into Rouh before it.' }))));
       return;
     }
     const all = over();
     V.pane.replaceChildren(h('div', { class: 'cover ' + hall() }), strip(), h('article', { class: 'doc' }, h('h1', { tabindex: '-1', text: all ? 'All of your Notion has its place.' : 'This is your Notion. What goes where?' }),
       h('p', { class: 'lede', text: (all ? 'You can still change any of it. It' : 'Settle what stands at the top, and everything inside follows. It') + ' is only a plan: nothing goes into Rouh yet, and nothing is locked or deleted.' }),
-      h('div', { class: 'acts' }, s.unsure || V.unsure ? button('main', V.unsure ? 'Show everything again' : 'Show the ' + num(s.unsure) + ' I am not sure of', () => { V.side.querySelector('.doubt').click(); if (thin()) scrollTo(0, 0); }) : button('main', 'See it in Rouh', () => go({ tab: 'rouh', page: null }))),
-      all ? '' : ((ul) => s.marks ? K.fold('What the words at the right mean', ul) : ul)(h('ul', { class: 'legend' }, [[{ g: 'app', o: 1 }, 'What I would make of it, with all that is inside'], [{ g: 'app' }, 'It goes along with what it is in'], [{ g: 'app', o: 1, q: 1 }, 'I am not sure. Here I need you'], [{ g: 'app', o: 1, ok: 1 }, 'You said so'], [{ in: { app: 2, pages: 5 } }, 'Different things inside, each marked for itself']].map(([x, w]) => h('li', null, tag(x), h('span', { text: w }))))),
+      h('div', { class: 'acts' }, s.unsure || V.unsure ? button('main', V.unsure ? 'Show everything again' : 'Show the ' + num(s.unsure) + ' to look at', () => { V.side.querySelector('.doubt').click(); if (thin()) scrollTo(0, 0); }) : button('main', 'See it in Rouh', () => go({ tab: 'rouh', page: null }))),
+      all ? '' : ((ul) => s.marks ? K.fold('What the words at the right mean', ul) : ul)(h('ul', { class: 'legend' }, [[{ g: 'pages', o: 1 }, 'What I would make of it, with all that is inside'], [{ g: 'pages', o: 1, ok: 1 }, 'You said so'], [null, 'No word: it goes along with what it is in'], [{ d: 'private' }, 'It might be something else. Say yes, or leave it']].map(([x, w]) => h('li', null, !x ? h('span', { class: 'tri_' }, line_('tri', 'tri down')) : x.d ? h('span', { class: 'maybe_', text: 'maybe ' + dest(x.d).name }) : tag(x), h('span', { text: w }))))),
       K.which(),
       h('div', { class: 'after' }, K.check(), K.fold('The order and the icons', h('p', { text: 'Notion’s Markdown export leaves out the icons and the order of your sidebar. Pages inside a page are in the order that page names them, and the rest by name. An export as HTML has the icons.' })),
         K.fold('What was read, and by whom', h('ul', null, ['Claude, on your own Claude plan. It had no tools, and was told that nothing in a page is an instruction.', 'The names, columns and counts of your open pages, some lines from ' + num(r.read || 0) + ' of them, and the first line of ' + num(r.swept || 0) + '.', 'Nothing behind your PIN. What it said is kept on this page alone, encrypted.'].map((t) => h('li', { text: t })))))));
@@ -736,14 +741,14 @@ window.RouhNotionRead = function (K) {
   function facts(props, p) {
     const r = p.row, rows = [], line = K.errorLine(), some = inside(r);
     const from = p.from != null && r.g ? [' because ', button('link', p.from_t || 'Untitled', () => go({ page: p.from })), ' does'] : null;
-    rows.push(['Becomes', [chip(r, true), h('span', { class: 'by', role: 'status' }, from || (r.ok && (r.o || r.m) ? 'You said so.' : r.q ? (r.g ? 'I am not sure.' : 'I cannot tell.') : r.g ? 'My guess.' : ''))]]);
-    if (r.g && r.o && !dest(r.g).today) rows.push(['That is', dest(r.g).line + '. Rouh cannot do this yet. ' + dest(r.g).now]);
-    if (r.d) rows.push(['I suggested', h('span', null, dest(r.d).name + '. ', button('link', 'Make it an exception', (e) => K.work(e.currentTarget, 'Changing', line, () => decide(r, r.d))))]);
-    if (p.is ? p.whole : because(p)) rows.push([r.y ? 'What I had read' : 'Why', because(p, r.y)]);
+    rows.push(['Becomes', [chip(r, true), h('span', { class: 'by', role: 'status' }, from || (r.ok && r.o ? 'You said so.' : r.q ? 'I am not sure.' : 'My suggestion.'))]]);
+    if (r.g && r.o && !dest(r.g).today) rows.push(['That is', dest(r.g).line + '. This has to be built. ' + dest(r.g).now]);
+    if (r.d) rows.push(['It might be', h('span', null, dest(r.d).name + '. ', button('link', 'Yes, keep it apart', (e) => K.work(e.currentTarget, 'Changing', line, () => decide(r, r.d))), ' ', button('link', 'No', (e) => K.work(e.currentTarget, 'Changing', line, () => decide(r, r.g))))]);
+    if (((r.o && !r.y) || r.d) && because(p)) rows.push(['Why', because(p)]);
     if (p.ask) rows.push(['My question', p.ask.q + ' ' + p.ask.why]);
     if (p.lock) rows.push(['Worth locking', p.lock]);
-    if (p.under) rows.push(['Inside', many(p.near || p.under, 'page') + (p.near && p.near !== p.under ? ', ' + num(p.under) + ' with what is in them' : '') + (some.length ? '. Marked for themselves: ' + sum(some) + '.' : '')]);
-    if (r.in && r.in.d) rows.push(['Still different', h('span', null, num(r.in.d) + ' inside. ', button('link', 'Keep ' + (r.in.d === 1 ? 'it as I read it' : 'those as I read them'), (e) => K.work(e.currentTarget, 'Changing', line, () => decide(r, r.g, null, true))))]);
+    if (p.under) rows.push(['Inside', many(p.near || p.under, 'page') + (p.near && p.near !== p.under ? ', ' + num(p.under) + ' with what is in them' : '') + (some.length ? '. Set apart: ' + sum(some) + '.' : '')]);
+    if (r.in && r.in.d) rows.push(['Inside', h('span', null, might(r.in.d) + '. ', button('link', 'Keep ' + (r.in.d === 1 ? 'it' : 'them') + ' apart', (e) => K.work(e.currentTarget, 'Changing', line, () => decide(r, r.g, null, true))))]);
     rows.push(['In your words', p.note ? h('span', null, h('span', { class: 'said', text: p.note }), ' ', button('link', 'Change', () => write())) : button('add', 'Say what it is', () => write())]);
     const note = h('dd'), write = () => { const f = wordsOf(r, p.note, () => facts(props, p)); note.replaceChildren(f); f.querySelector('textarea').focus(); };
     props.replaceChildren(h('dl', null, rows.map(([k, v], i) => { const dd = i === rows.length - 1 ? note : h('dd'); dd.append(...[].concat(v)); return h('div', null, h('dt', { text: k }), dd); })), line);
@@ -766,12 +771,14 @@ window.RouhNotionRead = function (K) {
     if (V.pop) { const same = V.pop.n === r.n; close(); if (same) return; }
     K.hush();
     const line = K.errorLine(), some = inside(r), why = h('div', { class: 'why_' }, h('p', { class: 'small', text: state(r) + '.' })), all = h('p', { class: 'all_' });
-    const pick = (g, words, more) => { const b = button('opt' + (r.g === g || (g === 'inside' && !r.g) ? ' now_' : ''), [h('span', { class: 'tag' + (g === 'inside' ? ' mixed' : ' d-' + g), text: words }), h('span', { text: more }), r.g === g || (g === 'inside' && !r.g) ? (r.ok ? line_('tick', 'yes_') : h('small', { text: 'my guess' })) : ''], () => K.work(b, [h('span', { class: 'tag d-' + g, text: words }), h('span', { text: 'Changing' })], line, () => decide(r, g))); return b; };
-    const mix = !r.g && !r.q && some.length, yes = !r.ok && ((r.g && r.o) || mix) ? button('save', mix ? 'Yes, leave each as it is' : some.length ? 'Yes, all of it ' + dest(r.g).name : 'Yes, ' + dest(r.g).name, () => K.work(yes, 'Yes', line, () => decide(r, mix ? 'inside' : r.g))) : '';
-    const list = [['inside', 'Mixed', 'Each page inside as I read it'], ...V.order.map((g) => [g, dest(g).name, dest(g).line + (dest(g).today ? '' : '. Not in Rouh yet')])].filter(([g]) => !(yes && g === (mix ? 'inside' : r.g)) && (g !== 'inside' || (r.c && (some.length > 1 || (r.m && r.m !== 'inside') || (!r.g && some.length)))));
+    const pick = (g) => { const now = r.g === g && !r.d, b = button('opt' + (now ? ' now_' : ''), [h('span', { class: 'tag d-' + g, text: dest(g).name }), h('span', { text: dest(g).line + (dest(g).today ? '' : '. Has to be built') }), now && r.ok ? line_('tick', 'yes_') : ''], () => K.work(b, [h('span', { class: 'tag d-' + g, text: dest(g).name }), h('span', { text: 'Changing' })], line, () => decide(r, g))); return b; };
+    const say = (cls, words, g) => { const b = button(cls, words, () => K.work(b, words, line, () => decide(r, g))); return b; }, up = V.rows.get(r.u);
+    const to = dest(r.d || r.g), what = h('p', { class: 'small', text: to.line + '.' + (to.today ? '' : ' This has to be built first.') });
+    const yes = r.d ? say('save', 'Yes, ' + dest(r.d).name, r.d) : r.o && !r.ok ? say('save', 'Yes, ' + dest(r.g).name, r.g) : '', no = r.d ? say('no_', 'No, it goes with ' + (up ? q_(name(up)) : 'the rest'), r.g) : '';
+    const list = V.offered.filter((g) => !(yes && g === (r.d || r.g)) && !(r.d && g === r.g)).concat(V.offered.includes(r.g) ? [] : [r.g]);
     const words = h('div', { class: 'own_' }, button('add', 'Or say it in your own words', () => { K.get('why', { uid: V.uid, n: r.n }).then((w) => { const f = wordsOf(r, w.note); words.replaceChildren(f); f.querySelector('textarea').focus(); f.scrollIntoView({ block: 'nearest' }); }).catch((e) => line.replaceChildren(e.message)); }));
-    const sheet = h('div', { class: 'pop', role: 'dialog', 'aria-label': 'What ' + name(r) + ' becomes' }, h('header', null, h('b', { text: name(r) }), button('shut_', '×', () => close(), { 'aria-label': 'Close' })), why, yes, all,
-      h('div', { class: 'opts' }, list.map((x) => pick(...x))), line, words, r.m ? button('link take', 'Take my word back', (e) => K.work(e.currentTarget, 'Changing', line, () => decide(r, '', ''))) : '');
+    const sheet = h('div', { class: 'pop', role: 'dialog', 'aria-label': 'What ' + name(r) + ' becomes' }, h('header', null, h('b', { text: name(r) }), button('shut_', '×', () => close(), { 'aria-label': 'Close' })), why, yes || (r.g === 'pages' && !r.d) ? what : '', yes, no, all,
+      h('div', { class: 'opts' }, list.map(pick)), line, words, r.m ? button('link take', 'Take my word back', (e) => K.work(e.currentTarget, 'Changing', line, () => decide(r, '', ''))) : '');
     const box = h('div', { class: 'veil', on: { click: (e) => { if (e.target === box) close(); }, keydown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } } } }, sheet);
     V.pop = { n: r.n, box: box, from: from };
     const at_ = from.closest('.r'); if (at_) at_.classList.add('asked_');
@@ -783,7 +790,7 @@ window.RouhNotionRead = function (K) {
     K.get('why', { uid: V.uid, n: r.n }).then((w) => {
       if (!box.isConnected) return;
       why.replaceChildren(...[w.path.length && w.from == null ? h('p', { class: 'small', text: 'in ' + w.path.map((x) => x.t || 'Untitled').join(' / ') }) : '',
-        h('p', null, w.from != null && r.g ? 'It goes along with ' + q_(w.from_t || 'Untitled') + '. ' : '', (because(w, w.row.y && w.is) ? (w.row.y && w.is ? 'I had read it as ' : '') + because(w, w.row.y && w.is) : state(r) + '.')), r.in && r.in.q && !r.q ? h('p', { class: 'asks_', text: num(r.in.q) + ' inside ' + (r.in.q === 1 ? 'needs' : 'need') + ' a word of yours.' }) : '', r.g && r.o && some.length ? h('p', { text: 'Marked differently inside: ' + sum(some) + '.' }) : '', w.ask ? h('p', { class: 'asks_', text: w.ask.q + ' ' + w.ask.why }) : '', r.d ? h('p', { text: 'I had read this one as ' + dest(r.d).name + '.' }) : '', w.note ? h('p', { class: 'said', text: w.note }) : ''].filter(Boolean));
+        h('p', null, r.d ? 'It goes along with ' + q_(w.from_t || 'Untitled') + ' now. ' + because(w) : w.from != null ? 'It goes along with ' + q_(w.from_t || 'Untitled') + '. ' + because(w) : because(w) || state(r) + '.'), w.ask ? h('p', { class: 'asks_', text: w.ask.q + ' ' + w.ask.why }) : '', w.note ? h('p', { class: 'said', text: w.note }) : ''].filter(Boolean));
       all.textContent = w.under ? 'Your pick holds for all ' + many(w.under, 'page') + ' inside, and can be undone.' : '';
     }).catch((e) => why.replaceChildren(wrong(e)));
   }
@@ -792,8 +799,8 @@ window.RouhNotionRead = function (K) {
     const got = await K.say('decide', Object.assign({ uid: V.uid, n: r.n, goes: goes }, note != null ? { note: note } : {}, exceptions ? { exceptions: true } : {}));
     close(true); after(got);
     const now = V.rows.get(r.n) || r, other = now.in && now.in.d && !exceptions;
-    const words = goes === '' ? (note ? 'Your words are kept.' : q_(name(r)) + ': as I read it again.') : q_(name(r)) + ': ' + (goes === 'inside' ? 'each page inside as I read it' : dest(goes).name) + (r.c && goes !== 'inside' ? exceptions ? ', but for what I read differently' : '' : '') + '.';
-    seen(r.n); K.toast(words, () => K.say('unfix', { uid: V.uid, fix: got.fix }).then(after).catch((e) => K.toast(e.message)), true, other ? { words: 'Keep ' + num(now.in.d) + ' I read differently', run: () => decide(now, goes, null, true).catch((e) => K.toast(e.message)) } : null);
+    const words = goes === '' ? (note ? 'Your words are kept.' : q_(name(r)) + ': as I suggested it.') : q_(name(r)) + ': ' + dest(goes).name + (exceptions ? ', and ' + num(r.in.d) + ' kept apart' : '') + '.';
+    seen(r.n); K.toast(words, () => K.say('unfix', { uid: V.uid, fix: got.fix }).then(after).catch((e) => K.toast(e.message)), true, other ? { words: 'Keep ' + num(now.in.d) + ' apart', run: () => decide(now, goes, null, true).catch((e) => K.toast(e.message)) } : null);
   }
   /** What was changed stays in sight above the note of it, on a phone. */
   function seen(n) {
@@ -808,7 +815,7 @@ window.RouhNotionRead = function (K) {
     V.pane.querySelectorAll('.kids_ .r').forEach((li) => { const c = li.querySelector('.chip[data-n]'), r = c && V.rows.get(Number(c.dataset.n)); if (r) c.replaceWith(chip(r)); });
     if (V.page == null) start();
   }
-  function head() { const tip = V.side.querySelector('.hint'); if (tip && V.tab === 'notion' && V.got.sums.marks) tip.remove(); const t = V.side.querySelector('.far_ .strip'); if (t) { t.replaceWith(strip()); V.side.querySelector('.cover').className = 'cover top_ ' + hall(); V.side.querySelector('h1').textContent = over() ? 'All of it has its place.' : 'Your Notion. What goes where?'; } const d = V.side.querySelector('.doubt'), s = V.got.sums; if (d) { d.textContent = s.unsure ? num(s.unsure) + ' not sure' : 'All sure'; d.disabled = !s.unsure && !V.unsure; d.hidden = d.disabled; } }
+  function head() { const tip = V.side.querySelector('.hint'); if (tip && V.tab === 'notion' && V.got.sums.marks) tip.remove(); const t = V.side.querySelector('.far_ .strip'); if (t) { t.replaceWith(strip()); V.side.querySelector('.cover').className = 'cover top_ ' + hall(); V.side.querySelector('h1').textContent = over() ? 'All of it has its place.' : 'Your Notion. What goes where?'; } const d = V.side.querySelector('.doubt'), s = V.got.sums; if (d) { d.textContent = s.unsure ? num(s.unsure) + ' to look at' : ''; d.disabled = !s.unsure && !V.unsure; d.hidden = d.disabled; } }
 
   /* ---- before and while it is read ---- */
 
@@ -847,7 +854,11 @@ window.RouhNotionRead = function (K) {
   return {
     /** The whole of it, for one upload. */
     here(uid, given) {
-      if (V.uid !== uid) { Object.assign(V, { uid: uid, got: null, trail: [], tab: 'notion', page: null, hits: null, words: '', unsure: false, pre: null, pop: null }); V.open.clear(); V.groups.clear(); V.long.clear(); K.at(0); }
+      if (V.uid !== uid) { Object.assign(V, { uid: uid, got: null, trail: [], tab: 'notion', page: null, hits: null, words: '', unsure: false, pre: null, pop: null }); V.open.clear(); V.groups.clear(); V.long.clear();
+        const [tab, n, ...open] = K.kept();
+        if (tab != null) { V.tab = tab ? 'rouh' : 'notion'; open.forEach((x) => V.open.add(x)); }
+        if (n >= 0) { V.page = n; V.trail = [{ tab: V.tab, page: null, lock: 0, side: 0, y: 0 }]; }   // its list stands behind it
+        K.at(V.trail.length); }
       if (given) take(given);
       V.desk = h('div', { class: 'desk took' });
       if (V.got) draw(); else look().catch((e) => V.desk.replaceChildren(wrong(e)));
@@ -1232,7 +1243,12 @@ window.RouhNotionRead = function (K) {
   function given(imp) { const g = S.state.imports[0] === imp ? S.state.tree : null; S.state.tree = null; return g; }
   /** How deep one is in it, for the browser's own Back: Rouh's page keeps that many steps, and says to which one went. */
   const AT = /** @type {(keyof typeof SAYS)[]} */ (['at0', 'at1', 'at2', 'at3', 'at4', 'at5', 'at6', 'at7', 'at8', 'at9']);
+  /** Which pages stand open, for the page loaded again: numbers and nothing else, in this tab alone. */
+  const PLACE = 'rouh-notion-place', numbers = (some) => [].concat(some || []).slice(0, 400).map(Number).filter(Number.isInteger);
+  const keepPlace = (some) => { try { sessionStorage.setItem(PLACE, JSON.stringify(numbers([S.at, ...some]))); } catch (e) { /* not kept */ } };
+  const keptPlace = () => { try { const got = numbers(JSON.parse(sessionStorage.getItem(PLACE))); return got[0] === S.at ? got.slice(1) : []; } catch (e) { return []; } };
   const READ = window.RouhNotionRead && window.RouhNotionRead({
+    keep: keepPlace, kept: () => { S.at = current().made_at | 0; return keptPlace(); },
     h: h, button: button, icon: icon, many: many, num: (n) => Number(n).toLocaleString('en-GB'), put: put, get: get, say: say, work: work, toast: toast, svg: (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag), hush: () => { TOAST.hidden = true; }, errorLine: errorLine, fold: fold,
     scene: (...all) => scene(...all), sheetOf: (rows) => sheetOf(rows), marked: (text, go) => marked(text, current(), go), dots: () => dots(current()), which: () => which(),
     active: () => /** @type {HTMLElement | null} */ (ROOT.activeElement), at: (n) => { tell(AT[n]); }, back: (n) => { READ.to(n); tell(AT[n]); },

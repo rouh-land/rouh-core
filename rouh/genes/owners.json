@@ -1358,6 +1358,7 @@
     "rouh/migrations/0362_notion_read.py",
     "rouh/notion_tree.py",
     "rouh/migrations/0365_notion_tree.py",
+    "rouh/migrations/0366_notion_live.py",
     "rouh/static/notionread.js",
     "designs/notion-read/**",
     "designs/notion-tree/**",

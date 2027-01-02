@@ -2,9 +2,9 @@
 
 MUST
 1. His size: 25 at the top, 1,500 in all, five deep, a table with 150 rows, 14 locked ones together.
-2. A section: as I read it (different things inside), settled as one, settled as it is inside.
-3. A page that follows its section; one with its own; one I read differently than the section he settled.
-4. Not sure; nothing not sure left.
+2. A section: one word suggested, settled, with one inside that might be something else, with one set apart.
+3. A page that goes along (no word); one set apart; one that might be something else; one kept with its section after all.
+4. Something to look at; nothing left to look at.
 5. Not read yet; reading; stopped.
 6. Long names, no name, an emoji for an icon, no content.
 7. In Rouh with nothing settled, and with everything settled.
