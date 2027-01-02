@@ -366,6 +366,31 @@ def _fill_pdf_form(a):
     return ("Filling in the form" if a.get("values") else "Reading the form's fields"), _arg(a, "file")
 
 
+@_step("ask_table")
+def _ask_table(a):
+    return ("Working it out from the table" if a.get("query") else "Looking at the table's columns"), _arg(a, "file")
+
+
+@_step("change_word_file")
+def _change_word_file(a):
+    return "Changing your document", _arg(a, "file")
+
+
+@_step("change_excel_file")
+def _change_excel_file(a):
+    return "Changing your Excel file", _arg(a, "file")
+
+
+@_step("arrange_pdf")
+def _arrange_pdf(a):
+    return "Putting the PDF's pages together", ""
+
+
+@_step("convert_picture")
+def _convert_picture(a):
+    return "Saving the picture as asked", _arg(a, "file")
+
+
 @_step("read_attached_file")
 def _read_attached_file(a):
     return "Reading on in the file", _arg(a, "file")
@@ -1743,7 +1768,8 @@ PLAIN: dict[str, str] = {
     "make_picture": "Drawing a picture", "change_picture": "Changing a picture",
     "make_word_file": "Writing a Word file", "make_excel_file": "Making an Excel file",
     "make_slides_file": "Making slides", "make_qr_code": "Making a QR code", "fill_pdf_form": "Filling in a form",
-    "read_attached_file": "Reading a file",
+    "read_attached_file": "Reading a file", "ask_table": "Working out a table", "change_word_file": "Changing a document",
+    "change_excel_file": "Changing an Excel file", "arrange_pdf": "Arranging PDF pages", "convert_picture": "Converting a picture",
     "make_video": "Making a video", "make_clip": "Making a video clip",
     # Commands and code
     "run_command": "Running a command", "Bash": "Running a command",

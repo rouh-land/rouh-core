@@ -192,13 +192,13 @@ def ready(records, seconds: float = WAIT_SECONDS) -> None:
     A picture, a PDF and a text file are sent to the model as themselves and
     are never waited for. Blocks, so it is called off the event loop.
     """
-    from . import file_facts
+    from . import file_facts, kept_files
 
     end = time.monotonic() + seconds
     for record in records or []:
         # What it has in it that its words do not say, which the chip has nearly always asked already.
         file_facts.keep(record, max(1.0, end - time.monotonic()))
-        if record.get("kind") in _MODEL_READS:
+        if record.get("kind") in _MODEL_READS and not kept_files.by_words(record) and not file_facts.by_pages(record):
             continue
         with _lock:
             done = _pending.get(_key(record))

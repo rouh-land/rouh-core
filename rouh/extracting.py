@@ -236,6 +236,12 @@ def _decoded(raw: bytes) -> str:
     is what Windows calls "Unicode"; and Windows-1252 for the rest, which
     cannot fail and is what an old file with an accent in it usually is.
     """
+    from . import kept_files, more_files
+
+    if more_files.may("old_letters"):
+        # The letters of an older Windows or Mac, told apart (`rouh/kept_files.py`, old_letters).
+        text = kept_files.decoded(raw)
+        return raw.decode("utf-8-sig", "replace") if text is None else text
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
         return raw.decode("utf-16", "replace")
     try:
@@ -502,11 +508,15 @@ def _xlsx(path: str, out: _Out) -> None:
     with zipfile.ZipFile(path) as zf:
         names = set(zf.namelist())
         shared = _shared_strings(zf) if "xl/sharedStrings.xml" in names else []
+        from . import more_files
+
+        # Which cells show a date or a percentage (`rouh/kept_files.py`, sheet_dates).
+        looks = sheet_looks(zf, names) if more_files.may("sheet_dates") else None
         for title, part in _sheets(zf, names):
             if part not in names:
                 continue
             out.block(title, "## ")
-            _sheet(zf, part, shared, out)
+            _sheet(zf, part, shared, out, looks)
             out.end_table()
 
 
@@ -548,7 +558,53 @@ def _sheets(zf: zipfile.ZipFile, names: set[str]) -> list[tuple[str, str]]:
     return found
 
 
-def _sheet(zf: zipfile.ZipFile, part: str, shared: list[str], out: _Out) -> None:
+def sheet_looks(zf: zipfile.ZipFile, names: set[str]) -> tuple[list[str], bool]:
+    """(how each style of cell shows its number: "d" a day, "t" a time, "dt" both, "%" a share or "", and whether days
+    are counted from 1904, as a Mac's old Excel did)."""
+    from .old_files import _DATES, date_kind
+
+    own: dict[str, str] = {}
+    kinds: list[str] = []
+    since_1904, inside = False, False
+    if "xl/styles.xml" in names:
+        for event, name, elem in _stream(zf, "xl/styles.xml"):
+            if name == "cellXfs":
+                inside = event == "start"
+            elif event != "end":
+                continue
+            elif name == "numFmt":
+                own[elem.get("numFmtId") or ""] = elem.get("formatCode") or ""
+            elif name == "xf" and inside:
+                ident = elem.get("numFmtId") or "0"
+                code = own.get(ident)
+                if code is not None:
+                    plain = re.sub(r'"[^"]*"|\\.', "", code)
+                    kinds.append("%" if "%" in plain else date_kind(code))
+                else:
+                    kinds.append("%" if ident in ("9", "10") else _DATES.get(int(ident) if ident.isdigit() else 0, ""))
+    if "xl/workbook.xml" in names:
+        for _event, name, elem in _stream(zf, "xl/workbook.xml"):
+            if name == "workbookPr":
+                since_1904 = elem.get("date1904") in ("1", "true")
+                break
+    return kinds, since_1904
+
+
+def shown(text: str, style: str | None, looks: tuple[list[str], bool]) -> str:
+    """A number of a cell the way Excel shows it, when its style is a date, a time or a percentage."""
+    from .old_files import number, serial
+
+    try:
+        kind = looks[0][int(style or 0)]
+        value = float(text)
+    except (ValueError, IndexError):
+        return text
+    if not kind:
+        return text
+    return number(round(value * 100, 6)) + "%" if kind == "%" else serial(value, kind, looks[1])
+
+
+def _sheet(zf: zipfile.ZipFile, part: str, shared: list[str], out: _Out, looks: tuple[list[str], bool] | None = None) -> None:
     row: dict[int, str] = {}
     value, inline = None, []
     for event, name, elem in _stream(zf, part):
@@ -571,6 +627,8 @@ def _sheet(zf: zipfile.ZipFile, part: str, shared: list[str], out: _Out) -> None
                 text = "TRUE" if value == "1" else "FALSE"
             else:
                 text = value or ""
+                if looks and text and kind in ("", "n"):
+                    text = shown(text, elem.get("s"), looks)
             if text:
                 col = _column(elem.get("r") or "")
                 row[col if col >= 0 else len(row)] = text

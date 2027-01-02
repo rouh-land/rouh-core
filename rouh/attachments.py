@@ -1489,6 +1489,12 @@ def sent_size(record: dict, store: Attachments, seen: dict | None = None) -> int
     a conversation of phone screenshots grow past what one request may be.
     """
     seen = seen if seen is not None else _seen(record, store)
+    if not seen and record.get("kind") == "pdf":
+        from . import file_facts
+
+        first = file_facts.first_pages(record)
+        if first:
+            return len(first)
     return len(seen["data"]) if seen else int(record.get("size") or 0)
 
 
@@ -1544,6 +1550,14 @@ def anthropic_blocks(record: dict, store: Attachments, inline: bool = True,
         # A picture Pillow could not open: sent as it is, as it always was.
         return _picture_blocks(record, {"media_type": record["media_type"], "data": body})
     if kind == "pdf":
+        # One of more pages than a question can hold goes as its first ones (`rouh/file_signs.py`, big_pdf).
+        first = file_facts.first_pages(record)
+        if first == b"":
+            words = store.words(record)
+            return file_facts.add([_words_block(record, words) if words else _path_block(record, "It is too long to be sent.")], record)
+        if first is not None:
+            return file_facts.add([{"type": "document", "source": {"type": "base64", "media_type": "application/pdf",
+                                                                     "data": base64.b64encode(first).decode("ascii")}}], record)
         # The Messages API reads a PDF itself, pages and all, so it is sent
         # whole rather than flattened to text here. Saying so in the message
         # matters: it is the difference between "I cannot see the diagram on
@@ -1568,6 +1582,14 @@ def anthropic_blocks(record: dict, store: Attachments, inline: bool = True,
                 ),
             },
         ], record)
+    from . import kept_files
+
+    # Somebody's chats, a contacts file, or words in older letters: what was read of it, not its bytes
+    # (`rouh/kept_files.py`).
+    words, switch = kept_files.instead(record, store.words(record) if kept_files.by_words(record) else None, body)
+    if words:
+        return file_facts.add([_words_block(record, words) if switch != "old_letters" else
+                               _text_block(record, words.encode("utf-8"))], record, words)
     return file_facts.add([_text_block(record, body)], record, body.decode("utf-8", "replace"))
 
 

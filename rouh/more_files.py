@@ -58,8 +58,16 @@ def on(name: str, org_id=None) -> bool:
 
 
 def told() -> str:
-    """What the extracting process is told: the switches that are on."""
-    return ",".join(name for name in KINDS if on(name))
+    """What the extracting process is told: the switches that are on, these and night 90's (`rouh/kept_files.py`)."""
+    from . import kept_files
+
+    return ",".join(name for name in (*KINDS, *kept_files.SWITCHES) if on(name))
+
+
+def may(switch: str) -> bool:
+    """Whether a gene may read here: the extracting process is told; Rouh asks."""
+    said = os.environ.get(ENV)
+    return switch in said.split(",") if said is not None else on(switch)
 
 
 def switch_of(name: str) -> str:
@@ -70,11 +78,13 @@ def switch_of(name: str) -> str:
 
 def reader(ending: str):
     """The reader for an ending, while its gene is on, or None."""
+    from . import kept_files
+
+    for name, readers in kept_files.READERS.items():
+        if ending in readers and may(name):
+            return readers[ending]
     switch = switch_of("x" + ending)
-    if not switch:
-        return None
-    said = os.environ.get(ENV)
-    if not (switch in said.split(",") if said is not None else on(switch)):
+    if not switch or not may(switch):
         return None
     if switch == "ebook_read":
         return read_epub
@@ -157,4 +167,4 @@ def read_epub(path: str, out) -> None:
             page.flush()
 
 
-__all__ = ["ENV", "KINDS", "count", "on", "read_epub", "reader", "switch_of", "told"]
+__all__ = ["ENV", "KINDS", "count", "may", "on", "read_epub", "reader", "switch_of", "told"]

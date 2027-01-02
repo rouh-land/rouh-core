@@ -13211,6 +13211,335 @@
     "rouh/static/midnight_signin.css",
     "rouh/static/midnightart/**"
    ]
+  },
+  "n90-chat-history": {
+   "name": "Your ChatGPT or Claude history is read, chat by chat",
+   "what": "The file of chats that ChatGPT or Claude gives you, a .zip or conversations.json, is read as chats: each with its name and day, newest first, so Rouh can look up what you worked out before.",
+   "switch": "chat_history",
+   "signals": {
+    "events": {
+     "read": "A history of chats you gave was read"
+    }
+   },
+   "files": [
+    "rouh/kept_files.py",
+    "rouh/more_files.py",
+    "rouh/extracting.py",
+    "rouh/attachments.py",
+    "rouh/uploads.py",
+    "rouh/file_facts.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-sheet-dates": {
+   "name": "Dates and percentages in an Excel file are read as Excel shows them",
+   "what": "A date, a time or a percentage in an Excel file is read as Excel shows it, where before Rouh was given the number Excel keeps for it, such as 46145 for 3 May 2026.",
+   "switch": "sheet_dates",
+   "signals": {
+    "events": {
+     "read": "An Excel file with dates or percentages was read"
+    }
+   },
+   "files": [
+    "rouh/kept_files.py",
+    "rouh/more_files.py",
+    "rouh/extracting.py",
+    "rouh/file_facts.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-old-letters": {
+   "name": "Older text files in Cyrillic, Greek or Polish are read right",
+   "what": "A text or a CSV file saved by an older Windows or Mac in Cyrillic, Greek, Polish or other letters is read in them, where before the letters were lost.",
+   "switch": "old_letters",
+   "signals": {
+    "events": {
+     "read": "A text in older letters was read"
+    }
+   },
+   "files": [
+    "rouh/kept_files.py",
+    "rouh/more_files.py",
+    "rouh/extracting.py",
+    "rouh/attachments.py",
+    "rouh/file_facts.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-address-book": {
+   "name": "Contacts and calendar files are read as a table",
+   "what": "A contacts file (.vcf) or a calendar file (.ics) is read as a table of people or of events, with no pictures or codes in the way.",
+   "switch": "address_book",
+   "signals": {
+    "events": {
+     "read": "A contacts or calendar file was read"
+    }
+   },
+   "files": [
+    "rouh/kept_files.py",
+    "rouh/more_files.py",
+    "rouh/extracting.py",
+    "rouh/attachments.py",
+    "rouh/uploads.py",
+    "rouh/file_facts.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-wallet-pass": {
+   "name": "Boarding passes and tickets from Apple Wallet are read",
+   "what": "A boarding pass, a ticket or a card kept in Apple Wallet (.pkpass) is read: the gate, the seat, the time and what is on its back.",
+   "switch": "wallet_pass",
+   "signals": {
+    "events": {
+     "read": "A pass from Apple Wallet was read"
+    }
+   },
+   "files": [
+    "rouh/kept_files.py",
+    "rouh/more_files.py",
+    "rouh/extracting.py",
+    "rouh/attachments.py",
+    "rouh/file_facts.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-big-pdf": {
+   "name": "A PDF of hundreds of pages no longer stops the chat",
+   "what": "A PDF of more than 200 pages goes as its first 100 pages, and Rouh looks up the words of any other page when you ask. The file says so. Before, one that long stopped the chat.",
+   "switch": "big_pdf",
+   "signals": {
+    "events": {
+     "said": "A long PDF went as its first pages",
+     "read": "Rouh looked something up further on in it"
+    }
+   },
+   "files": [
+    "rouh/file_signs.py",
+    "rouh/file_facts.py",
+    "rouh/file_parts.py",
+    "rouh/attachments.py",
+    "rouh/uploads.py",
+    "rouh/made_files.py",
+    "rouh/toolsets/integration_media.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-photo-unclear": {
+   "name": "A photo too dark or blurred to read says so",
+   "what": "A photo so dark or so blurred that small print in it cannot be read says so as you give it, and Rouh says what it cannot read and does not guess.",
+   "switch": "photo_unclear",
+   "signals": {
+    "events": {
+     "said": "A photo that could not be read well said so"
+    }
+   },
+   "files": [
+    "rouh/file_signs.py",
+    "rouh/file_facts.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-sheet-text": {
+   "name": "Numbers Excel leaves out of its sums are pointed out",
+   "what": "An Excel file says which numbers in it are kept as text, which Excel leaves out of its sums.",
+   "switch": "sheet_text",
+   "signals": {
+    "events": {
+     "said": "Numbers kept as text were pointed out"
+    }
+   },
+   "files": [
+    "rouh/file_signs.py",
+    "rouh/file_facts.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-word-blanks": {
+   "name": "What is still to be filled in in a Word file is pointed out",
+   "what": "A Word file says how many places are still to be filled in, such as [Client name] or an empty line, and Rouh knows where each is.",
+   "switch": "word_blanks",
+   "signals": {
+    "events": {
+     "said": "Places still to be filled in were pointed out"
+    }
+   },
+   "files": [
+    "rouh/file_signs.py",
+    "rouh/file_facts.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-form-seen": {
+   "name": "A PDF form says how much of it is empty",
+   "what": "A PDF form says how many of its boxes are empty, or that it is signed already.",
+   "switch": "form_seen",
+   "signals": {
+    "events": {
+     "said": "A form said how much of it is empty"
+    }
+   },
+   "files": [
+    "rouh/file_signs.py",
+    "rouh/file_facts.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-table-ask": {
+   "name": "Ask about a big table, and the answer is worked out",
+   "what": "Ask for a total, an average, the largest or what is missing in an Excel or CSV file, and it is worked out from every row and never added up by eye.",
+   "switch": "table_ask",
+   "signals": {
+    "events": {
+     "worked_out": "An answer was worked out from a whole table"
+    }
+   },
+   "files": [
+    "rouh/table_ask.py",
+    "rouh/made_files.py",
+    "rouh/toolsets/integration_media.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-word-edit": {
+   "name": "Rouh changes your own Word or PowerPoint file",
+   "what": "Ask for a change to your own Word or PowerPoint file, and get it back changed, its look kept and your own file left as it was.",
+   "switch": "word_edit",
+   "signals": {
+    "events": {
+     "changed": "A Word or PowerPoint file of yours was changed"
+    }
+   },
+   "files": [
+    "rouh/changed_files.py",
+    "rouh/made_files.py",
+    "rouh/toolsets/integration_media.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-excel-edit": {
+   "name": "Rouh changes your own Excel file",
+   "what": "Ask for cells changed or rows added in your own Excel file, and get it back with its formulas and look kept, and the results that changed said.",
+   "switch": "excel_edit",
+   "signals": {
+    "events": {
+     "changed": "An Excel file of yours was changed"
+    }
+   },
+   "files": [
+    "rouh/changed_files.py",
+    "rouh/made_files.py",
+    "rouh/toolsets/integration_media.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-pdf-arrange": {
+   "name": "Join, split and turn the pages of PDFs",
+   "what": "Ask for PDFs to be joined or split, or for pages to be taken out, put in order or turned, and get new PDFs.",
+   "switch": "pdf_arrange",
+   "signals": {
+    "events": {
+     "made": "PDFs were joined, split or put in order"
+    }
+   },
+   "files": [
+    "rouh/changed_files.py",
+    "rouh/made_files.py",
+    "rouh/toolsets/integration_media.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-picture-change": {
+   "name": "A picture made the size and kind a website asks for",
+   "what": "Ask for a picture at the size, shape, weight or kind a form wants, and get exactly that, with where it was taken left out.",
+   "switch": "picture_change",
+   "signals": {
+    "events": {
+     "made": "A picture was saved as asked"
+    }
+   },
+   "files": [
+    "rouh/changed_files.py",
+    "rouh/made_files.py",
+    "rouh/toolsets/integration_media.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-quote-open": {
+   "name": "Press a quote, and the file opens at those words",
+   "what": "Words an answer quotes from a file of the chat can be pressed: the file opens at those words, with them marked. Only a quote that is in the file word for word can be.",
+   "switch": "quote_open",
+   "signals": {
+    "events": {
+     "opened": "You pressed a quote and the file opened at it"
+    }
+   },
+   "files": [
+    "rouh/file_parts.py",
+    "rouh/files_worked.py",
+    "rouh/web/files_worked.py",
+    "rouh/static/app/new_here.js"
+   ]
+  },
+  "n90-cell-open": {
+   "name": "Press a cell Rouh names, and the sheet opens at it",
+   "what": "A cell or a row an answer names, such as Costs!B7, can be pressed: the sheet opens with its row numbers, at that cell.",
+   "switch": "cell_open",
+   "signals": {
+    "events": {
+     "opened": "You pressed a cell and the sheet opened at it"
+    }
+   },
+   "files": [
+    "rouh/table_ask.py",
+    "rouh/files_worked.py",
+    "rouh/web/files_worked.py",
+    "rouh/static/app/new_here.js"
+   ]
+  },
+  "n90-zip-look": {
+   "name": "Look inside a ZIP file without unpacking it",
+   "what": "A .zip in a chat opens to the list of what is in it, and each file is read there without unpacking it.",
+   "switch": "zip_look",
+   "signals": {
+    "events": {
+     "opened": "You looked inside a ZIP file"
+    }
+   },
+   "files": [
+    "rouh/files_worked.py",
+    "rouh/web/files_worked.py",
+    "rouh/static/app/new_here.js"
+   ]
+  },
+  "n90-new-version": {
+   "name": "Give a file again, and Rouh knows what changed",
+   "what": "Give a file again after changing it, and it says how many places are different since the last time, and Rouh knows which.",
+   "switch": "new_version",
+   "signals": {
+    "events": {
+     "compared": "A file given again was compared with the last one"
+    }
+   },
+   "files": [
+    "rouh/file_parts.py",
+    "rouh/file_facts.py",
+    "rouh/files_worked.py"
+   ]
+  },
+  "n90-look-place": {
+   "name": "A file opens where you stopped reading",
+   "what": "A file you open in a chat again opens where you stopped reading it.",
+   "switch": "look_place",
+   "signals": {
+    "events": {
+     "returned": "A file opened where you stopped"
+    }
+   },
+   "files": [
+    "rouh/files_worked.py",
+    "rouh/web/files_worked.py",
+    "rouh/static/app/new_here.js"
+   ]
   }
  }
 }

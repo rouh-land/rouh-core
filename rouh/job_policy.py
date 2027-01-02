@@ -320,6 +320,7 @@ NEVERS = frozenset({
     "look_into", "make_picture", "change_picture", "make_clip", "synapse_generate",
     # Files made into the owner's live chat, and read on in from it: a job writes and reads files itself.
     "make_word_file", "make_excel_file", "make_slides_file", "make_qr_code", "fill_pdf_form", "read_attached_file",
+    "ask_table", "change_word_file", "change_excel_file", "arrange_pdf", "convert_picture",
     # The heartbeat's own, and the owner's control of it.
     "heartbeat", "quest", "long_work", "heartbeat_end", "heartbeat_ask", "heartbeat_brief",
     "heartbeat_ledger", "heartbeat_next", "heartbeat_thread", "heartbeat_record",

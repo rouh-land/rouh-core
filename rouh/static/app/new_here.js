@@ -3192,8 +3192,9 @@ function snugSize(size) {
 /** Notices that came while a file was open, said when it closes: nothing pulls the eye from what is being read. */
 var SNUG_HELD = /** @type {{words: string, how: any, gone: boolean}[]} */ ([]);
 
-/** Open a file of the chat over it. @param {string} url @param {string} name @param {string} size */
-function snugFileOpen(url, name, size) {
+/** Open a file of the chat over it. @param {string} url @param {string} name @param {string} size
+ * @param {{quote: string, page: number, before: string, after: string}} [at] words to open it at (quote_open) */
+function snugFileOpen(url, name, size, at) {
   var dlg = snugFileDialog();
   var body = /** @type {HTMLElement} */ ($('snugFileBody'));
   var foot = /** @type {HTMLElement} */ ($('snugFileFoot'));
@@ -3207,8 +3208,9 @@ function snugFileOpen(url, name, size) {
   if (/\.pdf$/i.test(name)) {
     kind = 'pdf';
     var frame = /** @type {HTMLIFrameElement} */ (el('iframe', 'snug-file-pdf'));
-    frame.src = url;
+    frame.src = url + (at && at.page ? '#page=' + at.page : '');
     frame.title = name;
+    if (at && at.page) body.appendChild(workedStrip(at));
     body.appendChild(frame);
     var tab = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small', 'Open in a new tab'));
     tab.href = url;
@@ -3228,11 +3230,16 @@ function snugFileOpen(url, name, size) {
       return r.text();
     }).then(function (t) {
       pre.textContent = t.length > SNUG_TEXT_MOST ? t.slice(0, SNUG_TEXT_MOST) + '\n\n… the rest is in the file: press Download.' : t;
+      workedShown(body, url, at);
     }).catch(function () { pre.textContent = 'This file could not be opened here. Download keeps a copy on this device.'; });
   } else if (filedLooks(name)) {
     kind = 'words';
-    filedRead(url, name, body);
+    filedRead(url, name, body, at);
     foot.append(el('span', 'snug-file-size', snugSize(size)), down);
+  } else if (workedOn('zip_look') && /\.zip$/i.test(name)) {
+    kind = 'archive';
+    foot.append(el('span', 'snug-file-size', snugSize(size)), down);
+    workedZip(url, body, down);
   } else {
     body.appendChild(el('p', 'snug-file-say', 'This kind of file cannot be shown here. Download keeps a copy on this device, to open it there.'));
     foot.append(el('span', 'snug-file-size', snugSize(size)), down);
@@ -14714,7 +14721,7 @@ function filedEnding(name) { var m = /\.[a-z0-9]{1,8}$/i.exec(name || ''); retur
 /** What there is to say of a file that has gone up: asked once, and its chip drawn again with it.
  * @param {any} a @param {() => void} draw */
 function filedFacts(a, draw) {
-  if (!filedRows().facts || !a || !a.id || a.factsAsked === a.id) return;
+  if (!(filedRows().facts || workedRows().facts) || !a || !a.id || a.factsAsked === a.id) return;
   a.factsAsked = a.id;
   fetch('/api/first-files/facts?id=' + encodeURIComponent(a.id), { credentials: 'same-origin' }).then(function (r) {
     return r.ok ? r.json() : null;
@@ -14800,8 +14807,9 @@ if (window.caches) {
 /** Whether a file called this opens to read here. @param {string} name */
 function filedLooks(name) { return filedOn('file_look') && filedRows().looks.indexOf(filedEnding(name)) >= 0; }
 
-/** @param {string} url the file's own address @param {string} name @param {HTMLElement} body */
-function filedRead(url, name, body) {
+/** @param {string} url the file's own address @param {string} name @param {HTMLElement} body
+ * @param {{quote: string, page: number, before: string, after: string}} [at] words to open it at */
+function filedRead(url, name, body, at) {
   var say = el('p', 'snug-file-say', 'Opening…');
   body.appendChild(say);
   var id = (/\/attachments\/[^/]+\/([^/?#]+)/.exec(url) || [])[1] || '';
@@ -14816,6 +14824,7 @@ function filedRead(url, name, body) {
     var read = /^\.(xls|ods|numbers)/.test(filedEnding(name)) ? String(got.words).replace(/\b\d+\.\d{6,}\b/g, function (n) { return String(Number(Number(n).toPrecision(6))); }) : got.words;
     words.innerHTML = renderMarkdown(read);
     say.replaceWith(words);
+    workedShown(body, url, at);
     if (got.more) body.appendChild(el('p', 'snug-file-say', 'That is the first part. Download has all of it.'));
     filedUsed('file_look', 'opened', filedEnding(name));
   }).catch(function () { say.textContent = 'This file could not be opened here. Download keeps a copy on this device.'; });
@@ -14926,4 +14935,443 @@ if (filedOn('file_again')) {
     }, true);
     input.addEventListener('blur', function () { window.setTimeout(againClose, 150); });
   }());
+}
+
+/* ---------- Night 90: the files somebody has, worked on (`rouh/files_worked.py`) ----------
+
+   Told which are on in `#rouhFilesWorked`; each use is told to the server (`POST /api/work-files`) by the kind of the
+   file, never by its name or its words. A quote, a cell, an archive and the place somebody stopped at all open in the
+   one window files open in (`snugFileOpen`). */
+
+/** Read at the first asking: the chip of a file asks before this part of the file has run.
+ * @type {{on: string[], facts: boolean} | undefined} */
+var WORKED;
+
+/** @returns {{on: string[], facts: boolean}} */
+function workedRows() {
+  if (WORKED) return WORKED;
+  try {
+    var node = document.getElementById('rouhFilesWorked'), got = node ? JSON.parse(node.textContent || '{}') : {};
+    WORKED = { on: Array.isArray(got.on) ? got.on : [], facts: !!got.facts };
+  } catch (err) { WORKED = { on: [], facts: false }; }
+  return WORKED;
+}
+
+/** @param {string} name */
+function workedOn(name) { return workedRows().on.indexOf(name) >= 0; }
+
+/** @param {string} name @param {string} event @param {string} [detail] the kind of file, never its name */
+function workedUsed(name, event, detail) {
+  if (!workedOn(name)) return;
+  gentleFetch('/api/work-files', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 40) }) }).catch(function () {});
+}
+
+/** The chat and the file of an attachment's address. @param {string} url */
+function workedIds(url) {
+  var m = /\/attachments\/([^/]+)\/([^/?#]+)/.exec(url) || [];
+  return { chat: decodeURIComponent(m[1] || ''), id: decodeURIComponent(m[2] || '') };
+}
+
+/** The files of this chat that are on the page, newest first: the person's own, and with a turn also those Rouh made, up to that turn.
+ * @param {Element} [upto] @returns {{url: string, name: string, chat: string, id: string}[]} */
+function workedGiven(upto) {
+  var t = $('transcript');
+  if (!t) return [];
+  return Array.prototype.slice.call(t.querySelectorAll((upto ? '.turn' : '.turn.user') + ' .turn-files .att a.att-name')).filter(function (/** @type {Element} */ a) {
+    return !upto || upto.contains(a) || !!(upto.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_PRECEDING);
+  }).reverse().map(function (/** @type {HTMLAnchorElement} */ a) {
+    var ids = workedIds(a.href);
+    return { url: a.href.split('#')[0], name: (a.textContent || '').trim(), chat: ids.chat, id: ids.id };
+  }).filter(function (f) { return !!f.id; });
+}
+
+/* --- quote_open and look_place: where a file opens --- */
+
+/** Only the letters and figures of some words, small: a quote is found over a line that broke in it. @param {string} s */
+function workedLetters(s) { return s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''); }
+
+/** Marks some words where they are on the screen, and gives back the first mark. @param {HTMLElement} box @param {string} quote */
+function workedMark(box, quote) {
+  var want = workedLetters(quote), walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), all = '', n;
+  /** @type {{node: Text, at: number}[]} */
+  var where = [];
+  while ((n = walk.nextNode())) {
+    var text = /** @type {Text} */ (n), data = text.data;
+    for (var i = 0; i < data.length; i++) {
+      var c = data[i].toLowerCase();
+      if (c.length === 1 && /[\p{L}\p{N}]/u.test(c)) { all += c; where.push({ node: text, at: i }); }
+    }
+  }
+  var at = want ? all.indexOf(want) : -1;
+  if (at < 0) return null;
+  /** @type {Map<Text, number[]>} */
+  var parts = new Map();
+  where.slice(at, at + want.length).forEach(function (w) {
+    var p = parts.get(w.node);
+    if (p) p[1] = w.at; else parts.set(w.node, [w.at, w.at]);
+  });
+  /** @type {HTMLElement | null} */
+  var first = null;
+  parts.forEach(function (p, node) {
+    var range = document.createRange(), mark = el('mark', 'wk-mark');
+    range.setStart(node, p[0]);
+    range.setEnd(node, p[1] + 1);
+    range.surroundContents(mark);
+    first = first || mark;
+  });
+  return /** @type {HTMLElement | null} */ (first);
+}
+
+/** What the page of a PDF says around a quote, over the PDF itself. @param {{quote: string, page: number, before: string, after: string}} at */
+function workedStrip(at) {
+  var p = el('p', 'wk-strip'), b = el('b', null, 'Page ' + at.page);
+  p.append(b, document.createTextNode(' … ' + at.before + ' '), el('mark', 'wk-mark', at.quote));
+  return p;
+}
+
+/** @returns {Record<string, {top: number, at: number}>} */
+function workedPlaces() {
+  try { return JSON.parse(localStorage.getItem('rouh.filePlaces') || '{}') || {}; } catch (err) { return {}; }
+}
+
+/** A file's words are on the screen: at the quote, or where its reader stopped. @param {HTMLElement} body @param {string} url
+ * @param {{quote: string}} [at] */
+function workedShown(body, url, at) {
+  var id = workedIds(url).id;
+  if (at) {
+    var mark = workedMark(body, at.quote);
+    if (mark) mark.scrollIntoView({ block: 'center' });
+  } else if (workedOn('look_place') && id) {
+    var was = workedPlaces()[id];
+    if (was && was.top > 120 && body.scrollHeight - body.clientHeight >= was.top - 40) {
+      body.scrollTop = was.top;
+      workedUsed('look_place', 'returned', filedEnding(($('snugFileName') || body).textContent || ''));
+    }
+  }
+  if (!workedOn('look_place') || !id) return;
+  var later = 0;
+  body.onscroll = function () {
+    window.clearTimeout(later);
+    var top = Math.round(body.scrollTop);
+    later = window.setTimeout(function () {
+      var dlg = /** @type {HTMLDialogElement | null} */ ($('snugFile'));
+      // Closing empties the window, which is no reading.
+      if (!dlg || !dlg.open || !body.firstChild || body.dataset.file !== id) return;
+      var all = workedPlaces();
+      all[id] = { top: top, at: Date.now() };
+      Object.keys(all).sort(function (a, b) { return all[b].at - all[a].at; }).slice(60).forEach(function (k) { delete all[k]; });
+      try { localStorage.setItem('rouh.filePlaces', JSON.stringify(all)); } catch (err) { /* nothing is kept here */ }
+    }, 180);
+  };
+  body.dataset.file = id;
+}
+
+/* --- quote_open and cell_open: what an answer names is pressed --- */
+
+var WORKED_DONE = new WeakSet();
+var WORKED_QUOTE = /[“„«]([^“”„«»\n]{16,600})[”“»]|"([^"\n]{16,600})"/g;
+var WORKED_CELL = /(?:('[^'\n]{1,40}'|[\p{L}_][\p{L}\p{N}_.]{0,40})!|\b(cells?|клетка|клетки)\s+)\$?([A-Z]{1,2})\$?([1-9]\d{0,5})(?::\$?([A-Z]{1,2})\$?([1-9]\d{0,5}))?(?![\p{L}\p{N}_(])|\b(rows?|ред|редове)\s+([1-9]\d{0,5})(?![\d.,]*\d|[\p{L}%])/gu;
+var WORKED_SHEET = /\.(xlsx|xlsm|csv|tsv|xls|ods|numbers)$/i;
+
+/** Some words of an answer made a link, in place, whatever they are written in. @param {Element} box @param {string} words
+ * @param {() => HTMLAnchorElement} make */
+function workedLink(box, words, make) {
+  var walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), all = '', n;
+  /** @type {{node: Text, from: number}[]} */
+  var nodes = [];
+  while ((n = walk.nextNode())) { nodes.push({ node: /** @type {Text} */ (n), from: all.length }); all += /** @type {Text} */ (n).data; }
+  var at = all.indexOf(words), end = at + words.length;
+  if (at < 0) return null;
+  /** @type {HTMLAnchorElement | null} */
+  var first = null;
+  nodes.forEach(function (o) {
+    var a = Math.max(at, o.from), b = Math.min(end, o.from + o.node.data.length);
+    if (a >= b || o.node.parentElement && o.node.parentElement.closest('a, button')) return;
+    var range = document.createRange(), link = make();
+    range.setStart(o.node, a - o.from);
+    range.setEnd(o.node, b - o.from);
+    range.surroundContents(link);
+    if (first) link.tabIndex = -1;
+    first = first || link;
+  });
+  return first;
+}
+
+/** @param {string} cls @param {string} href @param {(e: MouseEvent) => void} press */
+function workedAnchor(cls, href, press) {
+  return function () {
+    var a = /** @type {HTMLAnchorElement} */ (el('a', cls));
+    a.href = href;
+    a.addEventListener('click', function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      press(e);
+    });
+    return a;
+  };
+}
+
+/** The pieces of an answer something is looked for in. @param {Element} body @returns {Element[]} */
+function workedPieces(body) {
+  return Array.prototype.filter.call(body.querySelectorAll('p, li, td, blockquote, h3, h4'), function (/** @type {Element} */ b) {
+    return !b.querySelector('p, li, blockquote, td') && !b.closest('pre, .cites, .sources-list, .fai-line');
+  });
+}
+
+/** @param {Element} turn @param {{url: string, name: string, chat: string, id: string}[]} given */
+function workedQuotes(turn, given) {
+  /** @type {{box: Element, words: string}[]} */
+  var found = [];
+  answerBodies(turn).forEach(function (body) {
+    workedPieces(body).forEach(function (box) {
+      var text = box.textContent || '', quote = box.closest('blockquote');
+      if (quote && text.length <= 600 && text.trim().split(/\s+/).length > 3) { found.push({ box: box, words: text.trim().replace(/^[“„«"]|[”“»"]$/g, '') }); return; }
+      for (var m; (m = WORKED_QUOTE.exec(text));) {
+        var words = (m[1] || m[2] || '').trim();
+        if (words.split(/\s+/).length > 3) found.push({ box: box, words: words });
+      }
+      WORKED_QUOTE.lastIndex = 0;
+    });
+  });
+  if (!found.length) return;
+  fetch('/api/work-files/quotes', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat: given[0].chat, files: workedGiven(turn).map(function (f) { return f.id; }), quotes: found.slice(0, 30).map(function (f) { return f.words.replace(/(?:…|\.\.\.)$/, ''); }) }) }).then(function (r) {
+    return r.ok ? r.json() : { found: [] };
+  }).then(function (got) {
+    (got.found || []).forEach(function (/** @type {any} */ hit) {
+      var f = found.filter(function (x) { return x.words.replace(/(?:…|\.\.\.)$/, '') === hit.quote; })[0];
+      if (!f || !f.box.isConnected) return;
+      workedLink(f.box, f.words, workedAnchor('wk-go wk-quote', hit.url + (hit.page ? '#page=' + hit.page : ''), function () {
+        snugFileOpen(hit.url, hit.name, '', { quote: hit.words, page: hit.page, before: hit.before, after: hit.after });
+        workedUsed('quote_open', 'opened', filedEnding(hit.name));
+      }));
+    });
+  }).catch(function () { /* they stay words */ });
+}
+
+/** @param {Element} turn @param {{url: string, name: string, chat: string, id: string}[]} sheets */
+function workedCells(turn, sheets) {
+  answerBodies(turn).forEach(function (body) {
+    workedPieces(body).forEach(function (box) {
+      var text = box.textContent || '';
+      /** @type {{words: string, at: any}[]} */
+      var found = [];
+      for (var m; (m = WORKED_CELL.exec(text));) {
+        found.push({ words: m[0], at: m[7] ? { sheet: '', row: Number(m[8]), col: '', row2: Number(m[8]), col2: '' }
+          : { sheet: (m[1] || '').replace(/^'|'$/g, ''), row: Number(m[4]), col: m[3], row2: Number(m[6] || m[4]), col2: m[5] || m[3] } });
+      }
+      WORKED_CELL.lastIndex = 0;
+      found.slice(0, 20).forEach(function (f) {
+        workedLink(box, f.words, workedAnchor('wk-go wk-cell', sheets[0].url, function () { workedGrid(sheets, f.at); }));
+      });
+    });
+  });
+}
+
+function workedDress() {
+  var quotes = workedOn('quote_open'), cells = workedOn('cell_open'), given = workedGiven();
+  if (!given.length) return;
+  answersDone().forEach(function (turn) {
+    if (WORKED_DONE.has(turn) || !turn.textContent) return;
+    WORKED_DONE.add(turn);
+    if (quotes) workedQuotes(turn, given);
+    // A cell is of the file as it was when the answer came: one changed in the same answer comes before the one it was made from.
+    var sheets = cells ? workedGiven(turn).filter(function (f) { return WORKED_SHEET.test(f.name); }) : [];
+    if (sheets.length) workedCells(turn, sheets);
+  });
+}
+
+if ((workedOn('quote_open') || workedOn('cell_open')) && $('transcript')) (function () {
+  var timer = 0;
+  // After the lines and the links of the nights before.
+  new MutationObserver(function () { window.clearTimeout(timer); timer = window.setTimeout(workedDress, 1900); })
+    .observe(/** @type {HTMLElement} */ ($('transcript')), { childList: true, subtree: true });
+  window.setTimeout(workedDress, 2200);
+}());
+
+/* --- cell_open: the sheet, with its letters and numbers, at a cell --- */
+
+/** @param {number} n */
+function workedColumn(n) { var s = ''; for (n += 1; n; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; }
+
+/** @param {string} letters */
+function workedColumnAt(letters) { return letters.split('').reduce(function (n, c) { return n * 26 + c.charCodeAt(0) - 64; }, 0) - 1; }
+
+/** The window files open in, emptied, for a file of this name. @param {string} url @param {string} name */
+function workedWindow(url, name) {
+  var dlg = snugFileDialog(), body = /** @type {HTMLElement} */ ($('snugFileBody')), foot = /** @type {HTMLElement} */ ($('snugFileFoot'));
+  /** @type {HTMLElement} */ ($('snugFileName')).textContent = name;
+  body.textContent = '';
+  foot.textContent = '';
+  body.onscroll = null;
+  var down = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small', 'Download'));
+  down.href = url + '?download=1';
+  down.setAttribute('download', name);
+  foot.append(el('span', 'snug-file-size', ''), down);
+  if (!dlg.open) dlg.showModal();
+  var shut = /** @type {HTMLElement | null} */ (dlg.querySelector('.snug-file-close'));
+  if (shut) shut.focus();
+  return { body: body, size: /** @type {HTMLElement} */ (foot.firstChild) };
+}
+
+/** @param {{url: string, name: string, id: string}[]} sheets @param {{sheet: string, row: number, col: string, row2: number, col2: string}} at */
+function workedGrid(sheets, at) {
+  var file = sheets[0], box = workedWindow(file.url, file.name), say = el('p', 'snug-file-say', 'Opening…');
+  box.body.appendChild(say);
+  fetch('/api/work-files/grid?id=' + encodeURIComponent(file.id), { credentials: 'same-origin' }).then(function (r) {
+    if (!r.ok) throw new Error(String(r.status));
+    return r.json();
+  }).then(function (got) {
+    if (!box.body.contains(say)) return;
+    /** @type {any[]} */
+    var all = got.sheets || [], names = all.map(function (s) { return String(s.name).toLowerCase(); });
+    var n = at.sheet ? names.indexOf(at.sheet.toLowerCase()) : 0;
+    // A sheet of another name is another file's: the one given before this is looked in.
+    if (n < 0 && sheets.length > 1) { workedGrid(sheets.slice(1), at); return; }
+    if (!all.length) { say.textContent = got.no || 'This sheet could not be shown here. Download keeps a copy on this device.'; return; }
+    var tabs = el('div', 'wk-tabs'), area = el('div', 'wk-grid-box');
+    /** @param {number} i @param {boolean} mark */
+    var draw = function (i, mark) {
+      area.textContent = '';
+      tabs.querySelectorAll('button').forEach(function (b, k) { b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); });
+      workedSheet(area, all[i], mark ? at : null, box.size);
+    };
+    if (all.length > 1) {
+      all.forEach(function (s, i) {
+        var b = el('button', 'ctl small wk-tab', s.name);
+        b.type = 'button';
+        b.addEventListener('click', function () { draw(i, i === n); });
+        tabs.appendChild(b);
+      });
+      say.replaceWith(tabs, area);
+    } else say.replaceWith(area);
+    draw(Math.max(0, n), n >= 0);
+    workedUsed('cell_open', 'opened', filedEnding(file.name));
+  }).catch(function () { say.textContent = 'This sheet could not be opened here. Download keeps a copy on this device.'; });
+}
+
+/** @param {HTMLElement} area @param {any} sheet @param {any} at @param {HTMLElement} size */
+function workedSheet(area, sheet, at, size) {
+  var wide = Math.min(60, sheet.wide || 1), rows = sheet.rows || [];
+  var a = at ? Math.min(at.row, at.row2) : 0, b = at ? Math.max(at.row, at.row2) : 0;
+  var c1 = at && at.col ? workedColumnAt(at.col) : 0, c2 = at && at.col ? workedColumnAt(at.col2) : wide - 1;
+  if (at && at.col) wide = Math.max(wide, Math.min(60, Math.max(c1, c2) + 1));
+  // A long sheet is drawn around the cell: 300 rows are plenty to look at, and the file has the rest.
+  var first = 0, most = 300;
+  if (at && rows.length > most) {
+    rows.forEach(function (/** @type {any} */ r, /** @type {number} */ i) { if (r[0] < a) first = i; });
+    first = Math.max(0, Math.min(rows.length - most, first - 40));
+  }
+  var shown = rows.slice(first, first + most), table = /** @type {HTMLTableElement} */ (el('table', 'wk-grid')), head = table.createTHead().insertRow(), body = table.createTBody();
+  head.appendChild(el('th', 'wk-corner', ''));
+  for (var c = 0; c < wide; c++) { var th = el('th', null, workedColumn(c)); th.scope = 'col'; head.appendChild(th); }
+  /** @type {HTMLElement | null} */
+  var hit = null;
+  // An empty row that is asked for is drawn too, so the place is where it should be.
+  for (var need = a; at && need && need <= Math.min(b, a + 50); need++) {
+    if (!shown.some(function (/** @type {any} */ r) { return r[0] === need; })) shown.push([need, []]);
+  }
+  shown.sort(function (/** @type {any} */ x, /** @type {any} */ y) { return x[0] - y[0]; });
+  shown.forEach(function (/** @type {any} */ r) {
+    var tr = body.insertRow(), no = el('th', null, String(r[0]));
+    no.scope = 'row';
+    tr.appendChild(no);
+    for (var i = 0; i < wide; i++) {
+      var td = tr.insertCell(), v = r[1][i] === undefined ? '' : String(r[1][i]);
+      td.textContent = v;
+      if (/^-?[\d.,]+%?$/.test(v)) td.className = 'num';
+      if (at && r[0] >= a && r[0] <= b && i >= c1 && i <= c2) { td.classList.add('wk-hit'); hit = hit || td; }
+    }
+  });
+  area.appendChild(table);
+  size.textContent = shown.length < sheet.all ? 'Rows ' + shown[0][0].toLocaleString() + ' to ' + shown[shown.length - 1][0].toLocaleString() + ' of the sheet' : '';
+  if (hit) /** @type {HTMLElement} */ (hit).scrollIntoView({ block: 'center', inline: 'center' });
+}
+
+/* --- zip_look: what is in an archive --- */
+
+/** @param {number} n bytes */
+function workedSize(n) {
+  return n < 1000 ? n + (n === 1 ? ' byte' : ' bytes') : n < 1e6 ? Math.round(n / 1000) + ' KB' : (n / 1e6).toFixed(1) + ' MB';
+}
+
+/** @param {string} url @param {HTMLElement} body @param {HTMLAnchorElement} down the window's Download */
+function workedZip(url, body, down) {
+  var id = encodeURIComponent(workedIds(url).id), of = down.parentElement ? down.parentElement.querySelector('.snug-file-size') : null;
+  var whole = { href: down.href, name: down.getAttribute('download') || '', size: of ? of.textContent || '' : '' };
+  /** The size beside Download is of what it downloads. @param {string} words */
+  var size = function (words) { if (of) of.textContent = words; };
+  var say = el('p', 'snug-file-say', 'Opening…');
+  body.appendChild(say);
+  /** @type {{got: any, top: number}} */
+  var held = { got: null, top: 0 };
+  /** @param {any} file */
+  var open = function (file) {
+    held.top = body.scrollTop;
+    body.textContent = '';
+    var bar = el('div', 'wk-zip-bar'), back = el('button', 'ctl small wk-zip-back', 'All files');
+    back.type = 'button';
+    back.addEventListener('click', function () { list(); body.scrollTop = held.top; var b = /** @type {HTMLElement | null} */ (body.querySelector('[data-n="' + file.n + '"]')); if (b) b.focus(); });
+    bar.append(back, el('b', 'wk-zip-name', file.name.split('/').pop()));
+    var at = '/api/work-files/inside/file?id=' + id + '&n=' + file.n, wait = el('p', 'snug-file-say', 'Opening…');
+    body.append(bar, wait);
+    back.focus();
+    down.textContent = 'Download this file';
+    size('');
+    down.href = at + '&download=1';
+    down.setAttribute('download', file.name.split('/').pop());
+    fetch('/api/work-files/inside?id=' + id + '&n=' + file.n, { credentials: 'same-origin' }).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json();
+    }).then(function (got) {
+      if (!body.contains(wait)) return;
+      if (got.picture) {
+        var img = /** @type {HTMLImageElement} */ (el('img', 'wk-zip-pic'));
+        img.src = at;
+        img.alt = file.name;
+        wait.replaceWith(img);
+      } else if (got.words) {
+        var words = el(got.plain ? 'pre' : 'div', got.plain ? 'snug-file-text' : 'md snug-file-words');
+        if (got.plain) words.textContent = got.words; else words.innerHTML = renderMarkdown(got.words);
+        wait.replaceWith(words);
+        if (got.more) body.appendChild(el('p', 'snug-file-say', 'That is the first part. Download has all of it.'));
+      } else wait.textContent = 'This kind of file cannot be read here. Download keeps a copy on this device, to open it there.';
+    }).catch(function () { wait.textContent = 'This file could not be opened here. Download keeps a copy on this device.'; });
+  };
+  var list = function () {
+    body.textContent = '';
+    down.textContent = 'Download';
+    size(whole.size);
+    down.href = whole.href;
+    down.setAttribute('download', whole.name);
+    var got = held.got, files = got.files || [];
+    if (!files.length) { body.appendChild(el('p', 'snug-file-say', got.said || 'This ZIP file is empty.')); return; }
+    if (got.all > files.length) body.appendChild(el('p', 'wk-zip-count', 'The first ' + files.length + ' of ' + got.all.toLocaleString() + ' files'));
+    var ul = el('ul', 'wk-zip'), folder = '';
+    files.forEach(function (/** @type {any} */ f) {
+      var at = f.name.lastIndexOf('/'), inside = at > 0 ? f.name.slice(0, at) : '';
+      if (inside !== folder) { folder = inside; ul.appendChild(el('li', 'wk-zip-folder', inside.split('/').join(' › '))); }
+      var li = el('li'), b = el('button', 'wk-zip-file');
+      b.type = 'button';
+      b.dataset.n = String(f.n);
+      b.append(el('span', 'wk-zip-file-name', f.name.slice(at + 1)), el('span', 'wk-zip-file-size', f.locked ? 'locked with a password' : workedSize(f.size)));
+      b.disabled = f.locked;
+      b.addEventListener('click', function () { open(f); });
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+    body.appendChild(ul);
+  };
+  fetch('/api/work-files/inside?id=' + id, { credentials: 'same-origin' }).then(function (r) {
+    if (!r.ok) throw new Error(String(r.status));
+    return r.json();
+  }).then(function (got) {
+    if (!body.contains(say)) return;
+    held.got = got;
+    list();
+    workedUsed('zip_look', 'opened', '.zip');
+  }).catch(function () { say.textContent = 'This kind of file cannot be shown here. Download keeps a copy on this device, to open it there.'; });
 }

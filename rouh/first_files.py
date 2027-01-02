@@ -173,6 +173,9 @@ def words(who, ident: str) -> dict | None:
     record = _record(who, ident)
     if record is None or not on(who, "file_look"):
         return None
+    # A file Rouh made is not read as it is kept, as one somebody gives is: it is read the first time it is opened.
+    if uploads._store().words(record) is None:
+        uploads.read_soon(record)
     uploads.ready([record], 30)
     got = uploads._store().words(record)
     if not got or not got.strip():

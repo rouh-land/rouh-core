@@ -70,6 +70,9 @@ WORDS: dict[str, str] = {
     # Files in the chat
     "make_word_file": "writes a Word file", "make_excel_file": "makes an Excel file", "make_slides_file": "makes a slide deck",
     "make_qr_code": "makes a QR code", "fill_pdf_form": "fills in a PDF form", "read_attached_file": "reads on in a long file",
+    "ask_table": "works an answer out of a table", "change_word_file": "changes your Word or PowerPoint file",
+    "change_excel_file": "changes your Excel file", "arrange_pdf": "joins, splits and turns PDF pages",
+    "convert_picture": "resizes or converts a picture",
     # Cards and the screen
     "show_on_screen": "draws a card", "what_was_on_screen": "reads what was shown", "show_again": "shows a card again",
     "read_card": "reads a card", "recall_result": "gets an earlier result back", "revise_on_screen": "changes a card",

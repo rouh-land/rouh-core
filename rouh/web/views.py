@@ -1644,6 +1644,17 @@ def _first_files(request: HttpRequest) -> dict:
         return {"on": []}
 
 
+def _files_worked(request: HttpRequest) -> dict:
+    """Which of night 90's twenty genes are on here (`rouh/files_worked.py`)."""
+    from rouh import files_worked
+
+    try:
+        return files_worked.for_page(who(request))
+    except Exception:
+        log.warning("files_worked: not read for the page", exc_info=True)
+        return {"on": []}
+
+
 def _first_plain(request: HttpRequest) -> dict:
     """Which of night 78's eight genes for plain going in the first hours are on here (`rouh/first_plain.py`)."""
     from rouh import first_plain
@@ -1924,6 +1935,7 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "FIRST_APT": _first_apt(request),
         "FIRST_HEED": _first_heed(request),
         "FIRST_FILES": _first_files(request),
+        "FILES_WORKED": _files_worked(request),
         # Say it more simply, under an answer (`rouh/say_plainer.py`).
         "PLAINER": _plainer(request),
         # The open orb's music: Rouh's own, or the Cornfield Chase arrangement where its switch is on.

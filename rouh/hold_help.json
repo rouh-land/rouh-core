@@ -12352,6 +12352,83 @@
     "say": "Opens a list of every file and picture shared in this chat, newest first, so you can find one again without scrolling through the conversation."
    }
   },
+  "n90-quote": {
+   "name": "Words from your file",
+   "say": "These words are in a file you gave in this chat, exactly as written. Press them to open the file at that place, with the words marked, and check them for yourself.",
+   "guide": [
+    "chat-files"
+   ],
+   "area": "chat",
+   "at": [
+    "a.wk-quote"
+   ],
+   "where": "an answer that quotes a file",
+   "first": {
+    "say": "These words are in a file you gave in this chat, exactly as written. Press them to open the file at that place, with the words marked, and check them for yourself."
+   }
+  },
+  "n90-cell": {
+   "name": "A cell of your sheet",
+   "say": "Rouh is naming a cell or a row of the Excel or CSV file you gave. Press it to open the sheet with that place marked, and see the number where it stands.",
+   "guide": [
+    "chat-files"
+   ],
+   "area": "chat",
+   "at": [
+    "a.wk-cell"
+   ],
+   "where": "an answer about a sheet",
+   "first": {
+    "say": "Rouh is naming a cell or a row of the Excel or CSV file you gave. Press it to open the sheet with that place marked, and see the number where it stands."
+   }
+  },
+  "n90-sheet": {
+   "name": "A sheet of this file",
+   "say": "Switches the window to another sheet of the same workbook. You are only looking: nothing you press here changes the Excel document you gave.",
+   "guide": [
+    "chat-files"
+   ],
+   "area": "chat",
+   "at": [
+    ".wk-tab"
+   ],
+   "where": "an Excel file opened at a cell",
+   "first": {
+    "say": "Switches the window to another sheet of the same workbook. You are only looking: nothing you press here changes the Excel document you gave."
+   },
+   "own_name": true
+  },
+  "n90-zip-file": {
+   "name": "A file inside the ZIP",
+   "say": "Opens this one file to read here, without unpacking the whole ZIP. Press All files to come back to the list.",
+   "guide": [
+    "chat-files"
+   ],
+   "area": "chat",
+   "at": [
+    ".wk-zip-file"
+   ],
+   "where": "a ZIP file opened from the chat",
+   "first": {
+    "say": "Opens this one file to read here, without unpacking the whole ZIP. Press All files to come back to the list."
+   },
+   "own_name": true
+  },
+  "n90-zip-back": {
+   "name": "All files",
+   "say": "Goes back to the list of everything inside this ZIP file, where you left it.",
+   "guide": [
+    "chat-files"
+   ],
+   "area": "chat",
+   "at": [
+    ".wk-zip-back"
+   ],
+   "where": "a file opened inside a ZIP",
+   "first": {
+    "say": "Goes back to the list of everything inside this ZIP file, where you left it."
+   }
+  },
   "b1-snug-close": {
    "name": "Close",
    "say": "Closes the window showing this file and returns to the chat. Any notices that arrived while you were reading are shown now.",

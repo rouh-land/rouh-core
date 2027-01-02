@@ -412,8 +412,8 @@ class MediaTools:
                 "under your answer as a file.")
 
     def _file_tools(self) -> None:
-        """A Word, Excel or PowerPoint file, a QR code and a filled in form made into the chat, and the rest
-        of a long file read (`rouh/made_files.py`)."""
+        """A Word, Excel or PowerPoint file, a QR code and a filled in form made into the chat, the rest of a long
+        file read, a table asked, and a file of theirs changed (`rouh/made_files.py`)."""
         from .. import made_files
 
         for one in made_files.TOOLS:
@@ -424,7 +424,7 @@ class MediaTools:
         from .. import attachments, file_facts, made_files, tenancy
         from ..tools import _files_store
 
-        if not await asyncio.to_thread(file_facts.on, switch):
+        if not await asyncio.to_thread(lambda: file_facts.on(switch) or tool in made_files.ALSO and file_facts.on(made_files.ALSO[tool])):
             return untrusted.ours(f"That is switched off ({made_files.TITLES[switch]}, in Evolution, Mutations).")
         chat, store = self.memory.answering_chat(), _files_store()
         if store is None or not chat:
@@ -434,8 +434,8 @@ class MediaTools:
                                                    who=tenancy.speaker())
         except made_files.Refused as exc:
             return untrusted.ours(str(exc))
-        if record is not None:
-            await self._show_file(attachments.marker(record), emit)
+        for one in record if isinstance(record, list) else [record] if record is not None else []:
+            await self._show_file(attachments.marker(one), emit)
         return said
 
     async def _show_file(self, marker, emit):

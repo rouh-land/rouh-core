@@ -264,6 +264,10 @@ def read(path: str, name: str) -> dict:
                 got = {}
             if got:
                 out[key] = got
+    from . import file_signs
+
+    # Night 90's five: a long PDF, a photo nobody can read, numbers kept as text, blanks, a form.
+    out.update(file_signs.read(path, ending))
     return out
 
 
@@ -284,10 +288,26 @@ def main(argv: list[str] | None = None) -> int:
 
 def looked_at(name: str) -> bool:
     """Whether there is anything to look for in a file called this, with the switches as they are."""
+    from . import file_signs
+
     ending = os.path.splitext(name or "")[1].lower()
     return (on("locked_file") and ending in (".pdf", ".zip", ".epub", *WORD, *EXCEL, *SLIDES, *OLD, *APPLE)
             or ending in WORD and on("word_marks") or ending in EXCEL and on("sheet_faults")
-            or ending in PHOTOS and on("photo_when"))
+            or ending in PHOTOS and on("photo_when") or file_signs.looked_at(ending, on))
+
+
+def by_pages(record: dict) -> bool:
+    """Whether this PDF is so long that its words are read, so a message waits for them (big_pdf)."""
+    return record.get("kind") == "pdf" and on("big_pdf") and bool((kept(record) or {}).get("pdf", {}).get("pages"))
+
+
+def first_pages(record: dict) -> bytes | None:
+    """What goes in place of a PDF too long to send whole (`file_signs.first_pages`), None for any other."""
+    if record.get("kind") != "pdf" or not on("big_pdf"):
+        return None
+    from . import file_signs
+
+    return file_signs.first_pages(kept(record) or {}, _side(record))
 
 
 def _path(record: dict) -> tuple[str, str]:
@@ -335,6 +355,10 @@ def keep(record: dict, seconds: float = SECONDS) -> dict:
                 json.dump(facts, fh)
         except OSError:
             log.warning("what %s has in it could not be kept beside it", name)
+        if on("big_pdf"):
+            from . import file_signs
+
+            file_signs.keep_first(record, facts, side)
     return facts if isinstance(facts, dict) else {}
 
 
@@ -409,6 +433,13 @@ def lines(record: dict, facts: dict, words: str | None) -> list[dict]:
         out.append({"switch": "long_file", "bad": False,
                     "line": f"The first {max(1, round(100 * TEXT_LIMIT / len(words)))}% goes with your message; Rouh "
                             "reads on when you ask about the rest."})
+    from . import file_parts, file_signs
+
+    out += file_signs.lines(facts, on)
+    if on("new_version"):
+        line = file_parts.since_line(file_parts.since_kept(record))
+        if line:
+            out.insert(0, {"switch": "new_version", "bad": False, "line": line})
     return out
 
 
@@ -418,7 +449,12 @@ def for_chip(record: dict) -> list[dict]:
     words = None
     if record.get("kind") != "image":
         words = uploads._store().words(record)
-    return lines(record, keep(record), words)
+    facts = keep(record)
+    if on("new_version"):
+        from . import file_parts
+
+        file_parts.since(record)
+    return lines(record, facts, words)
 
 
 def told(record: dict, words: str | None = None) -> str:
@@ -464,7 +500,12 @@ def told(record: dict, words: str | None = None) -> str:
     if words and len(words) > TEXT_LIMIT and on("long_file"):
         out.append(f"{name} is {len(words):,} letters long and the first {TEXT_LIMIT:,} are above. Read the rest with "
                    f"read_attached_file (file \"{record.get('id')}\", and from or find) before you answer about it.")
-    return "\n\n".join(out)[:MOST_SAID]
+    from . import file_parts, file_signs
+
+    out += file_signs.told(str(name), str(record.get("id") or ""), facts, on)
+    if on("new_version"):
+        out.append(file_parts.since_told(str(name), file_parts.since_kept(record)))
+    return "\n\n".join(o for o in out if o)[:MOST_SAID]
 
 
 def add(blocks: list[dict], record: dict, words: str | None = None) -> list[dict]:
@@ -483,13 +524,17 @@ def add(blocks: list[dict], record: dict, words: str | None = None) -> list[dict
 
 def given(records, who) -> None:
     """These files went with a message: each gene that read or said something of one is counted, never a name."""
-    from . import evolution, more_files, uploads
+    from . import evolution, file_parts, file_signs, kept_files, more_files, uploads
 
     for record in records or []:
         try:
             words = uploads._store().words(record) if record.get("kind") not in ("image", "pdf") else None
             if words and words.strip():
                 more_files.count(record, who)
+            kept_files.count(record, words, kept(record) or {}, who)
+            if on("new_version"):
+                # Against the one given before, when this is the same file again, so Rouh is told with the message.
+                file_parts.since(record)
             for one in lines(record, kept(record) or {}, words):
                 switch = one["switch"]
                 detail = os.path.splitext(str(record.get("name") or ""))[1].lower()
@@ -503,6 +548,10 @@ def given(records, who) -> None:
                     evolution.used("sheet_faults", "said", who=who, detail=detail)
                 elif switch == "photo_when":
                     evolution.used("photo_when", "said", who=who, detail=detail)
+                elif switch == "new_version":
+                    evolution.used("new_version", "compared", who=who, detail=detail)
+                else:
+                    file_signs.count(switch, detail, who)
         except Exception:  # noqa: BLE001 - counting is never in the way of a message
             log.exception("a file's genes could not be counted")
 
@@ -513,12 +562,13 @@ TOOL = "read_attached_file"
 DESCRIPTION = (
     "More of a file the person attached in this chat than came with their message: a long document, sheet, book or "
     "email is cut after its first part, and this reads on. Give file as its name or id. Give from as the letter to "
-    f"start at (the first part ends at 40000) to read the next {PART:,} letters, or find to get every place some words "
+    f"start at (the first part ends at 40000) to read the next {PART:,} letters, page for one page of a PDF, or find to get every place some words "
     "appear, with what is around them. Use it before you answer about any part you have not read, and never say a "
     "file was cut off without reading on.")
 SCHEMA = {"type": "object", "properties": {
     "file": {"type": "string", "description": "The file's name, or its id."},
     "from": {"type": "integer", "description": "The letter to start reading at, counted from 0."},
+    "page": {"type": "integer", "description": "For a PDF: the page to read from."},
     "find": {"type": "string", "description": "Words to look for in the whole file."}}, "required": ["file"]}
 
 
@@ -535,7 +585,9 @@ def rest_of(words: str, name: str, start: int | None, find: str) -> str:
             if at < last:
                 continue
             a, b = max(0, at - 300), min(total, at + 500)
-            out.append(f"[from letter {a:,}]\n{words[a:b].strip()}")
+            page = words.rfind("[Page ", 0, at + 1)
+            on_page = re.match(r"\[Page (\d+)\]", words[page:page + 14]) if page >= 0 else None
+            out.append(f"[from letter {a:,}{f', page {on_page[1]}' if on_page else ''}]\n{words[a:b].strip()}")
             last = b
             if len(out) > 12 or sum(map(len, out)) > PART:
                 out.append("There are more: ask with a longer piece of words, or read from a letter.")
