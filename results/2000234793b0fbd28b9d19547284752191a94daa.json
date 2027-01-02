@@ -1,0 +1,8 @@
+{
+  "commit": "2000234793b0fbd28b9d19547284752191a94daa",
+  "ref": "proof/stack-one-release",
+  "ok": true,
+  "result": "success",
+  "at": "2027-01-02T10:01:28Z",
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/53278444493"
+}
