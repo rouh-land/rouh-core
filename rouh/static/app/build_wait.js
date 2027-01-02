@@ -295,7 +295,8 @@ function draw(box, id, tool, named, brief) {
     else if (n === stage) { li.className = 'now'; li.setAttribute('aria-current', 'step'); }
     ol.appendChild(li);
   });
-  box.appendChild(ol);
+  // Stopped with no stage known, four grey stages would say that it did nothing.
+  if (stage || !stopped) box.appendChild(ol);
   // `asking` is a yes or no on a run's record (`runs.task_row`), and the question is its line: the
   // card said "It asks: true" for every waiting run before 13 December 2026.
   var asked = typeof rec.asking === 'string' ? rec.asking : '';
@@ -312,6 +313,7 @@ function draw(box, id, tool, named, brief) {
     line = String(rec.ended_why || '').trim();
     line = line ? line.charAt(0).toUpperCase() + line.slice(1).replace(/\.?$/, '.') : 'It did not say why it stopped.';
     if (rec.landed) line += ' What it had saved before that is kept.';
+    if (taskRecs[id] && !rec.restarted_as) line += ' Ask here to have it carried on.';
   }
   if (!line && !finished && !stopped) line = status === 'starting' ? 'Getting its checkout ready' : 'Thinking about its next step';
   // An ended or waiting run's report opens with its headline and its mark, as Rouh sends it to the
