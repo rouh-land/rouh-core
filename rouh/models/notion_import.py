@@ -32,6 +32,8 @@ class NotionImport(models.Model):
     counts = models.JSONField(default=dict)
     #: What its owner wants done with each group (`notion_plan.py`): {group: keep, out, copy, app, task, people or memory}.
     plan = models.JSONField(default=dict, db_default={})
+    #: Whether its pages have their place among those beside them (`notion_tree.arrange`).
+    arranged = models.BooleanField(default=False, db_default=False)
     made_at = models.FloatField()
     ready_at = models.FloatField(default=0)
 
@@ -79,6 +81,10 @@ class NotionItem(models.Model):
     thing = models.BigIntegerField(default=0, db_default=0)
     into = models.IntegerField(default=-1, db_default=-1)
     alone = models.TextField(blank=True, default="", db_default="")
+    #: Its place among the pages beside it (-1: nothing says), whether there is anything on it, and its icon, sealed.
+    pos = models.IntegerField(default=-1, db_default=-1)
+    full = models.BooleanField(default=False, db_default=False)
+    icon = models.TextField(blank=True, default="", db_default="")
     size = models.BigIntegerField(default=0)
     #: What was wrong with it: damaged, password, unknown, part, words, empty, missing, or "".
     problem = models.TextField(blank=True, default="")
@@ -171,7 +177,7 @@ class NotionRead(models.Model):
 
     id = models.BigAutoField(primary_key=True)
     made_from = models.ForeignKey(NotionImport, on_delete=models.CASCADE, related_name="reads")
-    #: The thing that is looked into again, or 0 for all of it.
+    #: Was the thing that is looked into again; always 0, all of it, since 2 January 2027.
     under = models.BigIntegerField(default=0)
     #: waiting, doing, done or failed; and which of its steps it is at (`notion_method.Reading`).
     state = models.TextField(default="waiting")
@@ -207,7 +213,7 @@ class NotionThing(models.Model):
     lock = models.BooleanField(default=False)
     #: How it was found: map, loose, part, found inside, not said, single; own or apart where its owner made it.
     how = models.TextField(default="map")
-    #: Whether its owner said yes to it, or what it is.
+    #: Was whether its owner said yes to it: since 2 January 2027 their word is on a page (`NotionMark`).
     told = models.BooleanField(default=False)
     #: Why, what shows it, and what to ask, sealed with the upload's key.
     said = models.TextField(blank=True, default="")
@@ -217,8 +223,25 @@ class NotionThing(models.Model):
         indexes = [models.Index(fields=["made_from", "n"], name="notion_thing_of")]
 
 
+class NotionMark(models.Model):
+    """What the owner of a Notion said a page becomes, with everything in it (`notion_tree.py`)."""
+
+    id = models.BigAutoField(primary_key=True)
+    made_from = models.ForeignKey(NotionImport, on_delete=models.CASCADE, related_name="marks")
+    n = models.IntegerField()
+    #: A word of `notion_kinds.DESTS`, or `inside`: as it was read.
+    goes = models.TextField()
+    #: What they wrote of it in their own words, sealed with the upload's key.
+    note = models.TextField(blank=True, default="")
+    made_at = models.FloatField()
+
+    class Meta:
+        db_table = "notion_mark"
+        constraints = [models.UniqueConstraint(fields=["made_from", "n"], name="notion_mark_once")]
+
+
 class NotionFix(models.Model):
-    """One correction of its owner's, by what was before it: numbers alone, for its Undo."""
+    """One word of its owner's, by what was before it, for its Undo: numbers and labels, and a note still sealed."""
 
     id = models.BigAutoField(primary_key=True)
     made_from = models.ForeignKey(NotionImport, on_delete=models.CASCADE, related_name="fixes")

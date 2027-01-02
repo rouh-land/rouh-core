@@ -5,6 +5,7 @@ that what was uploaded is only ever kept encrypted, its intimate pages behind th
 """
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -43,7 +44,7 @@ def notion_page_talks_only_to_itself() -> None:
     expect("attachShadow({ mode: 'closed' })" in page, "an import is drawn where a script of the page around it could read it")
     host = (STATIC / "app/runs.js").read_text()
     host = host[host.index("var NOTION = {"):host.index("var DREAM = {")]
-    expect("contentDocument" not in host and host.count("contentWindow") == 2, "Rouh's page reaches into the frame of an import")
+    expect("contentDocument" not in host and host.count("contentWindow") == 3, "Rouh's page reaches into the frame of an import")
     expect("if (f.id === 'notionFrame') return;" in (STATIC / "app/address.js").read_text(), "Rouh's page listens inside the frame of an import")
 
 
@@ -182,9 +183,10 @@ def _claude_reads_only_what_was_pressed(me, other, uid: str, np) -> None:
     NotionImport.objects.filter(uid=uid).update(plan={})
 
 
-def _taken_for_what_it_is(me, other, uid: str) -> None:
-    """A whole Notion is read on the plan alone and without what is locked; what was made of it is kept sealed; a correction
-    holds for a whole thing and can be undone; and nothing is locked or brought in by any of it."""
+def _tree_of_its_owner(me, other, uid: str) -> None:
+    """A whole Notion is read on the plan alone and without what is locked; what was made of it is kept sealed; its owner's
+    word at the top holds for what is inside, can have exceptions and be undone; both views say the same; and nothing is
+    locked or brought in by any of it."""
     import time
     from types import SimpleNamespace
     from unittest import mock
@@ -192,19 +194,21 @@ def _taken_for_what_it_is(me, other, uid: str) -> None:
     from rouh import codex_plan, modeldefaults, switches
     from rouh import notion_doing as doing
     from rouh import notion_read as nr
-    from rouh.models import NotionFix, NotionImport, NotionItem, NotionRead, NotionRun, NotionThing
+    from rouh import notion_store as store
+    from rouh import notion_tree as nt
+    from rouh.models import NotionFix, NotionImport, NotionItem, NotionMark, NotionRead, NotionRun, NotionThing
 
     use = modeldefaults.BY_ID[nr.USE]
     expect(use.private and use.plan_only and use.claude_code_on_plan and not codex_plan.allowed(use.id, "check-org"),
            "a whole Notion may be read by a model that writes it down, or that is paid for by use")
-    expect(nr.SWITCH in switches.owner_only(), "a Notion is read thing by thing on every Rouh, before its owner said so")
+    expect(nr.SWITCH in switches.owner_only(), "a Notion is read on every Rouh, before its owner said so")
     with mock.patch.object(switches, "on_for", return_value=False):
-        for ask in (lambda: nr.mine(me, uid), lambda: nr.understand(me, uid), lambda: nr.leaf(me, uid, 0)):
+        for ask in (lambda: nt.tree(me, uid), lambda: nr.understand(me, uid), lambda: nt.page(me, uid, 0), lambda: nt.decide(me, uid, 0, "app")):
             try:
                 ask()
             except LookupError:
                 continue
-            expect(False, "a Notion is read thing by thing where that is not on")
+            expect(False, "a Notion is read where that is not on")
     asked: list[str] = []
 
     async def answer(_who, system, question):
@@ -212,42 +216,52 @@ def _taken_for_what_it_is(me, other, uid: str) -> None:
         ns = re.findall(r"^\[(\d+)L?\]", question, re.M)
         return "\n".join('{"n": %s, "is": "recipes", "private": false, "sure": 91, "why": "quartz broth", "also": "notes"}' % n for n in ns) or '{"n": 0}'
 
+    row = NotionImport.objects.get(uid=uid)
     with (mock.patch.object(nr, "on", return_value=True), mock.patch.object(nr, "may", return_value="yes"), mock.patch.object(nr, "_asked", answer),
           mock.patch.object(doing.hooks, "loop", new=_loop())):
         nr.understand(me, uid)
         end = time.time() + 30
-        while time.time() < end and NotionRead.objects.get(made_from__uid=uid).state in nr.ACTIVE:
+        while time.time() < end and NotionRead.objects.get(made_from=row).state in nr.ACTIVE:
             time.sleep(.05)
-        row = NotionRead.objects.get(made_from__uid=uid)
-        expect(row.state == "done", f"a small Notion was not read to its end: {row.state} {row.error}")
+        read = NotionRead.objects.get(made_from=row)
+        expect(read.state == "done", f"a small Notion was not read to its end: {read.state} {read.error}")
         said = " ".join(asked)
         expect("basalt" in said and "obsidian" not in said and "Therapy" not in said, "a locked page, or its name, was in what Claude was asked of a whole Notion")
-        got = nr.mine(me, uid)
-        expect([(t["title"], t["kind"], t["sure"], t["pages"]) for t in got["things"]] == [("Recipes", "recipes", 3, 1)] and got["locked"] == 1, f"a small Notion was taken for something else: {got['things']}")
-        one = got["things"][0]
-        expect(nr.thing(me, uid, one["id"])["why"] == "quartz broth" and "basalt" in nr.leaf(me, uid, one["n"])["text"], "a thing does not say why it is one, or its page cannot be read")
-        kept = repr(list(NotionThing.objects.filter(made_from__uid=uid).values())) + repr(list(NotionRead.objects.filter(made_from__uid=uid).values()))
-        expect("quartz" not in kept and "Recipes" not in kept, "what Claude said of a Notion is kept in plain")
-        fix = nr.is_(me, uid, one["id"], "journal")
-        t = fix["mine"]["things"][0]
-        expect((t["kind"], t["told"], t["lock"]) == ("journal", True, True), "a correction does not hold")
-        expect(not NotionItem.objects.filter(made_from__uid=uid, n=one["n"], apart=True).exists() and not NotionRun.objects.filter(made_from__uid=uid).exclude(state="undone").exists(),
+        nodes = nt.tree(me, uid)["nodes"]
+        expect(sorted((x["k"], x.get("t", ""), x.get("g", "")) for x in nodes) == [(nt.PAGE, "Recipes", "app"), (nt.LOCKED, "", "")],
+               "a Notion does not stand as it was left, or what is locked in it says its name")
+        n, shut = next(x["n"] for x in nodes if x["k"] == nt.PAGE), next(x["n"] for x in nodes if x["k"] == nt.LOCKED)
+        # A page inside it, which Rouh read as something else.
+        key = os.urandom(32)
+        sealed = {"key": store.b64(store.shut(store.Store(uid).key(), f"{uid}:{n + 1000} key", key)), "about": store.b64(store.shut(key, f"{uid}:{n + 1000}", b'{"t": "Sauces"}'))}
+        other_ = NotionThing.objects.create(made_from=row, n=n + 1000, kind="journal", first="journal", sure=90, pages=1, said="")
+        NotionItem.objects.create(made_from=row, n=n + 1000, up=n, last=n + 1000, kind="page", thing=other_.pk, **sealed)
+        by = lambda got: {x["n"]: x for x in got["nodes"]}  # noqa: E731 - read where it is used
+        expect(nt.why(me, uid, n)["why"] == "quartz broth" and "basalt" in nt.page(me, uid, n)["text"] and by(nt.tree(me, uid))[n + 1000]["g"] == "private", "a page does not say why it is what it is, or cannot be read")
+        got = nt.decide(me, uid, n, "pages", "marble words")
+        expect([by(got)[x]["g"] for x in (n, n + 1000)] == ["pages", "pages"] and by(got)[n + 1000]["d"] == "private", "a word at the top does not hold for what is inside, or hides what was read there")
+        expect(nt.why(me, uid, n + 1000)["from"] == n and nt.why(me, uid, n)["from"] is None, "a page does not say which page it follows")
+        expect([(g["goes"], len(g["units"])) for g in nt.preview(me, uid)["groups"]] == [("pages", 1)], "Rouh's way of it says something else than its owner's tree")
+        more = nt.decide(me, uid, n, "pages", None, True)
+        expect(by(more)[n + 1000]["g"] == "private" and nt.why(me, uid, n)["note"] == "marble words", "an exception inside does not hold, or a note is lost")
+        kept = repr([list(m.objects.filter(made_from=row).values()) for m in (NotionThing, NotionRead, NotionMark, NotionFix)])
+        expect(not any(w in kept for w in ("quartz", "Recipes", "marble", "basalt")), "what was said of a Notion is kept in plain")
+        nt.undo(me, uid, more["fix"])
+        last = nt.undo(me, uid, got["fix"])
+        expect([by(last)[x]["g"] for x in (n, n + 1000)] == ["app", "private"] and not row.marks.exists(), "a word cannot be taken back")
+        expect(not NotionItem.objects.filter(made_from=row, n=n, apart=True).exists() and not NotionRun.objects.filter(made_from=row).exclude(state="undone").exists(),
                "planning what would be locked or brought in did it")
-        t = nr.unfix(me, uid, fix["fix"])["mine"]["things"][0]
-        expect((t["kind"], t["told"], t["lock"]) == ("recipes", False, False), "a correction cannot be undone")
-        alone = nr.apart(me, uid, [one["n"]], "notes")
-        expect([(t["kind"], t["pages"]) for t in alone["mine"]["things"]] == [("notes", 1)], "a page taken out of a thing is in both")
-        nr.unfix(me, uid, alone["fix"])
-        expect([t["kind"] for t in nr.mine(me, uid)["things"]] == ["recipes"] and "basalt" not in repr(list(NotionFix.objects.filter(made_from__uid=uid).values())), "a page does not go back into the thing it stood in")
-        for ask in (lambda: nr.mine(other, uid), lambda: nr.leaf(other, uid, one["n"]), lambda: nr.is_(other, uid, one["id"], "notes"), lambda: nr.find(SimpleNamespace(user_id="nobody", org_id="check-org"), uid, "rec")):
+        for ask in (lambda: nt.tree(other, uid), lambda: nt.page(other, uid, n), lambda: nt.decide(other, uid, n, "app"), lambda: nt.look(SimpleNamespace(user_id="nobody", org_id="check-org"), uid, "rec"),
+                    lambda: nt.page(me, uid, shut), lambda: nt.why(me, uid, shut), lambda: nt.decide(me, uid, shut, "app")):
             try:
                 ask()
             except (ValueError, LookupError):
                 continue
-            expect(False, "another person reached what a Notion was taken to be")
-    NotionRead.objects.filter(made_from__uid=uid).delete()
-    NotionThing.objects.filter(made_from__uid=uid).delete()
-    NotionImport.objects.get(uid=uid).items.update(thing=0, alone="", into=-1)
+            expect(False, "another person, or somebody without the PIN, reached what a Notion was taken to be")
+    NotionRead.objects.filter(made_from=row).delete()
+    NotionThing.objects.filter(made_from=row).delete()
+    NotionItem.objects.filter(made_from=row, n=n + 1000).delete()
+    row.items.update(thing=0, alone="", into=-1)
 
 
 def _loop():
@@ -319,7 +333,7 @@ def notion_import_is_kept_sealed() -> None:
         files = b"".join(p.read_bytes() for p in Path(notion_store.root()).rglob("*") if p.is_file())
         for word in ("Therapy", "Recipes", "basalt", "obsidian"):
             expect(word not in kept and word.encode() not in files, f"something of an upload is kept in plain: {word}")
-        _taken_for_what_it_is(me, other, uid)
+        _tree_of_its_owner(me, other, uid)
         _claude_reads_only_what_was_pressed(me, other, uid, np)
         _plan_of_an_import(me, uid, np, doing)
         for ask in (lambda: ni.locked(me, "", uid), lambda: ni.locked(me, "wrong", uid)):

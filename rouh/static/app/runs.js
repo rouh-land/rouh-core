@@ -17602,6 +17602,9 @@ function notionLook() {
   if (!NOTION.open && !notionFrame()) { clearInterval(NOTION.look); NOTION.look = 0; }
 }
 
+/** The browser went back, or on: the page in the frame goes there too. @param {number} n */
+function notionBack(n) { notionFrame().contentWindow.postMessage({ type: 'rouh-notion-back', at: n }, location.origin); }
+
 /** Nothing has come: Rouh is away, or this device has no connection. */
 function notionSlow() {
   if (!notionFrame() || $('notionBody').getAttribute('aria-busy') !== 'true') return;
@@ -17640,6 +17643,7 @@ window.addEventListener('message', function (e) {
     if (!narrow()) f.focus();
   } else if (e.data.word === 'busy') NOTION.busy = true;
   else if (e.data.word === 'idle') NOTION.busy = false;
+  else if (/^at[0-9]$/.test(e.data.word)) roadLevel(NOTION_ROAD, Number(e.data.word.slice(2)));
   else if (e.data.word === 'journal') dreamOpen();
   else if (e.data.word === 'signin') location.href = '/login?next=/notion';
 });
@@ -17659,7 +17663,7 @@ window.addEventListener('message', function (e) {
    half written is sealed, and is gone from the page. Coming back begins it again, locked. */
 
 /* `at`: how many levels under its list the journal's page is, as it last said; the one road back is below. */
-var DREAM = { open: false, look: 0, slow: 0, at: 0, quiet: 0, beside: false };
+var DREAM = { open: false, look: 0, slow: 0, beside: false };
 //: How long a journal has to seal what was half written before its frame goes anyway.
 var DREAM_LAST = 1500;
 
@@ -17739,30 +17743,40 @@ function dreamAway() {
    the history with the journal's address on it and its level in its state (`dreamAt`). The journal says at which level it
    is, and the history is brought there; the history moves by the person's hand, and the journal is told to go there. */
 
-function dreamEntry() { return Number((history.state || {}).dreamAt) || 0; }
+var DREAM_ROAD = { key: 'dreamAt', path: '/dream-journal', at: 0, quiet: 0, seen: dreamSeen, say: function (n) { dreamSay(/** @type {HTMLIFrameElement} */ ($('dreamFrame')), { type: 'rouh-dream-back', at: n }); } };
+/* The same road in somebody's Notion (`notionread.js`): each page opened in it, and its second list, is a step. ‹owner›,
+   2 January 2027, could not go back with the browser. */
+var NOTION_ROAD = { key: 'notionAt', path: '/notion', at: 0, quiet: 0, seen: notionSeen, say: notionBack };
 
-function dreamLevel(n) {
-  DREAM.at = n;
-  if (DREAM.quiet) return;   // the history is still on its way: brought there when it arrives
-  var here = dreamEntry(), path = location.pathname + location.search;
-  if (location.pathname !== '/dream-journal' || n === here) return;
+/** @param {typeof DREAM_ROAD} road */
+function roadEntry(road) { return Number((history.state || {})[road.key]) || 0; }
+
+/** The history, brought to the level the frame says it is at.
+    @param {typeof DREAM_ROAD} road @param {number} n */
+function roadLevel(road, n) {
+  road.at = n;
+  if (road.quiet) return;   // the history is still on its way: brought there when it arrives
+  var here = roadEntry(road), path = location.pathname + location.search;
+  if (location.pathname !== road.path || n === here) return;
   if (n < here) {
-    DREAM.quiet = Date.now();
-    setTimeout(function () { if (DREAM.quiet) { DREAM.quiet = 0; } }, 1200);
+    road.quiet = Date.now();
+    setTimeout(function () { if (road.quiet) { road.quiet = 0; } }, 1200);
     history.go(n - here);
     return;
   }
   for (var i = here + 1; i <= n; i++) {
-    history.pushState(Object.assign(navStep(path), { dreamAt: i }), '', path);
+    history.pushState(Object.assign(navStep(path), { [road.key]: i }), '', path);
     NAV.list[NAV.cur].j = Date.now();   // a step of its own, though the screen is the same: Rouh's arrow stops at it
   }
   addrTouch();
 }
 
 window.addEventListener('popstate', function () {
-  if (DREAM.quiet) { DREAM.quiet = 0; if (dreamSeen()) dreamLevel(DREAM.at); return; }
-  var f = /** @type {HTMLIFrameElement | null} */ ($('dreamFrame'));
-  if (f && dreamSeen() && location.pathname === '/dream-journal' && dreamEntry() !== DREAM.at) dreamSay(f, { type: 'rouh-dream-back', at: dreamEntry() });
+  [[DREAM_ROAD, 'dreamFrame'], [NOTION_ROAD, 'notionFrame']].forEach(function (x) {
+    var road = /** @type {typeof DREAM_ROAD} */ (x[0]);
+    if (road.quiet) { road.quiet = 0; if (road.seen()) roadLevel(road, road.at); return; }
+    if ($(/** @type {string} */ (x[1])) && road.seen() && location.pathname === road.path && roadEntry(road) !== road.at) road.say(roadEntry(road));
+  });
 });
 
 function dreamOpen() {
@@ -17782,7 +17796,7 @@ function dreamClose() {
   clearInterval(DREAM.look);
   document.querySelectorAll('.dream-slow').forEach(function (n) { n.remove(); });
   dreamAway();
-  DREAM.at = 0;
+  DREAM_ROAD.at = 0;
   showLayer(null);
   dreamMark();
 }
@@ -17804,7 +17818,7 @@ window.addEventListener('message', function (e) {
   } else if (e.data.word === 'close') dreamClose();
   // A reading as a PDF, just made (`rouh/dreamshare.py`): this window knows how each app saves a file.
   else if (e.data.word === 'paper') window.RouhPaper.file('/api/dream-journal/share/paper', 'A dream reading.pdf');
-  else if (/^at[0-3]$/.test(e.data.word)) dreamLevel(Number(e.data.word.slice(2)));
+  else if (/^at[0-3]$/.test(e.data.word)) roadLevel(DREAM_ROAD, Number(e.data.word.slice(2)));
   else if (e.data.word === 'signin') location.href = '/login?next=/dream-journal';
 });
 

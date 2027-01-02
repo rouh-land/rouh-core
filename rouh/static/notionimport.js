@@ -35,7 +35,9 @@
   const SAYS = Object.freeze({
     ready: { type: 'rouh-notion', word: 'ready' }, signin: { type: 'rouh-notion', word: 'signin' }, journal: { type: 'rouh-notion', word: 'journal' },
     busy: { type: 'rouh-notion', word: 'busy' }, idle: { type: 'rouh-notion', word: 'idle' },
-    find: { type: 'rouh-page-key', key: 'k', meta: true }
+    find: { type: 'rouh-page-key', key: 'k', meta: true },
+    at0: { type: 'rouh-notion', word: 'at0' }, at1: { type: 'rouh-notion', word: 'at1' }, at2: { type: 'rouh-notion', word: 'at2' }, at3: { type: 'rouh-notion', word: 'at3' }, at4: { type: 'rouh-notion', word: 'at4' },
+    at5: { type: 'rouh-notion', word: 'at5' }, at6: { type: 'rouh-notion', word: 'at6' }, at7: { type: 'rouh-notion', word: 'at7' }, at8: { type: 'rouh-notion', word: 'at8' }, at9: { type: 'rouh-notion', word: 'at9' }
   });
   // In braces, for Safari: as the last thing a function gives back, the call would seem to come from the page around.
   /** @param {keyof typeof SAYS} which */
@@ -77,13 +79,13 @@
   const P = h('div', { class: 'page' }, M, TOAST);
   ROOT.append(P);
   let toastGone = 0;
-  /** `low`: above what stands at the foot, where the top is somebody else's. */
-  function toast(words, undo, low) {
+  /** `low`: above what stands at the foot, where the top is somebody else's. `more`: another button, {words, run}. */
+  function toast(words, undo, low, more) {
     TOAST.classList.toggle('low', !!low);
-    TOAST.replaceChildren(h('span', { text: words }), undo ? button('', 'Undo', () => { TOAST.hidden = true; undo(); }) : '');
+    TOAST.replaceChildren(h('span', { text: words }), more ? button('', more.words, () => { TOAST.hidden = true; more.run(); }) : '', undo ? button('', 'Undo', () => { TOAST.hidden = true; undo(); }) : '');
     TOAST.hidden = false;
     clearTimeout(toastGone);
-    toastGone = setTimeout(() => { TOAST.hidden = true; }, undo ? 9000 : 2600);
+    toastGone = setTimeout(() => { TOAST.hidden = true; }, undo ? 12000 : 2600);
   }
 
   /* ---- Rouh's side ---- */
@@ -241,7 +243,7 @@
   setInterval(() => { if (S.open && (Date.now() - S.touched > IDLE || (document.hidden && Date.now() - S.hiddenAt > AWAY))) { shut(); toast('Locked again.'); } }, 5000);
   ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach((ev) => window.addEventListener(ev, () => { S.touched = Date.now(); }, { passive: true, capture: true }));
   document.addEventListener('visibilitychange', () => { P.classList.toggle('covered', document.hidden); if (document.hidden) S.hiddenAt = Date.now(); else if (S.open && Date.now() - S.hiddenAt > AWAY) shut(); });
-  window.addEventListener('message', (e) => { if (e.source === window.parent && e.origin === location.origin && e.data && e.data.type === 'rouh-notion-lock') shut(); });
+  window.addEventListener('message', (e) => { if (e.source !== window.parent || e.origin !== location.origin || !e.data) return; if (e.data.type === 'rouh-notion-lock') shut(); else if (e.data.type === 'rouh-notion-back' && READ) READ.to(Number(e.data.at) || 0); });
   window.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); tell('find'); } });
 
   const un64 = (t) => L.unb64(t);
@@ -368,10 +370,13 @@
   /* ---- here: what it all is (`notionread.js`), where this Rouh has that ---- */
 
   /** The newest upload's came with the first answer, and is used once. */
-  function given(imp) { const g = S.state.imports[0] === imp ? S.state.mine : null; S.state.mine = null; return g; }
+  function given(imp) { const g = S.state.imports[0] === imp ? S.state.tree : null; S.state.tree = null; return g; }
+  /** How deep one is in it, for the browser's own Back: Rouh's page keeps that many steps, and says to which one went. */
+  const AT = /** @type {(keyof typeof SAYS)[]} */ (['at0', 'at1', 'at2', 'at3', 'at4', 'at5', 'at6', 'at7', 'at8', 'at9']);
   const READ = window.RouhNotionRead && window.RouhNotionRead({
     h: h, button: button, icon: icon, many: many, num: (n) => Number(n).toLocaleString('en-GB'), put: put, get: get, say: say, work: work, toast: toast, svg: (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag), hush: () => { TOAST.hidden = true; }, errorLine: errorLine, fold: fold,
     scene: (...all) => scene(...all), sheetOf: (rows) => sheetOf(rows), marked: (text, go) => marked(text, current(), go), dots: () => dots(current()), which: () => which(),
+    active: () => /** @type {HTMLElement | null} */ (ROOT.activeElement), at: (n) => { tell(AT[n]); }, back: (n) => { READ.to(n); tell(AT[n]); },
     check: () => { const imp = current(); return check(imp, imp.counts.faults + imp.counts.parts_gone); }, lockedPart: lockedPart
   });
   /** What is behind the PIN, in a place of its own: its list, and a page of it. Nothing comes out of the lock from here. */
