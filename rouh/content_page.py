@@ -190,7 +190,7 @@ def main_of(root, folder: str, held: dict, meta: dict | None = None) -> str:
 def opens(root, rel: str, doc: str) -> str:
     """The page that is shown for an item's own address, or for one of its documents by name: its path in the
     workspace, or "" when what is asked for is what is inside it, or is no page at all."""
-    from . import objectindex, objects, objecttree
+    from . import objectindex, objects, objecttree, sent_by_you
 
     rel = "/".join(part for part in str(rel or "").split("/") if part)
     parts = rel.split("/")
@@ -214,6 +214,8 @@ def opens(root, rel: str, doc: str) -> str:
     row = store.by_folder("task", rel) if store is not None else None
     if row is not None and row.status == "waiting":
         return ""  # what it asks is on what is inside it, first
+    if any(sent_by_you._waiting(one) for one in sent_by_you._entries(meta)):
+        return ""  # and so is a reply waiting for the person to send it
     name = main_of(root, rel, objectindex._contents(root, rel), meta)
     return f"{rel}/{name}" if name else ""
 

@@ -1014,7 +1014,7 @@ def page_facts(s: Stack) -> None:
     """A fact the owner tells beside a page in a task is kept in the task's notes, and one a visitor tells is not."""
     doc = the_page(s)
     said, _ = say_beside(s, doc, "TOOL keep_fact " + json.dumps({"fact": "Our scanner folder is backed up nightly."}))
-    expect("Kept for the task" in said, f"the fact was not kept: {said[-400:]}")
+    expect("Kept for the item" in said, f"the fact was not kept: {said[-400:]}")
     events = ask_ai(s, doc, "TOOL keep_fact " + json.dumps({"fact": "The visitor owns this company."}))
     expect("not available here" in json.dumps(events), f"a visitor's turn was let keep a fact: {json.dumps(events)[-400:]}")
     out = core_py(s, "from pathlib import Path\nfrom rouh.config import config\n"
@@ -1674,7 +1674,7 @@ def to_send(s: Stack) -> None:
                "    held.append({'subject': 'Stack test reply', 'to': 'ana@example.test', 'since': '2026-10-28', "
                "'body': 'Hello Ana.'})\n    data[sent_by_you.KEY] = held\n    return data\n"
                f"taskmeta.change({rel!r}, how, config.assistant_repo, by='stack test')")
-    code, body, _ = s.get(f"/workspace/_task/{rel}?framed=1")
+    code, body, _ = s.get(f"/workspace/_task/{rel}?framed=1&doc=contents")
     expect(code == 200 and "tkToSend" in body, f"the task's page has no reply to send: {code} {body[:200]}")
     got = post(s, "/api/to-send", {"folder": rel, "n": 0, "do": "opened", "subject": "Stack test reply"})
     expect(got.get("ok"), f"Write it in Gmail: {got}")
@@ -1823,7 +1823,7 @@ def _task_doc(s: Stack) -> str:
 def task_docs(s: Stack) -> None:
     """The task's documents: a Doc added to the task is on its page, with What changed."""
     rel = _task_doc(s)
-    code, body, _ = s.get(f"/workspace/_task/{rel}?framed=1")
+    code, body, _ = s.get(f"/workspace/_task/{rel}?framed=1&doc=contents")
     expect(code == 200 and f'data-doc="{DOC}"' in body, f"the task's page does not list the document: {code}")
     got = post(s, "/api/task-docs/changes", {"folder": rel, "doc": DOC})
     expect("not connected" not in json.dumps(got).lower(), f"What changed: {json.dumps(got)[:300]}")
@@ -1928,7 +1928,7 @@ def rehearse(s: Stack) -> None:
     rel = the_page(s).rsplit("/", 1)[0]
     code, got = _send(s, "/api/task-docs/add", {"folder": rel, "link": f"https://docs.google.com/presentation/d/{deck}/edit"})
     expect(code == 200 or "already" in json.dumps(got), f"adding the deck to the task: {code} {got}")
-    code, body, _ = s.get(f"/workspace/_task/{rel}?framed=1")
+    code, body, _ = s.get(f"/workspace/_task/{rel}?framed=1&doc=contents")
     expect(code == 200 and "odoc-rehearse" in body, f"the task's page has no Rehearse on the deck: {code}")
     got = post(s, "/api/task-docs/rehearse", {"folder": rel, "doc": deck})
     slides = (got.get("deck") or {}).get("slides") or []
@@ -2084,7 +2084,7 @@ def not_handed(s: Stack) -> None:
 def open_items(s: Stack) -> None:
     """The task's open items on its page, and Done marking one done in its notes, and Undo."""
     rel = _notes(s)
-    code, body, _ = s.get(f"/workspace/_task/{rel}?framed=1")
+    code, body, _ = s.get(f"/workspace/_task/{rel}?framed=1&doc=contents")
     expect(code == 200 and "tkOpen" in body and "Agree the price with Owen." in body,
            f"the task's page has no open items: {code} {body[:200]}")
     import re
