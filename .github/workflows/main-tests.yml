@@ -82,7 +82,7 @@ jobs:
         # core's check refuses all four: proved here on every push, with a guard image of this commit.
         run: |
           set -euo pipefail
-          docker build -q -f guard/Dockerfile -t rouh-guard-test . >/dev/null
+          tests/stack/again.sh docker build -q -f guard/Dockerfile -t rouh-guard-test . >/dev/null
           python3 guard/policy/fixtures/host_files.py --guard rouh-guard-test
 
       - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6  # v4.7.0
@@ -94,8 +94,8 @@ jobs:
       - name: The protected core from this commit, and the newest published base
         run: |
           set -euo pipefail
-          docker build -q -f guard/Dockerfile -t rouh-guard:check .
-          docker pull -q "$PREFIX/rouh-base:latest"
+          tests/stack/again.sh docker build -q -f guard/Dockerfile -t rouh-guard:check .
+          tests/stack/again.sh docker pull -q "$PREFIX/rouh-base:latest"
           docker run --rm --entrypoint cat "$PREFIX/rouh-base:latest" /opt/rouh-base/base.env
 
       - name: The whole check, as a first start would run it

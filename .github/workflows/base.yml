@@ -313,7 +313,7 @@ jobs:
           set -euo pipefail
           j() { jq -r ".$1" "src/$BASE_DIR/line.json"; }
           mkdir -p digests
-          docker buildx build --platform "linux/$ARCH" -f src/deploy/container/Dockerfile.base \
+          src/tests/stack/again.sh docker buildx build --platform "linux/$ARCH" -f src/deploy/container/Dockerfile.base \
             --build-arg PYTHON_IMAGE="$(j python_image)" --build-arg NODE_IMAGE="$(j node_image)" \
             --build-arg CODEX_VERSION="$(j codex)" --build-arg PLAYWRIGHT_MCP_VERSION="$(j playwright_mcp)" \
             --build-arg PGCLIENT_IMAGE="$(j postgres_image)" \
@@ -327,7 +327,7 @@ jobs:
             --metadata-file meta-base.json src
           base="$PREFIX/rouh-base@$(jq -r '."containerimage.digest"' meta-base.json)"
           echo "$base" > "digests/base-$ARCH"
-          docker pull -q "$base"
+          src/tests/stack/again.sh docker pull -q "$base"
           src/deploy/container/check-image.sh "$base" base
           docker run --rm --entrypoint cat "$base" /opt/rouh-base/dpkg.txt > "digests/dpkg-$ARCH.txt"
           docker run --rm --entrypoint cat "$base" /opt/rouh-base/base.env > "digests/base-$ARCH.env"
@@ -336,7 +336,7 @@ jobs:
       - name: Build the protected core, push it by digest, check it holds no Rouh code
         run: |
           set -euo pipefail
-          docker buildx build --platform "linux/$ARCH" -f src/guard/Dockerfile \
+          src/tests/stack/again.sh docker buildx build --platform "linux/$ARCH" -f src/guard/Dockerfile \
             --build-arg PYTHON_IMAGE="$(jq -r .python_image "src/$BASE_DIR/line.json")" --build-arg GUARD_LEVEL="$LEVEL" \
             --label "org.opencontainers.image.source=$SOURCE" \
             --label "org.opencontainers.image.revision=$COMMIT" \
@@ -346,7 +346,7 @@ jobs:
             --metadata-file meta-guard.json src
           guard="$PREFIX/rouh-guard@$(jq -r '."containerimage.digest"' meta-guard.json)"
           echo "$guard" > "digests/guard-$ARCH"
-          docker pull -q "$guard"
+          src/tests/stack/again.sh docker pull -q "$guard"
           src/deploy/container/check-image.sh "$guard" guard
           # The stack check a Linux machine runs out of this image is the one the release signs, on each platform.
           for f in policy/stack-policy.json rouh_guard/stackpolicy.py; do

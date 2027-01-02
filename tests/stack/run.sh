@@ -73,14 +73,14 @@ if [ -z "$base" ] || [ -z "$guard" ]; then
     node="$(printf '%s' "$built" | python3 "$here/built_from.py" "$node")"
     say "from $python and $node"
   fi
-  docker buildx build --load -f "$repo/deploy/container/Dockerfile.base" \
+  "$here/again.sh" docker buildx build --load -f "$repo/deploy/container/Dockerfile.base" \
     --build-arg PYTHON_IMAGE="$python" --build-arg NODE_IMAGE="$node" \
     --build-arg CODEX_VERSION="$(pin codex 0.163.0)" --build-arg PLAYWRIGHT_MCP_VERSION="$(pin playwright_mcp 0.0.83)" \
     --build-arg PGCLIENT_IMAGE="$postgres" \
     --build-arg BASE_LINE="$(pin line test)" --build-arg BASE_LEVEL="$(pin level test)" \
     ${STACK_TEST_CACHE:+--cache-from "$STACK_TEST_CACHE"} \
     -t "$base" "$repo" || { say "the base did not build"; exit 1; }
-  docker buildx build --load -f "$repo/guard/Dockerfile" \
+  "$here/again.sh" docker buildx build --load -f "$repo/guard/Dockerfile" \
     --build-arg PYTHON_IMAGE="$python" --build-arg GUARD_LEVEL=test \
     -t "$guard" "$repo" || { say "the protected core did not build"; exit 1; }
 fi
@@ -156,7 +156,10 @@ docker run --rm --user 0:0 -v "$project-guard-files:/opt/rouh-guard:ro" -v "${pr
   -v "${project}_code:/code:ro" --entrypoint python "$base" -I /opt/rouh-guard/bin/rouh-code-install --extra-only /code \
   || { say "the libraries the code needs could not be put in /extra"; exit 1; }
 
-# 3. The stack, started the way an install starts it, and every part waited for.
+# 3. The stack, started the way an install starts it, and every part waited for. The one image it takes
+# from outside is fetched first, so a stumble there is not read as a stack that does not start.
+docker image inspect "$postgres" >/dev/null 2>&1 || "$here/again.sh" docker pull -q "$postgres" \
+  || { say "the database's image could not be fetched"; exit 1; }
 say "starting the stack"
 "${compose[@]}" up -d 2>&1 | tail -5
 healthy=""

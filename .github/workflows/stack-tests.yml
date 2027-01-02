@@ -134,7 +134,10 @@ jobs:
           disks=${disks//$'\n'/'%0A'}
           echo "::notice title=Disks after the stack ($ARCH, $PART)::$disks"
           if [ "$status" != 0 ]; then
-            detail=$(grep -Ei 'error|failed|did not|not found|no such|denied' stack-test.log | tail -n 12)
+            # A build's progress lines ("#21 3.8 ... liberror-perl") and the checks that passed are left out:
+            # they held words such as "error" and hid the reason. A build says its own failure again at its end.
+            detail=$(grep -vE '^(#[0-9]+ [0-9.]+ |ok  |STACK-TEST )' stack-test.log \
+              | grep -Ei 'error|fail|did not|could not|refused|not found|no such|denied' | tail -n 12 | cut -c1-900)
             [ -n "$detail" ] || detail=$(tail -n 8 stack-test.log)
             detail=${detail//'%'/'%25'}
             detail=${detail//$'\r'/'%0D'}

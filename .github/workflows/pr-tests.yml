@@ -60,8 +60,8 @@ jobs:
       - name: The protected core from this pull request, and the newest published base
         run: |
           set -euo pipefail
-          docker build -q -f guard/Dockerfile -t rouh-guard:check .
-          docker pull -q "$PREFIX/rouh-base:latest"
+          tests/stack/again.sh docker build -q -f guard/Dockerfile -t rouh-guard:check .
+          tests/stack/again.sh docker pull -q "$PREFIX/rouh-base:latest"
           docker run --rm --entrypoint cat "$PREFIX/rouh-base:latest" /opt/rouh-base/base.env
 
       - name: The whole check, as a first start would run it
