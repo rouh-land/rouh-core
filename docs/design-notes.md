@@ -1756,6 +1756,24 @@ The record makes drift visible; a waiting change never makes this Rouh appear up
   Waiting changes are retried on the next update; urgent security work is retried in half an hour, using the already downloaded release. My own path still prevents automatic retries.
   General gives one plain note per outcome, including what was copied, adapted and waiting, without asking a person to solve implementation details.
 
+**Every way an update can stop, and what then** (2 January 2027).
+Each ends with the Rouh on a working version and nobody asked, and each that leaves it short of the newest is told to the makers (`rouh/update_report.py`), whose Rouh repairs it (`rouh/self_repair.py`).
+
+| What stops it | What happens | Proved by |
+|---|---|---|
+| A change of its own and the release meet, and no model can fit them | that one change is set aside, named, and put back later (`set_aside`, `give_back`) | `rouh/selfcheck/one_release.py` |
+| The release itself fails there: a check on its data, a database change | the newest earlier release that passes goes in whole (`step_back`), never a mix; the failed one is left alone for a day, and the next is taken from there | `rouh/selfcheck/bad_release.py` |
+| A release moves or splits a file | its own lines go where the code went (`carry`) | `rouh/selfcheck/moved_code.py` |
+| It is many releases behind | one undo point for all of them | `many_releases_behind`, `tests/updates/replay.py` |
+| It is cut off | it goes on, or starts again, whole | `updates.cut-off` in the stack test |
+| The new version's screen does not open, or the server does not answer | the protected core goes back by itself | `updates.*` and `rescue.*` in the stack test |
+| The update step is broken | the protected core brings the release's (`updatestep.py`) | `tests/updates/replay.py`, over the code of each day |
+| The updater is broken anywhere else | after two days of being on, the protected core brings the newest release (`Opened.overdue`, core 1.4.3) | `tests/updates/broken_updater.py` |
+| The type checker cannot be fetched from npm | the release, which passed it where it was made, is not held for it | `tests/updates/replay.py` |
+
+`tests/updates/replay.py` plays every update that ever failed on somebody's Rouh again, to the commit being released, on a made-up Rouh of that day with changes of its own: a failure of a new kind adds its version and files to `CASES` in the change that repairs it.
+It is a job of Tests on main, so a release that one of them cannot take does not go out.
+
 **The model bar.** `ROUH_CODE_UPDATE_MODEL_TIER=smart` is the required frontier tier; a lower bar is refused.
 Models has a dedicated use, **Fitting updates to your own changes** (`code_adapt`), initially Smart.
 The actual selected model must belong to the published standard's Smart tier, including when the use is Custom or the installation is in Saver.

@@ -192,6 +192,14 @@ def mode() -> str:
     return got if got in MODES else DEFAULT_MODE
 
 
+def _say_mode() -> None:
+    """The protected core told how this Rouh takes releases, so that it brings them itself should this code break."""
+    from . import guardface
+
+    with contextlib.suppress(guardface.Refused, guardface.Unavailable):       # One from before core 1.4.3 does not know it.
+        guardface.ask("riding", mode="own" if on_its_own() or makes_releases() else mode())
+
+
 def set_mode(who, value: str) -> str:
     _admin(who)
     if value not in MODES:
@@ -1908,6 +1916,7 @@ class Watch:
             said = ""
             try:
                 if _guard():
+                    await asyncio.to_thread(_say_mode)
                     said = await ride_once()
                 if makes_releases():
                     from . import code_release

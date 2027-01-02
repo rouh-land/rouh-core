@@ -53,6 +53,7 @@ from .moved_code import (
     left_out_comes_back, long_line_keeps_both_additions, record_keeps_what_went_live, split_leaves_nothing_out_in_silence,
     split_takes_its_own_lines,
 )
+from .bad_release import many_releases_behind, the_newest_that_passes
 from .one_release import a_change_that_breaks_it_holds_nothing, a_release_is_fitted_as_it_ends, one_change_holds_nothing
 from .urgent_track import urgent_carries_only_the_repair, urgent_reaches_a_stuck_rouh, urgent_reaches_every_rouh
 from .own_telegram import telegram_key_in_every_copy, telegram_only_to_linked
@@ -305,6 +306,12 @@ _own(a_release_is_fitted_as_it_ends, "a release is fitted as it ends, not change
 
 _own(a_change_that_breaks_it_holds_nothing, "an own change that breaks a release holds nothing back either",
      "it is set aside like one whose lines clash, and a release that fails by itself takes nothing of this Rouh's own out")
+
+_own(the_newest_that_passes, "a release that fails here by itself holds back only what came after the fault",
+     "a check or a database change that does not pass: the newest release that does goes in, the makers are told, and the next one goes in from there")
+
+_own(many_releases_behind, "a Rouh two hundred changes behind is on the newest in one go",
+     "its own lines kept, one undo point and one restart")
 
 _own(one_change_holds_nothing, "one change never holds a release back",
      "when no model can fit a clash, the release goes in with only the own change that clashes set aside, and that one comes back by itself")

@@ -2978,6 +2978,10 @@ def joined(entries: list[dict], work: Path, start: str) -> dict:
             "model": next((e["model"] for e in proved if e.get("model")), "")}
 
 
+#: How a refusal begins when the page's types could not be checked at all, rather than did not pass (`buildchecks`).
+NO_CHECKER = "the page's types could not be checked"
+
+
 def _propose(rows: list[dict], entries: list[dict], rel: dict, by: str, work: Path, keep: dict | None = None) -> bool:
     """What `work` holds, as one undo point for every change in `rows`, whose record of how each was
     taken is `entries`. True when it went live, False when the protected core went away while it checked."""
@@ -3030,6 +3034,11 @@ def _propose(rows: list[dict], entries: list[dict], rel: dict, by: str, work: Pa
     refused = checks_refuse(base_now, commit, skip=("design",),
                             why_skipped="a master change's screen was designed and checked where master landed it") \
         if checks_refuse else ""
+    if NO_CHECKER in refused:
+        # The checker comes from npm. A Rouh that cannot reach npm took no release at all, and its own changes were blamed
+        # (found by tests/updates/replay.py). What the release brings passed this very check where it was made.
+        u.log.warning("update: the page's types are not checked here, for the checker could not be had: %s", refused[:300])
+        refused = checks_refuse(base_now, commit, skip=("design", "types"), why_skipped="the checker could not be fetched here")
     if not checks_refuse:
         u.log.info("update: this Rouh's code has no build checks yet; the protected core's checks hold %s", commit[:12])
     if refused:
@@ -3731,6 +3740,93 @@ def put_back_own() -> str:
     return "" if refused else "put back this Rouh's own changes that an update had left out"
 
 
+# --- The newest release that works here (2 January 2027) ------------------------------------------------
+#
+# ‹owner›, 2 January 2027: "we need to resolve this for all kinds of situations and future scenarios". A release can
+# fail on a Rouh with nothing of that Rouh's own to blame: a check that does not pass on its data, a database change
+# its rows do not allow. Setting its own changes aside cannot help, and until this day everything released before the
+# fault waited with it. Every release was whole and passed every test, so this Rouh then takes the newest earlier one
+# that passes here: never a mix, always a version that was out. The makers are told of the one that failed
+# (`update_report`), and the next release is taken from there.
+
+#: Earlier releases tried in the place of one, each once; and how long the one that failed is then left alone.
+STEPS_BACK, LEFT_ALONE = 3, 20 * 3600
+
+
+def _only_to(doc: dict, commit: str) -> None:
+    """The record as it is for a Rouh that was told of no release after `commit`; a later look lists the rest anew."""
+    at = [r["master"] for r in doc["changes"]].index(commit)
+    doc["changes"] = [r if r.get("status") in TAKEN else {**r, "status": "waiting", "reason": NOT_TRIED, "tries": 0, "blocked_by": None}
+                      for r in doc["changes"][:at + 1]]
+    doc["seen"] = commit
+    for k in ("prepared", "unit", "whole_release"):
+        doc.pop(k, None)
+
+
+def _earlier(doc: dict, rel: dict, stopped: dict, tried: list[str]) -> dict | None:
+    """The release to try next in the place of `rel`: the newest from before the change it stopped at, then halfway
+    down what is left."""
+    order = [r["master"] for r in doc["changes"]]
+    first = next((i for i, r in enumerate(doc["changes"]) if r.get("status") not in TAKEN), len(order))
+    most = min([len(order) - 1, *(order.index(c) for c in tried if c in order)])
+    out = {}
+    for r in [*(rel.get("recent") or []), *((u.state().get("release") or {}).get("recent") or [])]:
+        c = current(r.get("commit"))
+        if c in order and first <= order.index(c) < most:
+            out[order.index(c)] = {**r, "commit": c}
+    if not out or len(tried) >= STEPS_BACK:
+        return None
+    places = sorted(out)
+    before = [i for i in places if i < order.index(stopped["master"])]
+    return out[places[(len(places) - 1) // 2] if tried else before[-1] if before else places[-1]]
+
+
+def step_back(doc: dict, rel: dict, by: str, work: Path, stopped: dict) -> bool:
+    """An earlier release in the place of one that does not pass here; True when one went to the protected core. Else
+    the record is as it was."""
+    kept = dict(doc)
+    back = doc.get("back") or {}
+    tried = list(back.get("tried") or []) if back.get("for") == rel["commit"] and back.get("on") == _START[0] else []
+    whole = doc.get("whole_release") or {}
+    # What the checks said of the release as git merged it; a later try may have ended on less, such as no model to ask.
+    said = f"The release did not pass its checks here: {whole.get('why')}" if whole.get("refused_tree") and \
+        whole.get("release") == rel["commit"] and whole.get("start") == _START[0] else str(stopped.get("reason") or "")
+    why = {"for": rel["commit"], "on": _START[0], "number": str(rel.get("number") or ""), "change": stopped["master"], "reason": said[:600]}
+    while (older := _earlier(kept, rel, stopped, tried)) is not None:
+        tried.append(older["commit"])
+        doc.clear()
+        doc.update(kept)
+        _only_to(doc, older["commit"])
+        # Written down before it goes: the restart that follows may cut this off.
+        doc["back"] = {**why, "tried": tried, "took": {k: v for k, v in older.items() if k != "recent"}, "at": time.time()}
+        save(doc)
+        u._git("reset", "--hard", _START[0], cwd=work, check=True)
+        u._git("clean", "-fdq", cwd=work, check=True)
+        _END[:] = [older["commit"]]
+        u._step(f"the newest release does not pass here yet; trying the one before it, {u.label(older['commit'], older)}")
+        since = time.time()
+        if whole_release(doc, older, by, work):
+            return True
+        at = take_all(doc, older, by, work, since)
+        if at is None or (not at.get("plan_wait") and set_aside(doc, older, by, work)):
+            return True
+        if at.get("plan_wait"):
+            break
+    doc.clear()
+    doc.update(kept)
+    doc["back"] = {**why, "tried": tried, "took": None, "at": time.time()}
+    _END[:] = [rel["commit"]]
+    save(doc)
+    return False
+
+
+def stepped_back(doc: dict | None = None) -> dict:
+    """The release that did not pass here, while this Rouh runs an earlier one in its place; {} when there is none."""
+    doc = doc if doc is not None else ledger()
+    back = doc.get("back") or {}
+    return back if back.get("took") and doc.get("changes") and _through(doc) == back["took"]["commit"] else {}
+
+
 def _newest_known(rel: dict, doc: dict) -> dict:
     """`rel`, or the newer release that came out while this update was on its way: the record lists its
     changes already, and what goes in is named for the release it is."""
@@ -3749,9 +3845,16 @@ def advance(rel: dict, by: str, work: Path) -> None:
     """One pass of an update: the whole release as one protected undo point, or nothing of it."""
     reconcile_ledger()
     b = u.base()
-    doc = scan(rel, b)
-    # A release named before shared main's history was rewritten is walked as the commit it now is.
-    rel = _newest_known({**rel, "commit": current(rel["commit"])}, doc)
+    back = stepped_back()
+    if back and back["for"] == current(rel["commit"]) and time.time() - float(back["at"]) < LEFT_ALONE:
+        # An earlier release just went in in its place: this pass only writes that down.
+        rel, doc = {**back["took"]}, ledger()
+        _only_to(doc, rel["commit"])
+        save(doc)
+    else:
+        doc = scan(rel, b)
+        # A release named before shared main's history was rewritten is walked as the commit it now is.
+        rel = _newest_known({**rel, "commit": current(rel["commit"])}, doc)
     from . import guardface
 
     if (guardface.ask("status").get("features") or {}).get("master_changes") != 1:
@@ -3796,12 +3899,19 @@ def advance(rel: dict, by: str, work: Path) -> None:
         if (stopped.get("unfit") or int(stopped.get("tries") or 0) >= 2) and not stopped.get("plan_wait") and not was_put_back(stopped) \
                 and u.mode() != "own" and not getattr(u, "on_its_own", lambda: False)() and set_aside(doc, rel, by, work):
             return  # The release is in. What did not fit is put back later (`give_back`), and held nothing up.
+        if (stopped.get("unfit") or int(stopped.get("tries") or 0) >= 2) and not stopped.get("plan_wait") and not was_put_back(stopped) \
+                and u.mode() != "own" and step_back(doc, rel, by, work, stopped):
+            return  # The newest release that passes here is in.
         hold_after(doc, stopped)
     out = shown()
     earlier = set((doc.get("session") or {}).get("before", []))
     came_in = [r for r in doc["changes"] if r["master"] not in earlier and r.get("status") in TAKEN]
     counts = {k: sum(r["status"] == k for r in came_in) for k in TAKEN}
     summary = f"{counts['copied']} copied exactly, {counts['adapted']} adapted, {out['waiting']} waiting."
+    back = stepped_back(doc)
+    if back:
+        summary += (f" Version {back['number'] or 'released after it'} did not pass its checks here, so this Rouh runs the newest one that does. "
+                    "Nothing for you to do: the next version is taken by itself.")
     waiting = [r for r in doc["changes"] if r["status"] not in TAKEN]
     fingerprint = hashlib.sha256(json.dumps([(r["master"], r["status"], r.get("reason"))
                                            for r in doc["changes"]], sort_keys=True).encode()).hexdigest()[:20]

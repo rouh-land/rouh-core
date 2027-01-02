@@ -21,6 +21,7 @@
     {"op": "go_back", "by"}                   core 1.3: back to the last version whose screen opened, when the
                                               data fits it (datafit.py); answered at once, "rescue" says how it goes
     {"op": "update_now", "by"}                core 1.3: the newest signed release, as Unstuck brings it
+    {"op": "riding", "mode"}                  core 1.4.3: how Rouh takes releases ("ride": by itself), said every half hour
     {"op": "look", "by"}                      core 1.3: a browser says the screen did not open; look at it now
     {"op": "open_check"}, {"op": "open_check_session", "id", "session", "none"}
                                               core 1.3: the core's rescue service asks whether a look wants the
@@ -133,12 +134,14 @@ class Server:
             if self.unstuck is None:
                 return {"ok": False, "refused": "this protected core cannot unstick this Rouh"}
             return await self.unstuck.start(by=str(req.get("by") or "the Rouh")[:80])
-        if op in ("rescue", "go_back", "update_now", "look", "open_check", "open_check_session"):
+        if op in ("rescue", "riding", "go_back", "update_now", "look", "open_check", "open_check_session"):
             if self.opened is None:
                 return {"ok": False, "refused": "this protected core does not look at the screen"}
             by = str(req.get("by") or "the Rouh")[:80]
             if op == "rescue":
                 return await self.opened.account()
+            if op == "riding":
+                return self.opened.riding(str(req.get("mode") or "")[:20])
             if op == "go_back":
                 return await self.opened.go_back(by)
             if op == "update_now":

@@ -15,7 +15,12 @@ and answered nothing. The doctor looks at the server; this looks at the screen.
 3. **When going back is not safe**, or there is nothing to go back to, a newer signed release is looked for
    every ten minutes, whatever Rouh's own update's hours are, and taken by itself (``unstuck.py``: a copy of the
    database first). A release that was tried and did not open is not tried again by itself.
-4. **The recovery page** (``guard/rescue``) reads all of it here, and asks for the same two things on the owner's
+4. **When no update goes in any more** (core 1.4.3, 2 January 2027). A Rouh takes releases, and gets itself unstuck, with
+   its own code; when that is what broke, nothing of it says so. Rouh says here how it takes releases (``riding``). One
+   that takes them by itself, and that in ``OVERDUE`` looks at the newest release, six hours apart while it is on, took none of the
+   newer ones there were, gets the newest by Unstuck, each release once. The owner who presses, or goes their own
+   way, is left alone.
+5. **The recovery page** (``guard/rescue``) reads all of it here, and asks for the same two things on the owner's
    press: ``go_back`` and ``update_now``.
 
 Only releases signed by a key this image carries are ever named or taken (``releases.py``). It asks
@@ -49,6 +54,8 @@ WHOLE_MOST, WHOLE_APART = 5, 180
 LOOKS, AGAIN = 3, float(os.environ.get("ROUH_GUARD_OPEN_AGAIN") or "20")
 #: How often a newer release is looked for while the screen does not open; and otherwise, for the recovery page.
 NEWER_BROKEN, NEWER = float(os.environ.get("ROUH_GUARD_NEWER_BROKEN") or "600"), 6 * 3600.0
+#: Looks at the newest release in a row that find the same older one here: two days of being on.
+OVERDUE = 8
 PYTHON = "/opt/venv/bin/python"
 #: What stands where a change was given no title: never shown to a person.
 NO_TITLE = re.compile(r"(a run['’]s change|a change|rouh-core['’]s main moved on|wip)\b[^a-z]*$", re.I)
@@ -401,6 +408,7 @@ class Opened:
         if m.get("opened") and not m.get("again"):
             if time.time() - float(self.data.get("newest_at") or 0) > NEWER:
                 await self.ask_newest()
+                await self.overdue(cur)
             return
         if time.monotonic() < self.next_look or self.changes.started("core", cur["n"]) is None and cur.get("kind") != "first":
             return
@@ -441,6 +449,34 @@ class Opened:
         m.update(failed=_now(), why=str(got.get("why") or "")[:900])
         self.changes._event("not-opened", f"Undo point {cur['n']}: its screen does not open. {m['why']}", point=cur["n"])
         self.changes._save()
+        self._save()
+
+    def riding(self, mode: str) -> dict:
+        """Rouh says how it takes releases: "ride" is by itself. Kept, for when it can say nothing any more."""
+        if self.data.get("mode") != mode:
+            self.data["mode"] = mode
+            self._save()
+        return {"ok": True}
+
+    async def overdue(self, cur: dict) -> None:
+        """One more look at a newer release that Rouh has not taken, and Unstuck after `OVERDUE` of them."""
+        new = await asyncio.to_thread(self._newer)
+        if self.data.get("mode") != "ride" or new is None or self.unstuck is None:
+            if self.data.pop("late", None):
+                self._save()
+            return
+        here = await asyncio.to_thread(self._release_of, cur["commit"])
+        late = self.data.get("late") or {}
+        late = {"here": here, "looks": int(late.get("looks") or 0) + 1 if late.get("here") == here else 1}
+        self.data["late"] = late
+        # A release whose screen did not open here is not brought again.
+        if late["looks"] >= OVERDUE and new["commit"] not in [*self.data["tried"], (self.data.get("went_back") or {}).get("release")]:
+            got = await self.unstuck.start(by="the protected core, because no update went in for two days")
+            if got.get("ok"):
+                late["looks"] = 0
+                self.data["tried"] = [*self.data["tried"], new["commit"]][-50:]
+                self.changes._event("overdue", f"Rouh took no newer release for two days of being on, so the protected core brings {new['number']}.", point=cur["n"])
+                self.changes._save()
         self._save()
 
     async def _whole(self, cur: dict, m: dict) -> bool:

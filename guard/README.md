@@ -239,3 +239,12 @@ The update step's and the catch-up's reading of urgent releases (written as 1.3.
 ‹owner›, 31 December 2026: "I am not supposed to get a block of text with useless info. The main things are the things I had before- what feature is coming up and from which plan."
 The screen's paragraphs are gone: under the headline are the changes, each with its chat, by icon and name, and its task, and then one short line.
 A browser that slept while Rouh went is told them too (`evolving.json`, above), on the screen and in the answer to `/healthz`, once its own session says it is the owner's.
+
+## Core 1.4.3: a Rouh whose updater went quiet (2 January 2027)
+
+‹owner›: "we need to resolve this for all kinds of situations and future scenarios, not just today's problem."
+A Rouh takes releases and unsticks itself with its own code, and the update step (core 1.1.1) replaces only two files of it, so an updater broken anywhere else would have stood still for good, saying nothing.
+Rouh now says every half hour how it takes releases (`riding`), and the look at the newest release, every six hours while it is on, counts how often a newer one was there and was not taken.
+After eight (`OVERDUE`, two days of being on; a computer that sleeps counts nothing) the newest comes in by Unstuck, with its copy of the database, its checks and its undo point, each release once.
+An owner who presses for each release, or goes their own way, is left alone.
+Proved by `tests/updates/broken_updater.py`, in Tests on main.

@@ -122,6 +122,9 @@ def facts() -> dict:
         change = str(where.get("master") or "")
         why = ("put-back" if _doctor() else "undone") if where.get("put_back") else \
             "plan" if where.get("plan_wait") else reason(where.get("reason"))
+    elif back := getattr(code_evolution, "stepped_back", dict)():
+        # It runs an earlier release, in the place of one that did not pass there: that one still needs a repair.
+        tried, change, why = str(back.get("number") or ""), str(back.get("change") or ""), reason(back.get("reason"))
     elif last and not last.get("ok") and (not tried or tried != u.number_here()):
         why, change = reason(last.get("said")), ""
     else:

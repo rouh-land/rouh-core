@@ -17,7 +17,10 @@
 #   3. the stack test (stack-tests.yml): the real stack on images built from this commit, on Intel
 #      and on Arm, with every feature CONTAINERS.md says works checked from outside (Petar,
 #      29 October 2026: a change that breaks a feature in the containers fails);
-#   4. only if all three pass: the record "main at <commit> passed" is signed with the release key
+#   4. every update that ever failed on somebody's Rouh, played again to this commit on made-up Rouhs of that day with
+#      changes of their own and no model to ask (tests/updates/replay.py; Petar, 2 January 2027: "I can't be fixing
+#      updates every single day with one person"), and a Rouh whose own updater broke;
+#   5. only if all four pass: the record "main at <commit> passed" is signed with the release key
 #      (the secret ROUH_MAC_STACK_SIGNING_KEY, kept in the environment code-pass-signing, which
 #      takes main alone) and sent to rouh.land (mac_release.py code-pass, code-publish), whose
 #      /mac/code/newest.json then names it.
@@ -133,12 +136,33 @@ jobs:
     uses: ./.github/workflows/stack-tests.yml
     secrets: inherit
 
+  updates:
+    name: Every update that ever failed, again (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/2, 2/2]
+    steps:
+      # The whole history: the made-up Rouhs start from real versions of their day.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: A Rouh whose own updater stands still
+        run: python3 tests/updates/broken_updater.py
+
+      - name: From each version an update once failed on, with changes of its own, to this commit
+        run: python3 tests/updates/replay.py --part ${{ matrix.part }}
+
   # GitHub starts no workflow when a run that its own token started ends, and this one is started so for an urgent
   # release. Left to the half-hourly look, which GitHub ran once in four hours on 2 January 2027, a repair that had
   # passed waited until somebody pressed. So the end of its tests starts the next step itself, failed or passed.
   urgent-next:
     name: The urgent release goes on
-    needs: [test, stack]
+    needs: [test, stack, updates]
     if: always() && startsWith(github.ref, 'refs/heads/urgent/')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -153,7 +177,7 @@ jobs:
 
   publish:
     name: Tell rouh.land this commit passed
-    needs: [test, stack]
+    needs: [test, stack, updates]
     if: github.ref == 'refs/heads/main'
     # The release key is in this environment only, which takes main alone (S12, step 139-11).
     environment: code-pass-signing
