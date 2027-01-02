@@ -6,6 +6,69 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.53.1 - 2 January 2027
+
+Commit `6e24798f5bd9`.
+
+- Refactor: one/asuser.py split by subject, its commands each in a file beside it
+- Refactor: one/claude_chat.py and one/claude_live.py split by subject: the account, the reading, the checkout, a turn and the landing apart
+- Refactor: one/reaper.py, the process table, the boxes and the scratch folders apart from the sweeps
+- Refactor: the tools that send mail apart by subject
+- Refactor: the Google Doc edit planner, doc_plan.py, split into places, text, styles, tables and pages
+- Refactor: controls.js, a slice: each subject of the page's controls in a file of its own
+- Refactor: chats.js split, nine subjects out of it into modules beside it
+
+## Rouh 1.53.0 - 2 January 2027
+
+Commit `e6114ecef13f`. Changes the database: a Rouh saves a copy of it first.
+
+- Travel: a trip several people are on
+
+## Rouh 1.52.5 - 2 January 2027
+
+Commit `e29db6e77208`.
+
+- Memory's nightly test: a night searched by words alone is told by its count of vectors
+
+## Rouh 1.52.4 - 2 January 2027
+
+Commit `a2864df920f3`.
+
+- Memory's nightly test never takes a search by words alone for a measurement
+
+## Rouh 1.52.3 - 2 January 2027
+
+Commit `9ec711ca8be6`.
+
+- Refactor: transcript.js, the conversation on the page, is split by subject into nine modules beside it
+
+## Rouh 1.52.2 - 2 January 2027
+
+Commit `2414f41dede3`.
+
+- One moment without an answer from Docker Hub no longer fails the tests of main
+- Whatever is built with Rouh comes out in one of two directions, and a stranger can say where they are
+
+## Rouh 1.52.1 - 2 January 2027
+
+Commit `075c9581c52a`.
+
+- Travel opens on the trips ahead, makes a trip from a pasted booking, a few words or a picture, and takes off what is not needed this time
+
+## Rouh 1.52.0 - 2 January 2027
+
+Commit `926cb759a8c8`. Changes the database: a Rouh saves a copy of it first.
+
+- Dream journal: what the therapist saw at the end can be shared, with a person or by a link, and kept
+- A release goes in on a Rouh with a large database, and a busy one: its checks read only what they wrote
+- Rouh works on the files a person brings: reads more kinds, changes their own Word and Excel files, and opens one at the words it quotes
+- Rouh at midnight: the house of the Guide on every screen
+- Import from Notion finds out what your Notion is, thing by thing and why, for you to check and correct
+- Changelog: Rouh 1.51.0 [skip ci]
+- The therapist's look-up before each answer has one limit for all of it, and reads every contact once in ten minutes
+- Rouh at midnight: one look for every general screen, behind one switch
+- Designs: Rouh at midnight, one look for every general screen
+
 ## Rouh 1.51.0 - 2 January 2027
 
 Commit `3fce6efe42a7`. Changes the database: a Rouh saves a copy of it first.
