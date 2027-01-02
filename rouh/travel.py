@@ -23,6 +23,10 @@ what all of them have to do is beside what one of is enough for (`party["todo"]`
 
 What is not needed on a trip stays in the category it is in (`seen`, `out`), one press from being packed again.
 
+‹owner›, 2 January 2027: "I feel like I need an extra line for clarification. Projector, Clarification: and hdmi". So a thing can
+have a second, quieter line (`also`). Written on the whole list it is on every trip ahead too (`_carry`), but where the person
+wrote another for one trip (`here`); a trip that is over keeps what it said. It is as private as the list it is on.
+
 After a trip that was packed for there is one question: what was missed, and what was never used (`done`). What was missed goes on
 the whole list, what was never used is left out of the next suitcase until it is put back, and a number the person
 changed is how many they take from then on. `reopen` takes all of that back before it is answered again.
@@ -96,6 +100,44 @@ def starter(made=STARTER) -> list[dict]:
 
 def _item(words: str, *, b: bool = False, each: float = 0) -> dict:
     return {"id": _new(), "words": words, "b": b, "each": each, "unused": False}
+
+
+# --- the quieter line under a thing ---------------------------------------------------------------
+
+#: How long it can be: several medicines, by their names.
+ALSO = 200
+
+
+def _also(x: dict) -> dict:
+    """What stands under a thing's words, when something does."""
+    return {"also": x["also"]} if x.get("also") else {}
+
+
+def _line(value) -> str:
+    return " ".join(str(value or "").split())[:ALSO]
+
+
+def _give(item: dict, also: str) -> None:
+    """Puts the line under a thing, unless its words say so already ("Projector + hdmi")."""
+    plain = also.casefold().removeprefix("and ").strip(" +&,")
+    item.pop("also", None)
+    if also and not (plain and plain in item["words"].casefold()):
+        item["also"] = also
+
+
+def _carry(who, groups: list[dict], item: dict) -> None:
+    """What is written under a thing of the whole list, on the trips ahead that have a list of their own: under the same thing,
+    or one of the same words that is on no list but the trip's. Never where the person wrote something else for that trip."""
+    from . import travel_things
+
+    known, said = {i["id"] for g in groups for i in g["items"]}, travel_things.key(item["words"])
+    for row in rows(who).select_for_update().filter(state=OPEN, start__gte=today_of(who), kept__isnull=False):   # bounded: the trips ahead
+        same = [i for i in [*(i for g in row.kept for i in g["items"]), *row.extra] if not i.get("here")
+                and (i["id"] == item["id"] or i["id"] not in known and travel_things.key(i["words"]) == said)]
+        for i in same:
+            _give(i, item.get("also") or "")
+        if same:
+            row.save(update_fields=["kept", "extra"])
 
 
 # --- rows, always somebody's --------------------------------------------------------------------
@@ -212,14 +254,14 @@ def seen(who, row, whole, today: date) -> dict:
 
     def thing(item: dict, g: dict) -> dict:
         count = row.counts.get(item["id"]) or many(item.get("each") or 0, n)
-        return {"id": item["id"], "words": item["words"], "b": bool(item.get("b")), "n": count,
+        return {"id": item["id"], "words": item["words"], **_also(item), "b": bool(item.get("b")), "n": count,
                 "in": item["id"] in packed, **travel_things.face(item, g, own)}
 
     def aside_(item: dict, g: dict) -> dict:
-        return {"id": item["id"], "words": item["words"], "group": g["id"], "why": "" if item["id"] in off else "unused", **travel_things.face(item, g, own)}
+        return {"id": item["id"], "words": item["words"], **_also(item), "group": g["id"], "why": "" if item["id"] in off else "unused", **travel_things.face(item, g, own)}
 
     def added(item: dict, g: dict) -> dict:
-        return {"id": item["id"], "words": item["words"], "b": False, "n": 0, "in": item["id"] in packed, "extra": True,
+        return {"id": item["id"], "words": item["words"], **_also(item), "b": False, "n": 0, "in": item["id"] in packed, "extra": True,
                 **travel_things.face(item, g, own)}
 
     shown, door, out, out_groups = [], [], [], []
@@ -279,7 +321,7 @@ def _learned(row, groups: list[dict], own: dict) -> dict | None:
         return None
     held = {i["id"]: (i, g) for g in groups for i in g["items"]}
     return {"missed": [{k: m.get(k) for k in ("id", "words", "group", "had")} for m in got.get("missed") or []],
-            "unused": [{"id": u["id"], "words": u["words"], **travel_things.face(*held.get(u["id"], (u, None)), own)}
+            "unused": [{"id": u["id"], "words": u["words"], **_also(held.get(u["id"], (u, None))[0]), **travel_things.face(*held.get(u["id"], (u, None)), own)}
                        for u in got.get("unused") or []], "sorting": bool(got.get("sorting"))
             and time.time() - float(got.get("at") or 0) < CHOOSING}
 
@@ -364,13 +406,17 @@ def copy_of(who, row, number: int, whole) -> None:
         elif m["id"] in now and groups:
             at, item = now[m["id"]]
             next((g for g in groups if g["id"] == at), groups[0])["items"].append(copy.deepcopy(item))
+    for i in held.values():   # what was written for that trip alone stays with it
+        i.pop("here", None)
+        if i["id"] in now:
+            _give(i, now[i["id"]][1].get("also") or "")
     was, will = days(nights(src)), days(nights(row))
     row.kept, row.on, row.off, row.extra, row.packed = groups, list(src.on), list(src.off), copy.deepcopy(src.extra), {}
     row.counts = {i: max(1, round(n * will / was)) if (held.get(i) or {}).get("each") else n for i, n in src.counts.items()}
     row.chose, row.like, row.before = True, src.id, before
     if src.common and not row.share:   # what one of is enough for everybody, beside what this trip has of it already
         have = {c["words"].casefold() for c in row.common}
-        row.common = row.common + [{"id": _new(), "words": c["words"], **{k: c[k] for k in ("pic", "group") if k in c}}
+        row.common = row.common + [{"id": _new(), "words": c["words"], **{k: c[k] for k in ("pic", "group", "also") if k in c}}
                                    for c in src.common if c["words"].casefold() not in have]
 
 
@@ -447,9 +493,9 @@ def change(who, number: int, op: dict) -> dict:
         groups = whole.groups
         if act in ("keep", "done", "reopen"):
             _settle(who, whole)
-        if act in ("pack", "repack", "count", "out", "group", "add", "keep", "done") and not (act == "out" and row.state == DONE):
+        if act in ("pack", "repack", "count", "also", "out", "group", "add", "keep", "done") and not (act == "out" and row.state == DONE):
             _hold(row, whole)
-        if act in ("count", "out", "group", "add", "keep", "days") or act == "pack" and op.get("on"):
+        if act in ("count", "also", "out", "group", "add", "keep", "days") or act == "pack" and op.get("on"):
             row.before = {}   # a copy is taken back whole or not at all
         mine = groups_of(row, whole)
         if act == "pack":
@@ -464,6 +510,10 @@ def change(who, number: int, op: dict) -> dict:
             extra["was"], row.packed = list(row.packed), {}
         elif act == "count":
             row.counts[item] = max(1, min(99, int(op.get("n") or 1)))
+        elif act == "also":   # for this trip alone
+            held, line_ = next((x for x in row.extra if x["id"] == item), None) or _find(mine, item)[1], _line(op.get("words"))
+            usual = next((i.get("also") or "" for g in groups for i in g["items"] if i["id"] == item), None)
+            held.update({"also": line_, "here": line_ != usual})
         elif act == "out":
             if not op.get("on") and row.state != DONE:
                 _only(row, mine, item)
@@ -509,7 +559,7 @@ def change(who, number: int, op: dict) -> dict:
             group = next((g for g in groups if g["id"] == kept["group"]), groups[0] if groups else None)
             if group is None:
                 raise Refused("Your list has no group to put it in.")
-            held = {**_item(kept["words"]), **{k: kept[k] for k in ("id", "pic") if k in kept}}
+            held = {**_item(kept["words"]), **{k: kept[k] for k in ("id", "pic", "also") if k in kept}}
             group["items"].append(held)
             here = next((g for g in mine if g["id"] == kept["group"]), mine[0] if mine else None)
             if here is not None:
@@ -698,7 +748,7 @@ def _pictured(who, groups: list[dict]) -> list[dict]:
     from . import travel_things
 
     own = travel_things.own(who)
-    return [{**g, "items": [{**i, **travel_things.face(i, g, own)} for i in g["items"]]} for g in groups]
+    return [{**g, "items": [{**i, **travel_things.face(i, g, own), "olds": travel_things.olds(i, g, own)} for i in g["items"]]} for g in groups]
 
 
 def change_list(who, op: dict) -> dict:
@@ -711,7 +761,7 @@ def change_list(who, op: dict) -> dict:
     with transaction.atomic():
         whole = the_list(who, change=True)
         groups = whole.groups
-        if act != "note":
+        if act not in ("note", "redraw", "picture"):
             _settle(who, whole)
 
         def group(key="group") -> dict:
@@ -734,11 +784,19 @@ def change_list(who, op: dict) -> dict:
                 item["words"] = _words(op["words"])
                 item.pop("pic", None)
                 travel_things.want(who, item, within)
+            if "also" in op and _line(op["also"]) != (item.get("also") or ""):
+                item["also"] = _line(op["also"])
+                _carry(who, groups, item)
             if "each" in op:
                 item["each"] = max(0.0, min(10.0, float(op["each"] or 0)))
             for key in ("b", "unused"):
                 if key in op:
                     item[key] = bool(op[key])
+        elif act == "redraw":
+            within, item = _find(groups, str(op.get("item")))
+            travel_things.again(who, item, within)
+        elif act == "picture":
+            travel_things.choose(who, _find(groups, str(op.get("item")))[1], int(op.get("picture") or 0))
         elif act == "move":
             from_, item = _find(groups, str(op.get("item")))
             from_["items"].remove(item)
@@ -774,7 +832,7 @@ def change_list(who, op: dict) -> dict:
 
 def _clean(item: dict) -> dict:
     return {"id": str(item.get("id") or _new())[:40], "words": _words(item.get("words")), "b": bool(item.get("b")),
-            "each": max(0.0, min(10.0, float(item.get("each") or 0))), "unused": bool(item.get("unused")), **_pic(item)}
+            "each": max(0.0, min(10.0, float(item.get("each") or 0))), "unused": bool(item.get("unused")), **_also({"also": _line(item.get("also"))}), **_pic(item)}
 
 
 def _pic(x: dict) -> dict:

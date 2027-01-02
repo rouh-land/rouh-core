@@ -51,9 +51,9 @@ TODO = travel.ERRANDS
 ALL_TODO = {f"all_{act}": act for act in TODO}
 #: The heading what is to do stands under, in the list told to another Rouh (`travel_link._listed`).
 ERRANDS_NAME = "To do"
-SHARED = ("common_add", "common_out", "common_back", "common_pack", "common_take")
+SHARED = ("common_add", "common_out", "common_back", "common_pack", "common_take", "common_also")
 #: What somebody the trip is shared with may do for a child or a pet; what is remembered for the next trip is the keeper's.
-FOR_THEM = ("pack", "count", "out", "group", "add", "again", "repack", *TODO)
+FOR_THEM = ("pack", "count", "also", "out", "group", "add", "again", "repack", *TODO)
 ENDED = "This trip is not shared with you any more."
 
 
@@ -105,7 +105,7 @@ class Member:
 
 #: What is told of a suitcase whose owner lets the others look: a group's name and picture, and of each thing what it is, how
 #: many, and whether it is in.
-TOLD_GROUP, TOLD_THING = ("name", "pic"), ("words", "pic", "n", "in")
+TOLD_GROUP, TOLD_THING = ("name", "pic"), ("words", "also", "pic", "n", "in")
 
 
 def is_open(row) -> bool:
@@ -219,7 +219,7 @@ def half(row, me: str) -> dict:
     own_things = _things(keeper) if common else {}
     return {"facts": facts(row, travel.the_list(keeper)), "owner": people[0]["name"], "shared": bool(shares), "people": people,
             "poster": {"at": int((row.art or {}).get("at") or 0), "have": sorted((row.art or {}).get("have") or [])} if travel_posters.address(row) else None,
-            "common": [{"id": c["id"], "words": c["words"], **_face(c, own_things), "in": bool(c.get("in")), "by": c.get("by") or "", "by_name": called.get(c.get("by"), ""),
+            "common": [{"id": c["id"], "words": c["words"], **travel._also(c), **_face(c, own_things), "in": bool(c.get("in")), "by": c.get("by") or "", "by_name": called.get(c.get("by"), ""),
                         "in_by": c.get("in_by") or "", "in_name": called.get(c.get("in_by"), ""), "mine": c.get("from") == me, "group": c.get("group") or "", "was": was.get(c["id"], "")} for c in common],
             "todo": travel.errands(party.get("todo"))}   # of all of them; never `row.todo`, which is the keeper's own
 
@@ -296,6 +296,7 @@ def _common(row, me: str, act: str, item: str, op: dict, name=lambda key: "Someb
         new = {"id": item[:40] or travel._new(), "words": travel._words(op.get("words"))}
         if isinstance(op.get("pic"), int) and 0 <= op["pic"] < len(travel_pics.NAMES):
             new["pic"] = op["pic"]
+        new.update(travel._also({"also": travel._line(op.get("also"))}))   # it came with the thing, or was written for all of them
         if op.get("group"):   # the category it stands under, by its name, for every list has its own
             new["group"] = " ".join(str(op["group"]).split())[:60]
         if op.get("by"):
@@ -321,6 +322,10 @@ def _common(row, me: str, act: str, item: str, op: dict, name=lambda key: "Someb
         else:
             one.pop("in", None)
             one.pop("in_by", None)
+    elif act == "common_also":
+        one = _settled(row, item)
+        one.pop("also", None)
+        one.update(travel._also({"also": travel._line(op.get("words"))}))
     elif act == "common_take":
         one = _settled(row, item)
         if op.get("on"):
@@ -430,7 +435,7 @@ def see(row, key: str) -> dict:
     present, own_things = _here(row), _things(keeper)
     brings = [c for c in (_free(c, present) for c in row.common) if c.get("by") == key]
     if brings:
-        groups = [*groups, {"name": "For everyone", "items": [{"words": c["words"], **_face(c, own_things), "in": bool(c.get("in"))} for c in brings]}]
+        groups = [*groups, {"name": "For everyone", "items": [{"words": c["words"], **travel._also(c), **_face(c, own_things), "in": bool(c.get("in"))} for c in brings]}]
     contact = (row.party or {}).get("cards", {}).get(key, "") if key != OWNER else "me"
     photo = travel_people.faces(keeper, [contact]).get(contact, "") if contact else ""
     return {"id": row.id, "main": row.id, "place": row.place, "scene": row.scene, "see": True,
@@ -522,8 +527,8 @@ def _picture(keeper, row, number: int) -> bytes:
     for g, t in travel_people.along(keeper, row.id):
         whole = travel.the_list(travel_people.of(keeper, g.id))
         seen |= {travel_things.key(i["words"]) for group in travel.groups_of(t, whole) for i in group["items"]} | {travel_things.key(x["words"]) for x in t.extra}
-    found = TravelThing.objects.filter(org_id=keeper.org_id, user_id=keeper.user_id, id=number, at__gt=0).values_list("key", "data").first()
-    if found is None or found[0] not in seen:
+    found = TravelThing.objects.filter(org_id=keeper.org_id, user_id=keeper.user_id, id=number, at__gt=0).values_list("key", "data", "item").first()
+    if found is None or (found[0].rpartition("#")[0] if found[2] else found[0]) not in seen:
         raise Refused("This thing has no picture of its own.")
     return bytes(found[1])
 

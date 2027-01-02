@@ -8,12 +8,13 @@
                               answers {"key"} at once, for a reading takes longer than a phone keeps a connection
     GET  /api/travel/read/<key>   {"reading": true}, {"failed": true}, or what was understood
     GET  /api/travel/<n>      one trip
-    POST /api/travel/<n>      one change of it: pack, count, out, group, add, keep, again, repack, days, dismiss,
+    POST /api/travel/<n>      one change of it: pack, count, also, out, group, add, keep, again, repack, days, dismiss,
                               undismiss, done, reopen, copy, uncopy, unlike, todo, todo_add, todo_out; answers the trip after it
     GET  /api/travel/<n>/poster/<tall|wide>   its own poster, a WebP picture
     GET  /api/travel/thing/<n>   the picture painted for one thing of the person's, a WebP picture
     GET  /api/travel/list     the whole list, and who else there is one for; ?goer=<n> the list of one of them
-    POST /api/travel/list     one change of it: add, item, move, remove, drop, restore, rename, when, newgroup, note
+    POST /api/travel/list     one change of it: add, item, move, remove, drop, restore, rename, when, newgroup, note,
+                              redraw (another picture of a thing), picture (an earlier one of it back)
 
 Who else is on a trip, and what they share, is `rouh/web/travel_share.py`.
 Only the signed-in person's own, asked for by their organisation and account together.
@@ -91,7 +92,7 @@ async def one(request: HttpRequest, number: int):
 
 @only("GET", "POST")
 async def whole(request: HttpRequest):
-    from rouh import travel, travel_people, travel_read, travel_things
+    from rouh import codex_plan, travel, travel_people, travel_read, travel_things
 
     def read(me, op):
         goer = request.GET.get("goer") or ""
@@ -102,10 +103,16 @@ async def whole(request: HttpRequest):
 
     async def work(me):
         op = body_of(request) if request.method == "POST" else None
+        if op and op.get("act") == "redraw":
+            await codex_plan.know()   # whether there is something to paint with
         got = await asyncio.to_thread(read, me, op)
         if op is None:
+            if travel_things.stands(me, got["groups"]):
+                travel_read.soon(travel_things.draw(me))
             return got
-        if op.get("act") in ("add", "item", "rename", "newgroup"):
+        if op.get("act") == "redraw":
+            travel_read.soon(travel_things.draw(me))
+        elif op.get("act") in ("add", "item", "rename", "newgroup"):
             travel_read.soon(travel_things.soon(me))
         return got
 

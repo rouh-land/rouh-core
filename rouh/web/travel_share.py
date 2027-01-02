@@ -150,7 +150,7 @@ def _for_everyone(who, row, op: dict) -> dict:
         under = next((g["name"] for g in groups if found and g["id"] == found.get("group")), "")
     if found is None:
         raise travel.Refused("That is not on your list any more.")
-    return {"act": "common_add", "item": item, "words": found["words"], "group": under, "pic": found.get("pic"), "by": True, "in": item in row.packed}
+    return {"act": "common_add", "item": item, "words": found["words"], **travel._also(found), "group": under, "pic": found.get("pic"), "by": True, "in": item in row.packed}
 
 
 def _keepers(who, row, act: str, op: dict) -> dict:

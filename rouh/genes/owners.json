@@ -8602,6 +8602,7 @@
     "rouh/travel_share.py",
     "rouh/travel_link.py",
     "rouh/migrations/0364_travel_together.py",
+    "rouh/migrations/0368_travel_redraw.py",
     "rouh/migrations/0360_travel_trips.py",
     "rouh/migrations/0356_travel_posters.py",
     "rouh/web/travel.py",

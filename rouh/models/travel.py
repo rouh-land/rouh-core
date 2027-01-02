@@ -8,8 +8,8 @@ class TravelList(models.Model):
     id = models.BigAutoField(primary_key=True)
     org_id = models.TextField()
     user_id = models.TextField()
-    #: [{"id", "name", "when": always | switch | door, "items": [{"id", "words", "b", "each", "unused", "pic"}], "pic"}]; `pic` is a
-    #: number of `travel_pics.THINGS`, there when the model chose it
+    #: [{"id", "name", "when": always | switch | door, "items": [{"id", "words", "also", "b", "each", "unused", "pic"}], "pic"}]; `pic` is a
+    #: number of `travel_pics.THINGS`, there when the model chose it, and `also` the quieter line under the words ("and charger")
     groups = models.JSONField(default=list, blank=True)
     note = models.TextField(blank=True, default="", db_default="")
     #: The last look at the calendar: {"at", "print", "asked_at", "ok"} (`rouh/travel_read.py`).
@@ -52,7 +52,7 @@ class TravelTrip(models.Model):
     counts = models.JSONField(default=dict, blank=True, db_default={})
     extra = models.JSONField(default=list, blank=True, db_default=[])
     #: The list it is packed from, in the shape of `TravelList.groups`, from the moment it is its own; null while it
-    #: still follows the whole list.
+    #: still follows the whole list. A thing with `here` has an `also` the person wrote for this trip alone.
     kept = models.JSONField(null=True, blank=True, default=None)
     #: What is to be done before it: [{"id", "words", "done": when, or 0}].
     todo = models.JSONField(default=list, blank=True, db_default=[])
@@ -133,7 +133,8 @@ class TravelPoster(models.Model):
 
 
 class TravelThing(models.Model):
-    """The picture of one thing on somebody's list, painted for its words (`rouh/travel_things.py`)."""
+    """The picture of one thing on somebody's list, painted for its words; or, with `item`, one the person had painted anew for
+    that very thing, of which the one that is `shown` stands for it (`rouh/travel_things.py`)."""
 
     id = models.BigAutoField(primary_key=True)
     org_id = models.TextField()
@@ -148,6 +149,10 @@ class TravelThing(models.Model):
     since = models.FloatField(default=0, db_default=0)
     tries = models.IntegerField(default=0, db_default=0)
     tried = models.FloatField(default=0, db_default=0)
+    #: For one painted anew: the id of the thing, what stood under its words, and whether it is the one in use.
+    item = models.TextField(blank=True, default="", db_default="")
+    also = models.TextField(blank=True, default="", db_default="")
+    shown = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         db_table = "travel_thing"

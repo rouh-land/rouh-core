@@ -767,7 +767,7 @@
     "#travelView [data-more]"
    ],
    "name": "More for this thing",
-   "say": "Opens a strip under this thing. There you take more or fewer of it, or put it on the list for everyone when one is enough for all of you.",
+   "say": "Opens a strip under this thing. There you take more or fewer of it, write a clarification under it for this trip, or put it on the list for everyone when one is enough for all of you.",
    "guide": [
     "travel"
    ],
@@ -775,7 +775,7 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Opens a strip under this thing. There you take more or fewer of it, or put it on the list for everyone when one is enough for all of you."
+    "say": "Opens a strip under this thing. There you take more or fewer of it, write a clarification under it for this trip, or put it on the list for everyone when one is enough for all of you."
    }
   },
   "tv-in": {
@@ -1332,7 +1332,7 @@
     "#travelView [data-edit]"
    ],
    "name": "A thing on your list",
-   "say": "Opens this to change its words, its group, how many you take, or to remove it. It is the same on every trip.",
+   "say": "Opens this to change its words, its clarification, its picture, its group, how many you take, or to remove it.",
    "guide": [
     "travel"
    ],
@@ -1340,7 +1340,7 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Opens this to change its words, its group, how many you take, or to remove it. It is the same on every trip."
+    "say": "Opens this to change its words, its clarification, its picture, its group, how many you take, or to remove it."
    }
   },
   "tv-group": {
@@ -1418,6 +1418,68 @@
    "where": "on the Travel page",
    "first": {
     "say": "Whether Rouh works out how many you take from the number of nights, and how: one a night, or one for two or three nights."
+   }
+  },
+  "tv-also": {
+   "at": [
+    "#travelView [data-mainalso]"
+   ],
+   "name": "Clarification",
+   "say": "A second, quieter line under this thing, such as: and charger. It shows here and on your trips ahead, unless you wrote another one there. Trips that are over keep what they said.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "A second, quieter line under this thing, such as: and charger. It shows here and on your trips ahead, unless you wrote another one there. Trips that are over keep what they said."
+   }
+  },
+  "tv-also-trip": {
+   "at": [
+    "#travelView [data-also]",
+    "#travelView [data-ouralso]"
+   ],
+   "name": "Clarification on this trip",
+   "say": "A second, quieter line under this thing, for this trip alone. Your master list and your other trips keep theirs.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "A second, quieter line under this thing, for this trip alone. Your master list and your other trips keep theirs."
+   }
+  },
+  "tv-redraw": {
+   "at": [
+    "#travelView [data-redraw]"
+   ],
+   "name": "Redraw the picture",
+   "say": "Paints another picture of this from its name, its group and its clarification, on your own ChatGPT plan. The one it has stays until the new one is there, and you can bring it back.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Paints another picture of this from its name, its group and its clarification, on your own ChatGPT plan. The one it has stays until the new one is there, and you can bring it back."
+   }
+  },
+  "tv-old": {
+   "at": [
+    "#travelView [data-old]"
+   ],
+   "name": "An earlier picture",
+   "say": "Puts this picture back in place of the one in use. That one then waits here, so nothing is lost.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Puts this picture back in place of the one in use. That one then waits here, so nothing is lost."
    }
   },
   "tv-must": {
