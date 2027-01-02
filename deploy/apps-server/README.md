@@ -124,6 +124,8 @@ The test copy runs with the same database and the same `shared/` as live: it pro
 
 ## Putting a new app on it
 
+How it looks and how a person gets about in it is decided before its code, by the design standard in your instructions: an app is a World of its own.
+
 1. Write the app in a private GitHub repository, with `rouh-app.json`, a pinned `requirements.txt` and a `/healthz`.
 2. Make the app on the server. From a job, with Rouh's `apps` tool, action `command`, verb `new`, the app's name, and the args `kind`, `repo` (its SSH address, like `git@github.com:someone/notes.git`), and if wanted `branch`, `domain`, `memory` and `database`. Or by SSH as the user `rouh`:
 

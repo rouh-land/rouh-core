@@ -12,7 +12,7 @@ with the journeys, journeys before pages, the design guide, and looking at your 
 
 - **Every agent is told it** (`for_runs`, after the agent instructions, from
   `agent_instructions.block`): the two tiers, chosen by the agent and never asked, one direction,
-  journeys always derived and never asked for, the guide read at run time, and the record below.
+  journeys always derived and never asked for, and the record below.
 - **Every build of Rouh's code is told it again in its brief** (`stage_section`, from
   `starting.start`, for gene therapy and every run that changes Rouh: the nightly feature run,
   growing a drafted gene, a case fix, the nightly refactoring, delegate_task).
@@ -23,32 +23,23 @@ with the journeys, journeys before pages, the design guide, and looking at your 
   the change, and `rouh/codechanges.py` in the core for every proposal, `rouh-propose`'s included, so a
   change with no record is refused there too): a change to the screen lands only
   with a clean design record (`tools/design/record.py`): every journey met, no fault at 1440 or
-  390 px, and on the full tier a critic round with no blocker left.
+  390 px, and on the full tier a direction, a stranger who is lost nowhere, and a critic round with no blocker left.
 
-**The guide is private and never in this code.** Anthropic's `craft.md` and the design rules of its
-Design type's SKILL.md have no published licence: they are a private copy for the person's own
-jobs, in the workspace's `.claude/skills/bb-local-design/reference/claude-design-type/`. Rouh is
-going open source (task 130) and the Gene Pool shares genes, so neither file nor its text is in
-this repository; agents read them where they are (`find_skill`), and without them fall back to
-the Apache-licensed frontend-design skill and the rules written here, and say so.
+**Two directions, and the standard is Rouh's** (2 January 2027). The owner asked that whatever anybody builds
+with Rouh comes out as the dream journal and Travel did, or as the midnight look did, by itself. Until then the
+whole method was a skill in ‹his› own workspace, so every
+other Rouh built from a thinner text. Now it is `rouh/design/`, in Rouh's own words, and each Rouh has all
+of it: a World for an app, Midnight for everything else, and the way about decided and tested on strangers
+before the looks. What it replaced here: "any other new screen keeps Rouh's own colours", and the
+paragraphs that quoted ‹owner› to people who are not ‹him›.
 
-**And it has to be good to look at** (30 December 2026). ‹Owner›: "The default designs coming are not
-pretty." Step 169-14 had found why on 8 November: every rule here asked for journeys, completeness and
-restraint, none for a page anybody would enjoy, and nothing about looks could stop a design. So agents
-are now told "The look", the skill's critic gives looks a mark and calls one under 7 a blocker, and the
-explainers' own house look is a file of the skill (`bb-visual-explainer/look/house.css`) that the page
-builder puts into every new page.
+**What stays private** is in the workspace's `.claude/skills/bb-local-design/`: `taste.md`, what the owner has
+said of looks (every Rouh's owner has their own), and Anthropic's design guide, which has no published
+licence: neither the guide nor its text is in this repository.
 
-**And it is measured against what the person calls beautiful** (1 January 2027). ‹Owner›, of Travel, which had
-passed all of the above the day after the dream journal had been sent back and then praised: "it is fully ugly
-... Everything we do needs to be highest design quality". Three causes, all here: nothing told the build to read
-what ‹he› had said about looks the day before; "a new screen keeps Rouh's own colours and typeface" forbade
-the world of its own that made the journal beautiful; and its critics marked it alone, 7.5 where 7 passes,
-beside nothing. So a brief now quotes ‹his› verdicts (the skill's `taste.md`), an app gets a world of its own,
-and the last critic round sets the screen beside the best one ‹he› has praised and answers each complaint:
-below it, or a complaint ‹he› would make again, does not land (`beside_wrong`).
-
-This module is the standard library only, so `land.sh` can run its check from a bare copy.
+**Measured against what the person calls beautiful** (1 January 2027). Travel's first look had passed every
+check and was called ugly: its brief held none of what had been said the day before, and its critics had
+nothing to set it beside. So the last critic's comparison is in the record (`beside`), and landing asks for it.
 """
 from __future__ import annotations
 
@@ -69,8 +60,14 @@ SKILL = ".claude/skills/bb-local-design"
 #: Anthropic's design guide, private: read where it is, never copied.
 PRIVATE_GUIDE = ("reference/claude-design-type/craft.md",
                  "reference/claude-design-type/design-rules-from-SKILL.md")
-#: The fallback that may be shared (Apache License 2.0).
-OPEN_GUIDE = "reference/frontend-design/frontend-design-SKILL.md"
+#: The standard itself, in Rouh's own code, so every Rouh has the whole of it: the two directions, where
+#: am I, the helpers' prompts, the brief, the screenshot check. The workspace's skill adds only what is
+#: private: the owner's taste and Anthropic's guide.
+STANDARD = "rouh/design"
+#: The same, as the code that runs has it, for a run that is not in a checkout of Rouh's code.
+STANDARD_AT = str(Path(__file__).resolve().parent / "design")
+#: The two directions, and the exception.
+DIRECTIONS = ("world", "midnight", "brand")
 
 #: What counts as the screen in Rouh's code: a change here is a change a person sees.
 SCREEN_PATHS = ("rouh/static", "rouh/templates", "one/static", "one/templates")
@@ -104,6 +101,10 @@ MOST_ROUNDS = 3
 TASTE = 2
 #: A record started by a record.py that also knows the comparison with the best screen (1 January 2027).
 BESIDE = 3
+#: A record started by a record.py that also asks for the direction and the stranger's test (2 January 2027).
+#: The owner had complained of the way about in the dream journal, in the Guide and then in all of them, each
+#: time after it had been put into words, so landing asks for it.
+WHERE = 4
 
 #: Measured aims for the full tier, per screen (task 169, test 3 and ‹owner›'s brief).
 AIM = "about 45 to 60 minutes and about 15 dollars a screen"
@@ -114,50 +115,53 @@ AIM = "about 45 to 60 minutes and about 15 dollars a screen"
 FOR_AGENTS = f"""\
 ## Design: one standard for everything a person sees
 
-Everything that you build or change that a person sees follows one design process. This includes a screen or page of Rouh, a gene's screen, a fix on a screen, and the pages of the workspace (visual explainers, task and step pages, research pages). It is "v2-full" from task 169 (design test 3, step 169-09), with one change from ‹owner›: make **one** design direction, never two or three. Make more only when ‹he› asks for more in ‹his› own words. A change that has no screen is not affected.
+Everything you build or change that a person sees follows one process: a screen of Rouh, a gene's screen, an app, a fix, a page of the workspace, a card. It comes out in one of two directions, at the level of the best ‹owner› has praised. A change with no screen is not affected.
 
-**Pick the tier yourself. Never ask ‹owner› which tier.**
-1. **Full tier**, for a new screen or page, or one you rework (its structure, its navigation or one of its journeys changes):
-   1. Journeys first. Before you build anything, write `journeys.md` in the person's words: where each journey starts, the question in the person's head, the data that answers it, the action, and a target such as "1 click, 5 s". Get the journeys from the request and the existing screens (5 to 8 for a screen). Never ask ‹owner› for them. If ‹he› named journeys, they are the spine, in ‹his› order and ‹his› words.
-   2. Then the page structure (`ia.md`), the full brief (`brief.md`: what it is, who comes and how often, the journeys, the freedom to rethink the pages, the must-keep list, the style, the real counts and the settled words, and, word for word and numbered, what ‹owner› has said of the looks of earlier screens: the skill's `taste.md`, and ‹his› newest words in the chats and the record of the app nearest to this one), and the awkward real states (`states.md`, MUST and SHOULD). Navigation, tab names and the page list are not fixed unless ‹owner› says so; data, data names, decision names and the must-keep items are.
-   3. Build ONE direction as one self-contained HTML file, after you read the guide (below). Check it with the skill's `shoot.mjs` at 1440 and 390 px, dark and light, and fix what it finds.
-   4. Critic rounds: one new helper (not a fork) per round, given the skill's `critic-prompt.md` word for word, with only the brief, journeys, states, the guide's paths and the screenshots of every state (below). It judges journeys first and must-keep items second. Every round sets this screen beside the best one ‹owner› has praised (named in `taste.md`), at a phone's size, marks both by the same measure, and goes through ‹his› numbered complaints one by one: lower than that screen, or a complaint ‹he› would make again, is a blocker. Fix and repeat until a round finds no blocker, at most {MOST_ROUNDS} rounds.
-   5. The subtraction round (below), once.
-   6. Write the handoff with tokens for both themes (`HANDOFF.md`). Then build it into the real code, prove it in the browser, and land it.
-   Aim: {AIM}. Write down the time and the cost that you really used.
-2. **Small tier**, for a change on an existing screen or page: a label, a button, a field, a fix. The same instructions in full, with NO critic loop: read the guide; write in `journeys.md` the journeys that the change touches, with their targets, and the must-keep items it touches; follow the existing look and tokens of the screen and do not restyle the rest; then check the changed screen at 1440 and 390 px, dark and light, in every state (below), fix what the check finds, and do the subtraction round once.
-3. Workspace pages (explainers, task and step pages, research pages) use the skill's own tiers for them, all with no critic loop.
+**The standard is in Rouh's own code:** `{STANDARD}/` in a checkout of it, or `{STANDARD_AT}/` from any other run. Before you design, read `directions.md` (the two directions, where am I, pictures) and `taste.md`, what ‹owner› has called ugly and beautiful, in the workspace at `{SKILL}/taste.md`. When ‹he› says something new about looks or getting about, add it there in the same turn; if the file is not there, begin it from the one in the standard. `python3 tools/design/record.py skill` says where everything is, and whether the workspace has more to read.
 
-**Every state, then one round that subtracts (both tiers).** Each of our rules adds something (a shape, a label, words for a screen reader), and our checks used to look at a screen only fresh, so together they let clutter through: the chat's suggested replies, 20 December 2026, kept "Not chosen" on every option nobody picked and "Sent" beside the tick, and it showed only once they were answered and repeated up the chat. So shoot each changed element in every state it can reach (untouched, after the person acts on it, closed or expired, and repeated further up a history: old chat turns, past items) and judge each like the fresh one. Then give one new helper (not a fork) the subtraction prompt at the end of the skill's `critic-prompt.md`, with those shots and nothing about how it was made: it lists every label, badge, word and element that could go with the meaning still clear. Remove each, or write why it stays; noise you added is a failure, like a missed journey. It is one round, never a loop.
+**The two directions.** You choose, from what the thing is, and never ask.
+- **World:** an app, a place somebody goes to for one part of life (dreams, travel, health, money). A world of its own, unlike every other app: a named art tradition from its subject, one hero who travels through its pages, the picture as the page itself, its own letters, things to press made of that world, movement, and the person's own traces building up in it. Its pictures are painted on this Rouh's ChatGPT plan at no cost (`tools/design/paint.py --can` says whether there is one); only with none are they drawn in code, in a tradition that is flat by nature. Never a paid picture call.
+- **Midnight:** everything else that is Rouh or that Rouh writes: general screens, settings, lists, the Guide, explainers, reports, cards. The midnight blue of rouh.land: the answer as a very large headline, one picture drawn from plain shapes, amber only for the person's own move. Inside Rouh it comes from the names at the top of `rouh/static/app.css`, never a fixed grey, black or blue. Nothing painted, and no metaphor to work out. A page that stands alone is also readable in light and on paper.
+- Something made for a client or another brand follows that brand.
 
-**The look.** ‹Owner›, 30 December 2026: "The default designs coming are not pretty." A page that works and looks plain is not done. Before you build anything new, decide three things and write them beside the journeys: the **one picture** that tells the answer at a glance and takes about a third of the first screen (a number set very large, a chart, a photo, a drawing of what leads to what, the real thing shown big); the **one colour**, from the subject, used solid in one place on a quiet ground; and a **headline** that is the answer in about nine words. Then: real contrast of size (the headline at least three times the text, few sizes, far apart); space on purpose (what belongs together close, what does not far apart, edges that line up, the content placed in the whole width and never a narrow strip beside an empty half); one loud thing and the rest quiet; fills rather than outlines, and no box in a box. Never: labels in small capitals or monospace (monospace is for code); a letter, a number or an emoji as an icon; a file name, a task number or a "made from" line at the top of a page; a row of equal grey cards because it is easy; a screenshot shrunk until nobody can read it; a first screen with only words on it. A workspace page gets its type, colours and spacing from the house look of `bb-visual-explainer`, so do not write your own: your work is the picture, the headline and what to leave out. **An app of its own** (a place the person goes to for one part of life, such as dreams, travel or health, not a list or a setting of Rouh's) gets a world of its own, from its subject and unlike the other apps': its own painted or drawn pictures in one style, its own letters, ground and shapes for buttons, something that moves, one header that belongs to the picture, and a detail made of the person's own data. Pictures are painted on the person's own plan, so they cost nothing more (`one/codex_draw.py`); reusing another app's parts, or Rouh's stock look, is how an app comes out plain. Every other new screen inside Rouh keeps Rouh's own colours and typeface (the tokens at the top of `rouh/static/app.css`, never a grey or black of its own: the midnight look, `rouh/static/midnight.css`, reaches a screen only through them) and owes the rest of this list; a small change keeps its screen's look and leaves the place it touches lined up and no plainer than it was. When it is built, look at the shots as pictures before you read a word: does the eye land on the answer, is it understood at least as fast as a plain page would be (charts to scale, their parts named, the part that explains the answer the strongest), and would ‹owner› show this to a friend? If not, change the picture or take away what surrounds it. On the full tier the critic marks looks out of 10, and under 7 is a blocker.
+**Where am I, before any looks.** Decide which screen is home and why, at most two levels, and one way back on each screen named after where it goes. Where a thing holds several of something, home is the list of them. Test it with a stranger on plain boxes, then draw (`directions.md`).
 
-**The guide, which you read at run time.** The design skill `bb-local-design` is in ‹owner›'s workspace, at `{SKILL}/`: its `SKILL.md`, `critic-prompt.md`, `brief-template.md`, scorecard, `shoot.mjs`, `fonts.conf` and `reference/`. In a checkout of Rouh's code, `python3 tools/design/record.py skill` finds it and says where it is. Read these each time, before you design: the skill's `SKILL.md`; `taste.md`, what ‹owner› has called ugly and beautiful, in ‹his› own words (add to it, in the same turn, when ‹he› says something new about looks); Anthropic's design guide, `{PRIVATE_GUIDE[0]}` and `{PRIVATE_GUIDE[1]}`; `{OPEN_GUIDE}`; and `reference/extra-checks.md`.
-- Anthropic's two guide files have no published licence. They are a private copy for our own jobs. Read them where they are. Never copy them or their text into Rouh's code, a commit, a gene, a page, a step's files, anything that the Gene Pool sends, or anything that is published or shared.
-- If they are not there, use frontend-design and the rules in this section, and write in your report: "Design guide: not found, used frontend-design and Rouh's own rules."
-- Use no leaked prompts. Make no Anthropic artifacts: the output is plain HTML in our own code and pages.
+**The tier.** You choose it, and never ask.
+1. **Full,** for a new screen of Rouh, an app wherever it lives, or one whose structure, navigation or journeys change. In this order:
+   1. `brief.md` (from the standard's template, with ‹owner›'s own words and ‹his› numbered complaints), `journeys.md` (where each starts, the question, the answer, the action, a target such as "1 press, 5 s"; you work them out, ‹he› is never asked), `ia.md` (the map), `states.md` (the awkward real ones).
+   2. The stranger's test on plain boxes, until no screen is lost.
+   3. **One** direction as one HTML file, never two or three unless ‹he› asks. Look at it at 1440 and 390 px.
+   4. The critic, a new helper each round, until no blocker is left, at most {MOST_ROUNDS} rounds. Each round sets it beside the best screen ‹he› has praised; lower than that, or a complaint ‹he› would make again, is a blocker.
+   5. The stranger once more on the finished screens, and the subtractor once.
+   6. `HANDOFF.md`, then the real code, proved in a browser, and landed.
+   Aim: {AIM}.
+2. **Small,** for a label, a button, a field or a fix on a screen that exists: the journeys it touches, the screen's own look and way of getting about (an old grey or black it touches becomes one of the names), every state looked at, the subtractor once. No critic.
+3. **A page of the workspace** (an explainer, a report, research): the journeys, the map and the look in one short `designs/journeys.md`, the page looked at in both themes and both widths, the subtractor once. No critic.
 
-**Rules for every build.** One self-contained page that makes no network requests (no CDN, no Google Fonts). All data in one object, so every count agrees on every view. Tokens as CSS custom properties, for both themes. One accent colour. Semantic colours differ in lightness and come with a shape or a label, and are never the colour of a button or the brand. A state is said once: one the screen already makes plain (a tick, an option that is gone, a folded row) gets no label, because a label is read on every visit and repeats down every history. One primary button for each view. Each view starts with a headline sentence, then summary visuals, then detail. Real buttons, links and labelled inputs, touch targets of at least 44 px, and a visible focus. A designed empty state, never a blank box. It works at 390 px with no sideways scroll. No left-border cards, gradient washes or emoji.
+The prompts for the three helpers are in `critic.md`, given word for word, to a new helper and never a fork.
 
-**Red dots are breadcrumbs.** ‹owner›, 15 December 2026: "you have a dot in an overall button. You click it. There you have five sections, whichever contains the active thing has a red dot, you click it and you get to the item with red dot." A red dot or red count on anything that opens other things (the menu button, a box of the rail, a link, a tab, a section, a folded group) is never set by its own count: it is shown only while something inside it carries a red dot, and every level down to the item that caused it carries one, so following the red always ends at that item. The red count and the marked items agree; with nothing marked inside, nothing is red outside. In Rouh's page: mark an item with an element carrying `data-dot` (or the rows' `sb-row-dot`, which a gene's link gets from `nav.marks`); the rail's boxes and the menu button take their red from those by themselves (`dotsRoll` in `rouh/static/app/navgroups.js`), never from code of the gene's own; a page that a red link opens says so with `data-dots-for="<that link's id>"` and marks its items. `RouhDots.audit()` lists every break, and the screen check (`record.py screens`) fails on one ("red dot that leads nowhere"). Grey counts and other colours are information, not a call to look, and are not red.
+**Every state.** A screen that is right when fresh can be cluttered once used. Look at each changed element untouched, after the person acts, closed or expired, and repeated down a history. A state the screen already shows (a tick, an option that is gone) gets no label.
 
-**Everything that can be held says what it is.** ‹owner›, 15 December 2026: "make sure none are empty like that." Every button, link, tab, summary or menu choice a person can hold on Rouh's page has an entry in `rouh/hold_help.json` that someone who reads only it can act on, and that says more than its label: a control drawn once has its id in the entry's `at`; controls drawn by script, many of a kind (a row's lock, a message's clock), share one entry whose `at` is a class selector, with `own_name` when each should be named by its own label. The screen check (`record.py screens`) fails on a control a hold would explain with nothing of its own ("held for help with no explanation of its own", `RouhHoldHelp.audit()`), and `python -m rouh.hold_help` on an entry that says too little.
+**Every build.** One self-contained page with no network requests. All data in one object, so counts agree. Colours as CSS custom properties. Real buttons, links and labelled inputs, at least 44 px to touch, a visible focus. A designed empty state. No sideways scroll at 390 px. No small-capital or monospace labels, no letter or emoji as an icon, no left-border cards, gradient washes or box in a box. A screenshot is never shrunk until nobody can read it. No file name, task number or "made from" line at the top of a page.
 
-**Nothing explains itself on a hover.** ‹owner›, 26 December 2026: "it is hard NOT positioning your mouse somewhere where things won't popup ... everything is labeled with details, but that should be paired with intentionality". Resting a mouse on something never opens an explanation: no `title`, no tooltip of our own, no card on `mouseover` or `:hover`. What a thing has to say goes in `data-about` and its entry in `rouh/hold_help.json`, and is read by holding it, with a mouse as with a finger, or by ? and a click; an icon's name for a screen reader goes in `aria-label`. A highlight, a control that appears on a row and a menu's submenu are not explanations. The `hover` check of `rouh/buildchecks.py` (`python -m rouh.hover_guard`) refuses one a change adds; a line that listens to a hover for something else says so with `hover: <why>` in a comment.
+**Anthropic's design guide.** Where the workspace has it (`{SKILL}/reference/claude-design-type/`), read it there. It has no published licence: never copy it or its text into code, a commit, a gene, a page, a step's files or anything shared. Where it is not, the standard is whole without it, with `frontend-design/` beside it. Use no leaked prompts, and make no Anthropic artifacts.
 
-**A chat's title header is solid where the side bars show, and floats where they do not.** ‹owner›, 30 December 2026: "On desktop we have plenty screen, doesn't need to be transparent. Mobile depends on whether we are in writing mode or reading mode (reading mode has side/bars, writing mode has none-clean)". It is settled, and it replaces the rule of that same morning (see-through at every width): never ask about it, and never trade it for something else you are fixing. On a computer and a tablet, and on a phone while the bars for parent and side chats show, the head is one solid bar from end to end, above those bars, with nothing of the conversation behind it. On a phone without those bars (the keyboard is up) there is no bar: the title and the buttons are pills with a thin edge, and the conversation scrolls behind them up to the top of the glass, more blurred and a little darker towards the top. Every button of the head has one look (`rouh/static/app.css`, "the head of a chat: a solid bar, or floating pills"), so a new one takes it and none is styled on its own. The `head` check of `rouh/buildchecks.py` (`python -m rouh.chat_head_guard`) refuses a change that breaks it, and `record.py screens` looks at the real chat at four widths, scrolled, whatever screen you changed.
+**In Rouh's own page,** each held to by a check that says how to mend it; the whys are in `AGENTS.md`:
+- **Red dots are breadcrumbs.** Something that opens other things is red only while something inside it is, level by level down to the item. Mark items with `data-dot` (or `sb-row-dot`), and a page a red link opens with `data-dots-for="<the link's id>"`; the boxes above take their red from those by themselves, never from your code. Grey counts are not a call to look.
+- **Everything that can be held says what it is:** an entry in `rouh/hold_help.json` for every control, by its id, or a class with `own_name` for many of a kind, that says more than its label.
+- **Nothing explains itself on a hover:** no `title`, no tooltip, no card. Words go in `data-about`, an icon's name in `aria-label`.
+- **A chat's title header** is one solid bar on a computer, a tablet, and a phone while its side bars show; on a phone without them it is pills over the conversation. Settled: never ask about it or trade it.
+- **Every page loads in under a second** on the real amount of data: lists come in pages of about 40 with the total said, counts are done by the database, and related data is read only for the rows on screen, in one query. Measure it before and after, and say the numbers.
 
-**Every page loads in under a second.** ‹owner›, 20 December 2026: "you can't pull 11000 objects at once and all their related data. this should be a rule of hte SDLC". No page and no reading behind it loads a whole collection with its related data. Lists are paged or windowed (a first page of about 40, then "Show more", with the total said); every count, sum and group is done by the database, and a sum over a whole collection is computed once and kept until the data under it changes; related data is read only for the rows on screen, in one query each, never one query a row. Measure it on the real amount of data (a copy of the live tables in a test world, never committed) before and after: every page under 1 s from a press inside Rouh, signed in, in a real browser, and say the numbers. In Rouh's code the `bounds` check of `rouh/buildchecks.py` (`python -m rouh.read_bounds`) refuses a reading the change adds that turns a whole collection into rows with no slice, count or group; a reading that is truly small says why on its line with `# bounded: <why>`.
+**The record, which landing checks (Rouh's code).** Keep it with `tools/design/record.py`, in `.design/` (never committed); its own text at the top lists each command and what landing refuses. The full tier's design is committed in `{DESIGNS}/<screen>/` with made-up data and no screenshots, and is checked (`designs`) before the screen's own files change. Start with `start --tier full|small --direction world|midnight|brand --what "..."`, once. A new script, style sheet or template is always the full tier. A commit that changes those files and nothing a person sees says so with a line `{NONE_LINE} - <why>`.
 
-**The record, which landing checks (Rouh's code).** In a checkout of Rouh's code, keep the record of the design with `tools/design/record.py`, in `.design/` (never committed). The design files of the full tier are committed with the code, in `{DESIGNS}/<screen>/` (`brief.md`, `journeys.md`, `ia.md`, `states.md`, `loop-log.md`, `HANDOFF.md` and the direction `a-<name>/index.html`, with made-up names and data only, no screenshots), and copied to the task's step folder when the run has a task. The prototype comes before the code: run `designs {DESIGNS}/<screen>` before you change the screen's files, because landing refuses a full-tier change whose screen files were already changed when its prototype was first checked. A new screen file (a new script, style sheet or template) is always the full tier. `start --tier full|small --what "..."`, then `journey "<name>" --target "..." --met` (or `--missed`) for each journey, `designs <folder>` for the prototype of the full tier, `critic --round N --blockers K` after each critic round, `beside --with "<the praised screen>" --mine <mark> --theirs <mark> --complaints <how many> --again <how many ‹he› would make again>` from the last one, `states "<what changed>" --state <each state> --shot <its screenshot>` for every state you looked at, `subtract --found N --removed M [--kept "why"]` after the subtraction round, `screens --url <test world> --user <login> --password <password> <each changed address>` after the real code is built (it checks the real screens at 1440 and 390 px, dark and light), and `cost --usd <amount>`. Landing (the `design` check of `rouh/buildchecks.py`, which `./land.sh`, `rouh-land` in the containers and the core's check of every proposal all run) does not push a change to the screen (`rouh/static/`, `rouh/templates/`, `one/static/`) when the record is missing, when a journey is missed, when the screen check found a fault (sideways scroll, cut text, a panel that covers the page, a page that draws almost nothing, a script error, a broken image, a request to another site), when no state beyond the page's first look was recorded or the subtraction round is missing or left noise in without a reason, when a full-tier design has no critic round or still has blockers, when it was not set beside the best screen or came out below it, when a full-tier change has no committed `{DESIGNS}/<screen>/` folder or was built before its prototype, when a new screen file comes with only the small tier, or when the screen files changed after the check (that one alone the landing mends by itself: it checks the same screens again, in a test world of its own, on exactly the code it is about to push, and blocks only if that check finds a fault; it still saves time to run `screens` again yourself after your last screen edit). A commit that changes those files but truly changes nothing that a person sees (types, comments, a refactor that the screenshot comparisons prove) says so with a line `{NONE_LINE} - <why>` in its own commit message; the line covers only that commit's files.
-
-Keep the tier, the journeys, the check's result at both widths, the states, what the subtraction round took away, the critic rounds, the time and the cost in the design record. In your last message say of them, in one plain sentence under How, only what the person would ask: that it was tried on a phone's and a computer's screen, light and dark, and whether everything they came to do there worked. A journey that was missed or a check that failed is said under Didn't go to plan, in everyday words. None of the names of this process belong in it."""
+In your last message say only, in one plain sentence under How, that it was tried on a phone's and a computer's screen and whether everything they came to do worked. What was missed goes under Didn't go to plan. None of the names of this process belong there."""
 
 #: What a build of Rouh's code is told in its brief, after the standing text above.
 BUILD_STAGE = f"""\
 ## Design
 
-If this work changes anything a person sees, follow "Design: one standard for everything a person sees" in your instructions. Pick the tier yourself and do not ask: the full tier for a new or reworked screen (journeys and the look first, one direction, critic rounds until no blocker is left, at most {MOST_ROUNDS}, then the handoff), and the small tier for a change on an existing screen (the same instructions, no critic loop). On both, look at every state of what changed and do the one subtraction round. Keep the record with `tools/design/record.py` (`python3 tools/design/record.py skill` first): Landing reads it before it pushes a change to the screen. Then build it into the real code, prove it in the browser, and land it. Nobody approves it on the way. If nothing a person sees changes, this section does not apply."""
+If this work changes anything a person sees, follow "Design: one standard for everything a person sees" in your instructions, and read `{STANDARD}/directions.md` in this checkout first. Choose the direction (a World of its own for an app, Midnight for everything else, a client's own brand) and the tier yourself, and do not ask. Decide and test where the person is and how they get back before the looks. Keep the record with `tools/design/record.py`: landing reads it before it pushes a change to the screen. Then build it into the real code, prove it in the browser, and land it. Nobody approves it on the way. If nothing a person sees changes, this section does not apply."""
 
 #: What Ask AI and the comment pass are told when they may change a page: the small tier.
 FOR_PAGE_EDITS = (
@@ -168,6 +172,12 @@ FOR_PAGE_EDITS = (
     "- Keep what the page must keep: its recommendation, its numbers, its sources, any decision it asks for.\n"
     "- Follow the page's own look and tokens: its colours (its CSS custom properties), type, "
     "spacing, components and words. Do not restyle the rest. Make one version, not several.\n"
+    "- The page is in one of two looks. A page with a world of its own (its own pictures, letters and "
+    "ground) keeps that world: what you add is made of the same things. Any other page of Rouh's is "
+    "midnight blue and never black, its answer large, amber only for what waits for the reader, pictures "
+    "drawn from plain shapes, and it also reads in light and on paper. A client's page keeps the client's look.\n"
+    "- Keep the way about: a new part is on a page the reader can already find, with its name once, and "
+    "leaves the way back where it was. Add no level and no second menu.\n"
     "- Make what you add good to look at: lined up with what is round it, on the page's own sizes and "
     "spaces, one thing that stands out and the rest quiet. Prefer a large number, a bar or a drawing to "
     "another paragraph, and a fill to an outline. No labels in small capitals or monospace, no letter "
@@ -227,18 +237,23 @@ def _candidates(root: Path) -> list[Path]:
     return out
 
 
+def standard(root: Path | str | None = None) -> Path:
+    """The standard's folder: this checkout's own copy, else the one beside the code that runs."""
+    here = Path(root or os.getcwd()) / STANDARD
+    return here if (here / "directions.md").is_file() else Path(STANDARD_AT)
+
+
 def find_skill(root: Path | str | None = None) -> dict:
-    """Where the design skill is, whether Anthropic's private guide is beside it, and where it was
-    looked for. When no checkout of the workspace holds it, it is read out of the workspace's own
-    repository (`ONE_WORKSPACE_ORIGIN`, the worker's read-only copy) into `.design/skill/` of this
-    checkout, which is never committed."""
+    """What the workspace adds to the standard: the owner's taste, Anthropic's private guide, and, where there is
+    one, the skill for its pages. When no checkout of the workspace holds them, they are read out of the
+    workspace's own repository (`ONE_WORKSPACE_ORIGIN`, the worker's read-only copy) into `.design/skill/` of this
+    checkout, which is never committed. A workspace with none of it is as it should be: the standard is whole."""
     root = Path(root or os.getcwd())
     looked = []
     for p in _candidates(root):
         looked.append(str(p))
-        if (p / "SKILL.md").is_file():
-            return {"path": p, "guide": all((p / g).is_file() for g in PRIVATE_GUIDE),
-                    "open": (p / OPEN_GUIDE).is_file(), "looked": looked}
+        if (p / "SKILL.md").is_file() or (p / "taste.md").is_file():
+            return _have(p, looked)
     origin = os.environ.get("ONE_WORKSPACE_ORIGIN") or os.environ.get("ROUH_WORKSPACE_ORIGIN") \
         or "/workspace-origin/workspace.git"
     looked.append(f"{origin} (main)")
@@ -247,44 +262,43 @@ def find_skill(root: Path | str | None = None) -> dict:
         rc, listing = _git(["--git-dir", origin, "ls-tree", "-r", "--name-only", "main", "--", SKILL])
         if rc == 0 and listing.strip():
             for name in listing.split():
-                rel = name[len(SKILL) + 1:]
-                rc2, body = 0, b""
                 try:
                     body = subprocess.run(["git", "--git-dir", origin, "show", f"main:{name}"],
                                           capture_output=True, timeout=60).stdout
                 except (OSError, subprocess.SubprocessError):
-                    rc2 = 1
-                if rc2 == 0:
-                    dest = into / rel
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    dest.write_bytes(body)
+                    continue
+                dest = into / name[len(SKILL) + 1:]
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(body)
             (root / ".design").mkdir(exist_ok=True)
             (root / ".design" / ".gitignore").write_text("*\n", encoding="utf-8")
-            if (into / "SKILL.md").is_file():
-                return {"path": into, "guide": all((into / g).is_file() for g in PRIVATE_GUIDE),
-                        "open": (into / OPEN_GUIDE).is_file(), "looked": looked}
-    return {"path": None, "guide": False, "open": False, "looked": looked}
+            if into.is_dir():
+                return _have(into, looked)
+    return {"path": None, "guide": False, "taste": None, "looked": looked}
 
 
-def skill_report(found: dict) -> str:
-    if not found["path"]:
-        return ("The design skill was not found (looked in: " + "; ".join(found["looked"]) + "). "
-                "Design guide: not found, used frontend-design and Rouh's own rules (the Design section of "
-                "your instructions). Say so in your report.")
-    p = found["path"]
-    lines = [f"The design skill: {p}",
-             f"  read: {p / 'SKILL.md'}",
-             f"  critic prompt: {p / 'critic-prompt.md'}",
-             f"  screenshot check: {p / 'shoot.mjs'} (fonts: {p / 'fonts.conf'})"]
-    if found["guide"]:
-        lines.append("  Anthropic's design guide (private: read it here, never copy it or its text anywhere): "
-                     + ", ".join(str(p / g) for g in PRIVATE_GUIDE))
+def _have(p: Path, looked: list[str]) -> dict:
+    return {"path": p, "guide": all((p / g).is_file() for g in PRIVATE_GUIDE),
+            "taste": p / "taste.md" if (p / "taste.md").is_file() else None, "looked": looked}
+
+
+def skill_report(found: dict, root: Path | str | None = None) -> str:
+    at = standard(root)
+    lines = [f"The design standard: {at}",
+             f"  read first: {at / 'directions.md'} (the two directions, where am I, pictures)",
+             f"  the brief: {at / 'brief.md'}",
+             f"  the three helpers' prompts: {at / 'critic.md'}",
+             f"  more on craft: {at / 'frontend-design' / 'frontend-design-SKILL.md'} (Apache 2.0)"]
+    if found.get("taste"):
+        lines.append(f"The owner's taste, in their own words: {found['taste']}")
     else:
-        lines.append("  Design guide: not found, used frontend-design and Rouh's own rules. Say so in your report.")
-    if found["open"]:
-        lines.append(f"  frontend-design (Apache 2.0): {p / OPEN_GUIDE}")
-    if (p / "reference" / "extra-checks.md").is_file():
-        lines.append(f"  extra checks: {p / 'reference' / 'extra-checks.md'}")
+        lines.append(f"The owner's taste: nothing is written down yet. When they say how something looks, begin "
+                     f"{SKILL}/taste.md in their workspace from {at / 'taste.md'}.")
+    if found.get("guide"):
+        lines.append("Anthropic's design guide (private: read it here, never copy it or its text anywhere): "
+                     + ", ".join(str(found["path"] / g) for g in PRIVATE_GUIDE))
+    if found.get("path") and (found["path"] / "SKILL.md").is_file():
+        lines.append(f"For a page of the workspace: {found['path'] / 'SKILL.md'}")
     return "\n".join(lines)
 
 
@@ -332,9 +346,12 @@ def summary(rec: dict) -> str:
         took = f", {round((time.time() - rec['started']) / 60)} min so far"
     cost = f", ${rec['cost_usd']:.2f}" if rec.get("cost_usd") is not None else ""
     lines = [f"Design ({rec.get('tier')} tier): {rec.get('what', '')}{took}{cost}",
-             f"  guide: {rec.get('guide', '?')} ({rec.get('skill') or 'no skill found'})",
+             f"  direction: {rec.get('direction') or 'not said'}; the workspace adds: {rec.get('skill') or 'nothing'}",
              f"  journeys: {met} of {len(j)} met" + "".join(
                  f"\n    {'met   ' if x.get('met') else 'MISSED'} {x['name']} ({x.get('target', '')})" for x in j)]
+    for w in rec.get("where") or []:
+        lines.append(f"  where am I, on the {'finished screens' if w.get('finished') else 'plain boxes'}: "
+                     f"{w['lost']} of {w['screens']} screen(s) lost; home is {w['home']}")
     for d in rec.get("designs") or []:
         lines.append(f"  prototype check ({d['folder']}): {'clean' if d.get('ok') else 'FAULTS: ' + '; '.join(d.get('faults', [])[:4])}")
     for c in rounds:
@@ -431,6 +448,8 @@ def judge(repo: Path | str, before: str, after: str,
         wrong.append(f"{new_files[0]} is a new screen file, so this is the full tier, not the {rec.get('tier')} tier")
     if rec.get("tier") == "full":
         wrong += designs_wrong(repo, after, rec)
+        if rec.get("version", 1) >= WHERE:
+            wrong += where_wrong(rec)
         rounds = rec.get("critic") or []
         if not rounds:
             wrong.append("the full tier has no critic round")
@@ -471,6 +490,21 @@ def beside_wrong(rec: dict) -> list[str]:
         wrong.append(f"beside {got['with']} it is the lesser one ({got['mine']:g} to {got['theirs']:g})")
     if got.get("again", 1):
         wrong.append(f"{got['again']} complaint(s) already made about looks would be made again")
+    return wrong
+
+
+def where_wrong(rec: dict) -> list[str]:
+    """What is missing of the direction, and of knowing where one is: the stranger's test, the last time it was done."""
+    wrong = []
+    if rec.get("direction") not in DIRECTIONS:
+        wrong.append("the record names no direction (record.py direction world|midnight|brand)")
+    got = (rec.get("where") or [None])[-1]
+    if not got:
+        wrong.append("no stranger was asked where they are (record.py where, \"The stranger\" in rouh/design/critic.md)")
+    elif got.get("lost"):
+        wrong.append(f"a stranger was lost on {got['lost']} of {got['screens']} screen(s)")
+    elif not got.get("finished"):
+        wrong.append("the stranger saw only the plain boxes, not the finished screens (record.py where --finished)")
     return wrong
 
 
@@ -548,5 +582,5 @@ if __name__ == "__main__":
     raise SystemExit(main())
 
 
-__all__ = ["BUILD_STAGE", "STALE_ONLY", "judge", "DESIGNS", "DESIGN_FILES", "FOR_AGENTS", "designs_wrong", "taste_wrong", "TASTE", "FOR_PAGE_EDITS", "SCREEN_PATHS", "TIERS", "blobs_now", "check",
-           "find_skill", "for_runs", "is_screen", "screen_files", "skill_report", "stage_section", "summary"]
+__all__ = ["BUILD_STAGE", "STALE_ONLY", "judge", "DESIGNS", "DESIGN_FILES", "FOR_AGENTS", "designs_wrong", "taste_wrong", "where_wrong", "TASTE", "WHERE", "DIRECTIONS", "STANDARD", "FOR_PAGE_EDITS", "SCREEN_PATHS", "TIERS", "blobs_now", "check",
+           "find_skill", "for_runs", "is_screen", "screen_files", "skill_report", "stage_section", "standard", "summary"]

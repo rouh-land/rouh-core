@@ -149,7 +149,7 @@ Each task has an `AGENTS.md` at the root of its folder. It holds everything abou
     ("Delivery", True, (
         ("A visual explainer for each step", """\
 Each step of a task delivers a visual explainer. This is the default deliverable. Do not wait for a request.
-- Build it with the `bb-visual-explainer` skill. Use the skill before you write the page. Do not make your own layout.
+- Build it with the `bb-visual-explainer` skill where the workspace has it. Use the skill before you write the page, and do not make your own layout. Where it does not, make one self-contained HTML page in the Midnight direction of the design standard.
 - Do not use the Tailwind CDN. It breaks the rule of the skill that a page makes no network requests.
 - Each step gets its own `index.html`. For a new round of information, make a new step folder with the next number and a new `index.html`. Do not overwrite the previous one.
 - Test the page before you show it: links resolve and images show. Take screenshots in Playwright and examine the screenshots, not only the HTTP status."""),
@@ -284,6 +284,12 @@ def _seed_text(title: str) -> str:
     return next(text for _, _, rows in SEED for t, text in rows if t == title)
 
 
+#: How an explainer is built, and what was said until 2 January 2027: a skill only some workspaces have.
+_EXPLAINER_BUILD = ("where the workspace has it. Use the skill before you write the page, and do not make your own layout. "
+                    "Where it does not, make one self-contained HTML page in the Midnight direction of the design standard.")
+_EXPLAINER_BUILD_BEFORE = ". Use the skill before you write the page. Do not make your own layout."
+
+
 #: The words "Waiting tasks and their questions" had until 7 November 2026, when a hands-on step
 #: only the owner can do became an action of its own (`rouh/actions.py`).
 _WAITING_BEFORE_ACTIONS = """\
@@ -314,6 +320,9 @@ REVISED: tuple[tuple[str, ...], ...] = (
     # a fifth value when its title changes too.
     ("rouh-actions-2026-11-07", "Waiting tasks and their questions", _WAITING_BEFORE_ACTIONS,
      _WAITING),
+    ("rouh-explainer-anywhere-2027-01-02", "A visual explainer for each step",
+     _seed_text("A visual explainer for each step").replace(" " + _EXPLAINER_BUILD, _EXPLAINER_BUILD_BEFORE),
+     _seed_text("A visual explainer for each step")),
 )
 
 

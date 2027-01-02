@@ -48,6 +48,7 @@ Build it in the checkout this run is in, exactly as the repository's `AGENTS.md`
 - Declare how it says it was used (GENES.md, "How a gene says it was used") and report each use with `evolution.used(...)`.
 - Every call to a model goes through the LLM service and has its own use on the Models page, as `AGENTS.md` says. Prefer a gene that needs no model at all.
 - Prove it in a test world with the stand-in model (`./e2e.sh serve talking`), in a real browser over Playwright MCP, at a desk's width and a phone's, with the switch on and then off. Never use real keys, and never drive ‹owner›'s own live account.
+- What a person sees follows the design standard in your instructions, in one of its two directions: a world of its own for an app, the midnight look for every other screen. Where the person is and how they get back is decided and tried on a stranger first.
 - Keep the screenshots: `nightly_gene` shows them under See it in use.
 
 ## 5. Services and money, only when a gene needs an outside service

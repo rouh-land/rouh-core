@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """The record of a design, kept in a checkout of Rouh's code while a screen is built.
 
-Every change that a person sees follows one design standard (`rouh/design_standard.py`, task 169):
-journeys first, one direction, the guide read at run time, a self-check at 1440 and 390 px, and on
-the full tier critic rounds until no blocker is left. This tool writes what was done into
+Every change that a person sees follows one design standard (`rouh/design_standard.py`, `rouh/design/`):
+journeys first, one of two directions, a stranger who can say where they are, a self-check at 1440 and
+390 px, and on the full tier critic rounds until no blocker is left. This tool writes what was done into
 `.design/record.json` in the checkout (never committed: `/.design/` is in .gitignore), and
 `land.sh` reads it (`rouh/buildchecks.py`, `design`) before it pushes a change to the screen.
 
-    python3 tools/design/record.py skill                        where the design skill is, and the guide
-    python3 tools/design/record.py start --tier full|small --what "what is built"
+    python3 tools/design/record.py skill                        where the standard is, and what the workspace adds
+    python3 tools/design/record.py start --tier full|small --direction world|midnight|brand --what "what is built"
+                                                                once, before anything else: it begins the record anew
+    python3 tools/design/record.py where --home "Your trips" --screens 6 --lost 1 [--finished]
+                                                                the stranger's test (rouh/design/critic.md): on the
+                                                                plain boxes, then with --finished on the real look
     python3 tools/design/record.py journey "Decide a problem" --target "1 click, 5 s" --met --how "..."
-    python3 tools/design/record.py designs designs/<screen>     shoot.mjs on the prototype (full tier), before
+    python3 tools/design/record.py designs designs/<screen>     rouh/design/shoot.mjs on the prototype (full tier), before
                                                                 the screen's code changes; designs/<screen>/ is
                                                                 committed with the change
     python3 tools/design/record.py critic --round 1 --blockers 3 [--report path]
@@ -32,9 +36,17 @@ the full tier critic rounds until no blocker is left. This tool writes what was 
                                                                 hold for help would explain with nothing of its own
     python3 tools/design/record.py show
 
+Landing refuses a change to the screen when: there is no record; a journey is missed; no state beyond the first look
+was recorded; the subtractor did not look, or left something with no reason; `screens` found a fault or never ran. On
+the full tier also when: no direction is named; a stranger was lost, or never saw the finished screens; the last critic
+round left a blocker; it was not set beside the best screen, or came out below it; `designs/<screen>/` (brief.md,
+journeys.md, ia.md, states.md, loop-log.md, HANDOFF.md, a-<name>/index.html) is not committed whole, or the screen's own
+files changed before its prototype was checked. A new script, style sheet or template is always the full tier. When only
+the screen's files changed after `screens`, landing checks them again by itself.
+
 `screens` needs Playwright (`.venv-e2e/bin/python tools/design/record.py screens ...`); the rest is
-the standard library. It checks the real screens, signed in, with the same faults as the skill's
-`shoot.mjs`, which checks only files: sideways scrolling, text cut off at its box's edge, a fixed
+the standard library. It checks the real screens, signed in, with the same faults as
+`rouh/design/shoot.mjs`, which checks only files: sideways scrolling, text cut off at its box's edge, a fixed
 panel covering the page, a page that draws almost nothing, script errors, broken images,
 requests to other sites, a red dot that leads nowhere (`RouhDots.audit()`, red dots are breadcrumbs), and a
 control that a hold for help would explain with no entry of its own (`RouhHoldHelp.audit()`), and a link a hold explains that a phone would still answer with its own
@@ -229,21 +241,44 @@ def need(rec: dict) -> dict:
 
 
 def cmd_skill(_a) -> int:
-    found = ds.find_skill()
-    print(ds.skill_report(found))
+    print(ds.skill_report(ds.find_skill(ROOT), ROOT))
     return 0
 
 
 def cmd_start(a) -> int:
     rec = {"tier": a.tier, "what": a.what, "started": time.time(), "journeys": [], "designs": [],
            "critic": [], "screens": {}, "files": {}, "cost_usd": None,
-           "version": ds.BESIDE, "states": [], "subtract": None}
-    found = ds.find_skill()
+           "version": ds.WHERE, "states": [], "subtract": None, "direction": a.direction or "", "where": []}
+    found = ds.find_skill(ROOT)
     rec["skill"] = str(found["path"]) if found["path"] else ""
-    rec["guide"] = "private" if found["guide"] else "fallback"
+    rec["guide"] = "private" if found["guide"] else "the standard's own"
     save(rec)
     print(f"Started a {a.tier} design: {a.what}")
-    print(ds.skill_report(found))
+    print(ds.skill_report(found, ROOT))
+    if a.direction == "world":
+        # The first app built by this standard took it for granted that there was no plan, and drew in code.
+        subprocess.run([sys.executable, str(Path(__file__).with_name("paint.py")), "--can"], check=False)
+    return 0
+
+
+def cmd_direction(a) -> int:
+    rec = need(load())
+    rec["direction"] = a.direction
+    save(rec)
+    print(f"Direction: {a.direction}.")
+    return 0
+
+
+def cmd_where(a) -> int:
+    """The stranger's test: how many screens somebody who had never seen it could not place."""
+    rec = need(load())
+    if a.lost > a.screens:
+        sys.exit("--lost cannot be more than --screens.")
+    rec.setdefault("where", []).append({"home": a.home, "screens": a.screens, "lost": a.lost,
+                                        "finished": bool(a.finished), "report": a.report or "", "at": time.time()})
+    save(rec)
+    print(f"Where am I: lost on {a.lost} of {a.screens} screen(s). Home is {a.home}."
+          + (" Mend the structure or the title, and ask a new stranger." if a.lost else ""))
     return 0
 
 
@@ -258,14 +293,11 @@ def cmd_journey(a) -> int:
 
 def cmd_designs(a) -> int:
     rec = need(load())
-    found = ds.find_skill()
-    if not found["path"] or not (found["path"] / "shoot.mjs").is_file():
-        sys.exit("shoot.mjs was not found (record.py skill says where it looked).")
     env = dict(os.environ)
     nm = _node_modules()
     if nm:
         env["NODE_PATH"] = nm
-    shoot = found["path"] / "shoot.mjs"
+    shoot = ds.standard(ROOT) / "shoot.mjs"
     # Node finds an ES module's packages from the module's own folder, not NODE_PATH, so the check
     # runs from a copy beside a node_modules that holds playwright.
     run_from = shoot
@@ -273,8 +305,9 @@ def cmd_designs(a) -> int:
         stage = ROOT / ".design" / "shoot"
         stage.mkdir(parents=True, exist_ok=True)
         (stage / "shoot.mjs").write_bytes(shoot.read_bytes())
-        if (found["path"] / "fonts.conf").is_file():
-            (stage / "fonts.conf").write_bytes((found["path"] / "fonts.conf").read_bytes())
+        (stage / "fonts.conf").write_bytes((shoot.parent / "fonts.conf").read_bytes())
+        if not (stage / "fonts").exists():
+            (stage / "fonts").symlink_to(shoot.parent / "fonts")
         link = stage / "node_modules"
         if not link.exists():
             link.symlink_to(nm)
@@ -377,9 +410,8 @@ def cmd_screens(a) -> int:
     base = a.url.rstrip("/")
     SHOTS.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
-    found = ds.find_skill()
-    conf = (found["path"] / "fonts.conf") if found["path"] else None
-    if conf and conf.is_file() and sys.platform.startswith("linux"):
+    conf = ds.standard(ROOT) / "fonts.conf"
+    if conf.is_file() and sys.platform.startswith("linux"):
         env.setdefault("FONTCONFIG_FILE", str(conf))
     results, total = {}, 0
     with sync_playwright() as p:
@@ -725,8 +757,19 @@ def main(argv=None) -> int:
     sub.add_parser("skill").set_defaults(fn=cmd_skill)
     s = sub.add_parser("start")
     s.add_argument("--tier", choices=ds.TIERS, required=True)
+    s.add_argument("--direction", choices=ds.DIRECTIONS, help="the full tier needs one")
     s.add_argument("--what", required=True)
     s.set_defaults(fn=cmd_start)
+    s = sub.add_parser("direction")
+    s.add_argument("direction", choices=ds.DIRECTIONS)
+    s.set_defaults(fn=cmd_direction)
+    s = sub.add_parser("where")
+    s.add_argument("--home", required=True, help="the screen that opens first, and why")
+    s.add_argument("--screens", type=int, required=True, help="how many screens the stranger was shown")
+    s.add_argument("--lost", type=int, required=True, help="on how many of them they were wrong or could not tell")
+    s.add_argument("--finished", action="store_true", help="the finished screens, not the plain boxes")
+    s.add_argument("--report", default="")
+    s.set_defaults(fn=cmd_where)
     s = sub.add_parser("journey")
     s.add_argument("name")
     s.add_argument("--target", required=True)

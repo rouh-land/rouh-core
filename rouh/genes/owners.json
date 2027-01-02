@@ -3169,11 +3169,12 @@
   },
   "design-standard": {
    "name": "The design standard",
-   "what": "Everything a person sees is designed one way, in two tiers chosen by the agent: journeys first, one direction, Anthropic's guide read privately at run time, a check of the screens at 1440 and 390 px, critic rounds on the full tier, and a landing that refuses a change to the screen without a clean record.",
+   "what": "Everything a person sees is designed one way: a world of its own for an app, the midnight look for everything else, where you are decided and tried on a stranger before the looks, critics who set it beside the best the owner has praised, and a landing that refuses a change to the screen without a clean record.",
    "core": true,
    "files": [
     "rouh/design_standard.py",
     "rouh/chat_head_guard.py",
+    "rouh/design/**",
     "tools/design/**"
    ]
   },
