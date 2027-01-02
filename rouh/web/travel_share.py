@@ -13,6 +13,9 @@ For the person whose trip it is, and for an account whose own row it is, beside 
 
 For somebody it is shared with who has no Rouh of their own, signed in through rouh.land, under their own share and for that
 one trip: `/shared/<token>/travel/<the same>`, with `own` for the trip itself and `list` for the list they begin with.
+
+Once the trip is in their own Rouh (`rouh/shared_home.py`) the link says so, with a press that opens it there, in a browser or
+in the phone app: `/travel/shared/<token>` on their Rouh (`arrived`) is that trip among their own.
 """
 from __future__ import annotations
 
@@ -436,6 +439,9 @@ async def joined(request, token: str):
         if who is None:
             return None
         row = travel.rows(who).filter(share=token, peer="").first()
+        if row is not None and user.is_guest and row.state == travel.DISMISSED:   # it was in their own Rouh, and that is not connected any more
+            row.state = travel.OPEN
+            row.save(update_fields=["state"])
         if row is None:
             row = travel_share.arrive(who, token, "", travel_share.answer(m, "GET", "")["half"])
             PageGuest.objects.filter(token=token, guest_id="").update(guest_id=str(user.pk))
@@ -452,6 +458,8 @@ async def shared(request: HttpRequest, token: str, rest: str):
     from rouh import travel, travel_share
 
     got = await joined(request, token)
+    if got is None and await asyncio.to_thread(at_home, request.user, token):
+        return _over("This trip is in your own Rouh now. Open Travel there.")
     if got is None:
         return _over(travel_share.ENDED) if getattr(request.user, "is_authenticated", False) else refuse(travel_share.ENDED, 401)
     who, row = got
@@ -470,18 +478,69 @@ async def shared(request: HttpRequest, token: str, rest: str):
     return await _said(work)
 
 
+def at_home(user, token: str) -> dict | None:
+    """Where a trip shared with this person is now, when that is their own Rouh: {"place", "address", "path"}. A connection that
+    is not there any more gives the trip back to its link."""
+    from rouh import travel, travel_link, travel_share, watch_link
+    from rouh.models import PageGuest
+    from rouh.web import guests
+
+    share = guests._store().find(token)
+    if share is None or not travel_share.is_trip(share["rel"]) or not guests._store().belongs_to(share, user):
+        return None
+    g = PageGuest.objects.filter(token=token, via__startswith=travel_share.VIA).first()
+    if g is None:
+        return None
+    peer = travel_link._peer(g.org_id, g.via[len(travel_share.VIA):])
+    if peer is not None and peer.state == "blocked":
+        return None
+    if not watch_link.usable(peer):   # they are on the trip still, so the link they were given opens it again
+        PageGuest.objects.filter(token=token, via=g.via).update(via="")
+        return None
+    try:
+        row = travel_share._trip(travel_share.Own(g.org_id, g.user_id), travel_share.number_of(g.rel))
+    except travel.Refused:
+        return None
+    return {"place": row.place, "address": (peer.address or "").rstrip("/"), "path": f"/travel/shared/{token}"}
+
+
+def _home_page(request, home: dict) -> HttpResponse:
+    from urllib.parse import quote
+
+    from rouh.web import guests
+
+    return guests.home_page(request, {**home, "href": home["address"] + home["path"] if home["address"] else "",
+                                      "app": "rouh://open?path=" + quote(home["path"], safe="")})
+
+
+@only("GET")
+async def arrived(request: HttpRequest, token: str):
+    """`/travel/shared/<token>`: a trip somebody shared, among this person's own, by the link it was shared with."""
+    from django.http import HttpResponseRedirect
+
+    from rouh import addressing, travel
+
+    who = await asyncio.to_thread(_signed_in, request)
+    found = await asyncio.to_thread(lambda: travel.rows(who).filter(share=token).exclude(state=travel.DISMISSED).values_list("id", flat=True).first()) if who else None
+    return HttpResponseRedirect(f"{addressing.TRAVEL}/{found}" if found else addressing.TRAVEL, status=303)
+
+
 async def page_of(request: HttpRequest, token: str):
     """The page `/shared/<token>` opens for a trip, or None when this share is no trip of theirs."""
     from django.http import HttpResponseRedirect
     from django.middleware.csrf import get_token
     from django.shortcuts import render
 
-    from rouh import addressing
+    from rouh import addressing, travel_share
     from rouh.web import guests
 
+    home = await asyncio.to_thread(at_home, request.user, token)
+    if home is not None:
+        return _home_page(request, home)
     got = await joined(request, token)
     if got is None:
-        return None
+        share = await asyncio.to_thread(guests._store().find, token)   # a trip there is no way to any more is said, never an empty page
+        return guests._gone_page(request) if share is not None and travel_share.is_trip(share["rel"]) else None
     who, row = got
     if not request.user.is_guest:   # somebody with an account here has it among their own trips
         return HttpResponseRedirect(f"{addressing.TRAVEL}/{row.id}", status=303)
@@ -496,4 +555,4 @@ async def page_of(request: HttpRequest, token: str):
     return response
 
 
-__all__ = ["joined", "own", "page_of", "party", "people", "shared"]
+__all__ = ["arrived", "at_home", "joined", "own", "page_of", "party", "people", "shared"]

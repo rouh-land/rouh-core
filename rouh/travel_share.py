@@ -612,6 +612,30 @@ def arrive(who, token: str, peer: str, said: dict):
     return row
 
 
+def gather(who) -> None:
+    """Trips shared with an account of this very Rouh stand in its own Travel without its link being opened."""
+    from .models import PageGuest, TravelTrip, User
+    from .sharing import clean_email
+
+    user = User.objects.filter(pk=who.user_id).only("email", "is_guest").first() if str(who.user_id).isdigit() else None
+    email = clean_email(user.email) if user is not None and not user.is_guest else ""
+    if not email:
+        return
+    tokens = list(PageGuest.objects.filter(email=email, via="", rel__startswith=PREFIX).exclude(user_id=str(who.user_id)).order_by("-created_at").values_list("token", flat=True)[:50])
+    have = set(TravelTrip.objects.filter(share__in=tokens, peer="", user_id=str(who.user_id)).values_list("share", flat=True)) if tokens else set()   # bounded: at most the 50 shares above; one taken off the list stays off
+    for token in tokens:
+        m = member_of(token) if token not in have else None
+        if m is None:
+            continue
+        try:
+            said = answer(m, "GET", "")["half"]
+        except Refused:
+            continue
+        row = arrive(who, token, "", said)
+        row.snap = said
+        row.save(update_fields=["snap"])
+
+
 def part(who, row) -> None:
     """The share is over. What they packed stays theirs, as a trip of their own; an untouched one goes."""
     kept = bool(row.packed or row.extra or row.kept or row.used_at or row.todo)
@@ -675,5 +699,5 @@ def told(m: Member, said, listed=None) -> None:
         row.save(update_fields=["party"])
 
 
-__all__ = ["Ended", "Member", "Own", "address_of", "allow", "is_open", "leaving", "let", "say_left", "see", "told_list", "told_todo", "answer", "arrive", "change_half", "half", "is_trip", "key_of", "learns", "member_of", "moved", "name",
+__all__ = ["Ended", "Member", "Own", "address_of", "allow", "is_open", "leaving", "let", "say_left", "see", "told_list", "told_todo", "answer", "arrive", "change_half", "gather", "half", "is_trip", "key_of", "learns", "member_of", "moved", "name",
            "number_of", "part", "rel_of", "take", "told", "with_them"]

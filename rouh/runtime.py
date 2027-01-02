@@ -61,7 +61,7 @@ from . import (accounts as auth, addressing, answered_in_chat, answering, artifa
                redaction, reminder_titles, reminders, runs,
                sandbox, searching, self_update, sharing, sent_by_you, source_check, starting, stopping,
                subtasknotes, task_origin, telegram,
-               telegram_account, telegram_chat, thoughts, travel_read, triage, turnmarks, uploads)
+               shared_home, telegram_account, telegram_chat, thoughts, travel_read, triage, turnmarks, uploads)
 from .config import config, luna_ready
 from .encryption import NotEncryptable, SecretBox
 from .apple_contacts import AppleStore, ContactDesk
@@ -993,6 +993,8 @@ greetings_beat = greetings.Greetings(tenancy=tenancy, public_url=config.public_u
 
 #: Travel: the calendar read for trips, and telling the person that a packing list is ready (`rouh/travel_read.py`).
 travel_beat = travel_read.Travel(tenancy=tenancy, public_url=config.public_url)
+#: What is shared by a link, moved into the own Rouh of whom it is shared with (`rouh/shared_home.py`).
+shared_home_mover = shared_home.Mover()
 
 #: Before you meet: each outside meeting's note on the phone an hour before it
 #: (`rouh/meeting_prep.py`, behind its switch `meeting_prep`).
@@ -4366,6 +4368,8 @@ async def startup() -> None:
     greetings_beat.start()
     # The trips in the calendar, each with its packing list (`rouh/travel_read.py`).
     travel_beat.start()
+    # A trip or a watch list shared by a link goes into its person's own Rouh once it is known (`rouh/shared_home.py`).
+    shared_home_mover.start()
     # Before you meet, an hour before each outside meeting (`rouh/meeting_prep.py`).
     meeting_notes.start()
     # What to raise, an hour before each outside meeting (`rouh/meeting_brief.py`).
@@ -4912,6 +4916,7 @@ async def _stop_all() -> None:
     await mornings.stop()
     await greetings_beat.stop()
     await travel_beat.stop()
+    await shared_home_mover.stop()
     await meeting_notes.stop()
     await meeting_raises.stop()
     await meeting_followups.stop()

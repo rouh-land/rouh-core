@@ -610,6 +610,14 @@ def _landshare_page(request, said: str, *, again: str = "", status: int = 400):
     return response
 
 
+def home_page(request, home: dict):
+    """What somebody sees at a link whose trip is in their own Rouh now (`rouh/web/travel_share.py`, `at_home`)."""
+    response = render(request, "rouh/shared_in.html", {"home": home})
+    for name, value in READER_HEADERS.items():
+        response[name] = value
+    return response
+
+
 @only("GET")
 async def shared_in(request: HttpRequest):
     """GET /shared/in?next=: somebody opening what was shared with them, not signed in here. On the

@@ -6,6 +6,7 @@ their contact, trusted by its connection of Rouh Link, and every message is lock
 person packs stays in theirs: their Rouh says how much is left, and their list only while they let the others look at it.
 
     travel.offer   keeper -> theirs   "this trip is shared with you", or it goes somewhere else now
+    travel.move    keeper -> theirs   the same, of a trip they have from a link already, with what they packed there; nobody is told
     travel.call    theirs -> keeper   one look at the shared half, or one change of it, answered at once (`travel_share.answer`)
     travel.ended   keeper -> theirs   taken off, or the trip is
     travel.left    theirs -> keeper   they left it
@@ -80,6 +81,103 @@ async def offer(who, token: str, peer, called: str) -> dict:
     except wire.Unreachable:
         await asyncio.to_thread(wire.queue, str(who.org_id), peer, "travel.offer", body)
         return {"rouh": theirs, "said": f"{called}'s Rouh, {theirs}, is not answering now. The trip gets there when it is back."}
+
+
+async def move(who, token: str, peer) -> bool:
+    """A trip shared by a link goes into its person's own Rouh, quietly (`rouh/shared_home.py`), with what they packed from the
+    link. False, with nothing changed, while that Rouh is off or from before this. The link then says where the trip is."""
+    from .link import wire
+    from .models import PageGuest, TravelTrip
+    from .tenancy import GUEST_ORG
+
+    def theirs():
+        return TravelTrip.objects.filter(share=token, peer="").first()
+
+    def read():
+        row = theirs()
+        if row is not None and row.org_id != GUEST_ORG:
+            return None   # they have an account on this very Rouh, and the trip is among their own there
+        bag = _bag_of(row) if row is not None and row.state == travel.OPEN else None
+        return {**_offer(who, token), **({"bag": bag} if bag else {})}
+
+    def settle() -> bool:
+        from django.db import transaction
+
+        with transaction.atomic():
+            g = PageGuest.objects.select_for_update().filter(token=token, org_id=str(who.org_id), user_id=str(who.user_id), via="").first()
+            if g is None:
+                return False
+            g.via = VIA + peer.label
+            g.save(update_fields=["via"])
+            TravelTrip.objects.filter(share=token, peer="", org_id=GUEST_ORG).update(state=travel.DISMISSED)
+        return True
+    try:
+        body = await asyncio.to_thread(read)
+        got = await wire.ask(str(who.org_id), peer, "travel.move", body, timeout=8) if body else None
+    except (Refused, wire.Refusal, wire.Unreachable, asyncio.TimeoutError):
+        return False
+    return bool(isinstance(got, dict) and got.get("ok") and await asyncio.to_thread(settle))
+
+
+#: What goes along of a suitcase packed from a link: the trip's list as it was there, and everything done to it.
+_ITEM = {"id": str, "words": str, "also": str, "b": bool, "each": (int, float), "unused": bool, "pic": int, "here": bool, "group": str}
+
+
+def _bag_of(row) -> dict | None:
+    """What somebody did with a trip at its link, or None while it is as it came."""
+    if row.kept is None and not (row.todo or row.packed or row.extra or (row.party or {}).get("open")):
+        return None
+    whole = travel.the_list(travel_share.Own(row.org_id, row.user_id))
+    return {"groups": whole.groups if row.kept is None else row.kept, **{k: getattr(row, k) for k in ("on", "off", "lent", "packed", "counts", "extra", "todo")},
+            "open": travel_share.is_open(row)}
+
+
+def _unpacked(bag) -> dict | None:
+    """That, as another Rouh sent it, held to what a trip is made of."""
+    if not isinstance(bag, dict):
+        return None
+
+    def thing(i: dict) -> dict:
+        kept = {k: i[k] for k, kind in _ITEM.items() if isinstance(i.get(k), kind) and (kind is bool or not isinstance(i[k], bool))}
+        for k, most in (("id", 40), ("words", 120), ("also", travel.ALSO), ("group", 40)):
+            if k in kept:
+                kept[k] = _text(kept[k], most)
+        if isinstance(i.get("was"), list):   # what it was before two things were made one (`travel_same.py`)
+            kept["was"] = ids(i["was"])
+        if "pic" in kept and not 0 <= kept["pic"] < len(travel_pics.NAMES):
+            kept.pop("pic")
+        return kept
+
+    def things(value, most: int) -> list[dict]:
+        return [t for t in (thing(i) for i in _each(value, most)) if t.get("id") and t.get("words")]
+
+    def ids(value) -> list[str]:
+        return [_id(i) for i in value if isinstance(i, str)][:travel.THINGS] if isinstance(value, list) else []
+
+    def numbers(value, most: int) -> dict:
+        return {_id(k): v for k, v in list(value.items())[:travel.THINGS] if isinstance(v, int) and not isinstance(v, bool) and 0 < v <= most} if isinstance(value, dict) else {}
+    groups = [{"id": _id(g.get("id")), "name": _text(g.get("name"), 60), "when": g["when"], "items": [{"b": False, "each": 0, "unused": False, **i} for i in things(g.get("items"), travel.THINGS)]}
+              for g in _each(bag.get("groups"), travel.GROUPS) if g.get("when") in (travel.ALWAYS, travel.SWITCH, travel.DOOR) and g.get("id")]
+    return {"kept": groups, "on": ids(bag.get("on")), "off": ids(bag.get("off")), "lent": ids(bag.get("lent")), "packed": numbers(bag.get("packed"), 10**11), "counts": numbers(bag.get("counts"), 99),
+            "extra": things(bag.get("extra"), travel.EXTRA), "todo": [d for d in _errands(bag.get("todo")) if d["id"] and d["words"]], "open": bag.get("open") is True} if groups else None
+
+
+def _unpack(who, number: int, bag) -> None:
+    """What they packed at the link goes on, in their own Travel. Never over a list that is being packed there already."""
+    from django.db import transaction
+
+    got = _unpacked(bag)
+    if got is None:
+        return
+    with transaction.atomic():
+        row = travel.get(who, number, change=True)
+        if row.kept is not None or row.packed or row.extra or row.todo:
+            return
+        for k in ("kept", "on", "off", "lent", "packed", "counts", "extra", "todo"):
+            setattr(row, k, got[k])
+        row.party = {**(row.party or {}), **({"open": True} if got["open"] else {})}
+        row.used_at = time.time() if got["packed"] else row.used_at
+        row.save()
 
 
 def _held(org: str, shares) -> list[tuple]:
@@ -335,6 +433,9 @@ def _arrived(ctx, form: dict):
     new = not TravelTrip.objects.filter(org_id=str(who.org_id), user_id=str(who.user_id), share=form["token"], peer=ctx.peer.label).exists()
     said = clean({"facts": form.get("facts"), "owner": form.get("owner_name")})
     row = travel_share.arrive(who, form["token"], ctx.peer.label, {**said, "poster": (row_art(who, form["token"], ctx.peer.label))})
+    if not row.snap:   # until it is opened, this is all that is known of it here: whose it is
+        row.snap = said
+        row.save(update_fields=["snap"])
     return who, row, new, said["owner"]
 
 
@@ -360,6 +461,16 @@ def _register() -> None:
             title, body = f"{owner} shared a trip with you: {row.place}", "It is in your Travel, with a packing list of your own."
             await notices.notify(title=title, body=body, link=address, link_label="Open", kind="travel", who=who, key=f"travel:shared:{row.id}",
                                  phone_text=f"{title}\n\n{body}\n\n{(runtime.config.public_url or '').rstrip('/')}{address}")
+        return {"ok": True}
+
+    @wire.handles("travel.move")
+    def on_move(ctx, form):
+        got = _arrived(ctx, form)
+        if got is None:
+            return {"ok": False, "error": "This connection was not given what is personal here."}
+        who, row, new, _ = got
+        if new and form.get("bag"):
+            _unpack(who, row.id, form["bag"])
         return {"ok": True}
 
     @wire.handles("travel.call")
@@ -396,4 +507,4 @@ def _register() -> None:
 
 _register()
 
-__all__ = ["Away", "again", "call", "clean", "ended", "left", "offer", "say"]
+__all__ = ["Away", "again", "call", "clean", "ended", "left", "move", "offer", "say"]

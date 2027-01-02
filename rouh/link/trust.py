@@ -80,9 +80,9 @@ KINDS = {
     "propose": {"space.invite", "space.ended", "grant.shown", "grant.withdrawn", "group.welcome", "standin.hold",
                 "standin.handback",
                 # A shared watch list, arriving in the other person's own Rouh (`rouh/watch_link.py`).
-                "watch.offer", "watch.call", "watch.changed", "watch.ended", "watch.left",
+                "watch.offer", "watch.move", "watch.call", "watch.changed", "watch.ended", "watch.left",
                 # And a shared trip (`rouh/travel_link.py`).
-                "travel.offer", "travel.call", "travel.ended", "travel.left"},
+                "travel.offer", "travel.move", "travel.call", "travel.ended", "travel.left"},
     "edit": set(),
     "decide": {"grant.decide"},
 }

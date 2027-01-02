@@ -931,7 +931,7 @@
 
   /** Another trip, as a strip of its poster. @param {any} t @param {string} title @param {string} scene @param {string} [when] what its stub says @param {string} [left] */
   function card(t, title, scene, when, left) {
-    return '<li><button type="button" class="trv-card ' + esc(scene) + '" data-go="' + t.id + '"><img src="' + esc(sheets(scene, scene === t.scene && t.poster).wide) + '" alt="" loading="lazy"><b>' + esc(title) + '</b>' + '<em><strong>' + esc(when) + '</strong>' + esc(left) + '</em>' + '</button></li>';
+    return '<li><button type="button" class="trv-card ' + esc(scene) + '" data-go="' + t.id + '"><img src="' + esc(sheets(scene, scene === t.scene && t.poster).wide) + '" alt="" loading="lazy"><b>' + esc(title) + '</b>' + (t.by ? '<span>Shared by ' + esc(t.by) + '</span>' : '') + '<em><strong>' + esc(when) + '</strong>' + esc(left) + '</em>' + '</button></li>';
   }
   /** @param {any} d */
   function none(d) {

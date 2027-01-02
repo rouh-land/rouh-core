@@ -18,9 +18,10 @@ because there is only one side.
 
 **How one Rouh finds and trusts the other: Rouh Link** (LINK.md). Nothing new is trusted here:
 
-- *Found by the contact.* The email the owner types is looked up in their own contacts; a contact whose
-  card notes their Rouh, connected on Live (`LinkPeer.contact_id`, `peers.for_contact`), is that
-  person's Rouh. A connection that is cut, blocked or not made yet, or one on the Work side (a watch
+- *Found by the contact, or by the invite.* The email the owner types is looked up in their own contacts; a
+  contact whose card notes their Rouh, connected on Live (`LinkPeer.contact_id`, `peers.for_contact`), is that
+  person's Rouh. So is the Rouh that connected with the connect link this Rouh emailed to that very address
+  (`_invited`), which notes no contact: until 2 January 2027 it was not recognised, and the person got a link. A connection that is cut, blocked or not made yet, or one on the Work side (a watch
   list is Personal), is not used, and the person gets the link as before. rouh.land's look-up by
   email (the open network) is not used: it only ever gives a stranger's request to connect.
 - *Trusted by the connection.* Every message is Rouh Link's envelope: locked to the other Rouh, signed
@@ -35,6 +36,7 @@ because there is only one side.
 **The messages** (all `watch.*`, `forms.FORMS`):
 
     watch.offer    keeper -> theirs   "this list is shared with you": its name, who keeps it, the share
+    watch.move     keeper -> theirs   the same, of a list they have from a link already: nobody is told (`rouh/shared_home.py`)
     watch.call     theirs -> keeper   one press or one read of the list, answered at once
     watch.changed  keeper -> theirs   the list changed: an open page reads it again (live only, never queued)
     watch.ended    keeper -> theirs   taken off, or sharing stopped, or the list deleted: it goes at once
@@ -130,15 +132,36 @@ def usable(peer) -> bool:
                 and trust.reaches(peer, "personal") and peer.label)
 
 
+def _invited(org: str, labels=None) -> dict[str, str]:
+    """{connection: the address its connect link was emailed to}, for each that no contact is noted on. The link it used
+    last says it, and one that was handed over in another way says nothing."""
+    from rouh import sharing
+    from rouh.models import LinkInvite, LinkPeer
+
+    blank = LinkPeer.objects.filter(org_id=str(org), state="connected", contact_id="")
+    blank = list((blank if labels is None else blank.filter(label__in=labels)).values_list("label", flat=True)[:200])
+    out: dict[str, str] = {}
+    for label, to, sent in LinkInvite.objects.filter(org_id=str(org), used_by__in=blank, used_at__isnull=False).order_by("used_at", "id") \
+            .values_list("used_by", "sent_to", "sent_at")[:500] if blank else []:
+        out[label] = sharing.clean_email(to) if to and sent else ""
+    return {label: email for label, email in out.items() if email}
+
+
 def rouh_for(who, email: str):
-    """The connection to the Rouh of the person this email is (by the contact card that holds it), or None."""
+    """The connection to the Rouh of the person this email is, or None: by the contact card that holds it, or by the
+    connect link that was emailed to it."""
+    from rouh import sharing
     from rouh.models import LinkPeer
 
-    org = str(who.org_id)
-    ids = _contact_ids(str(who.user_id), org, email)
-    if not ids:
+    org, email = str(who.org_id), sharing.clean_email(email)
+    if not email:
         return None
-    for peer in LinkPeer.objects.filter(org_id=org, contact_id__in=ids).order_by("-last_seen_at"):
+    ids = _contact_ids(str(who.user_id), org, email)
+    for peer in LinkPeer.objects.filter(org_id=org, contact_id__in=ids).order_by("-last_seen_at") if ids else []:
+        if usable(peer):
+            return peer
+    invited = [label for label, to in _invited(org).items() if to == email]
+    for peer in LinkPeer.objects.filter(org_id=org, label__in=invited).order_by("-last_seen_at") if invited else []:
         if usable(peer):
             return peer
     return None
@@ -152,8 +175,14 @@ def rouh_by_contact(who, contact_ids) -> dict:
     if not ids:
         return {}
     # A contact card's "Their Rouh" line notes the card's own id on the connection (`peers.note_contact`).
-    return {p.contact_id: rouh_name(p) for p in LinkPeer.objects.filter(org_id=str(who.org_id), contact_id__in=ids)
-            if usable(p)}
+    # bounded: the connections of the contacts in hand
+    out = {p.contact_id: rouh_name(p) for p in LinkPeer.objects.filter(org_id=str(who.org_id), contact_id__in=ids)
+           if usable(p)}
+    invited = _invited(str(who.org_id))
+    for p in LinkPeer.objects.filter(org_id=str(who.org_id), label__in=list(invited)) if invited else []:
+        if usable(p):   # whose it is, by the address its connect link went to
+            out.update({i: rouh_name(p) for i in _contact_ids(str(who.user_id), str(who.org_id), invited[p.label]) if i in ids and i not in out})
+    return out
 
 
 def connected(org: str) -> int:
@@ -214,6 +243,33 @@ async def offer(who, token: str, peer, owner_name: str, person: str = "") -> dic
         await asyncio.to_thread(wire.queue, str(who.org_id), peer, "watch.offer", body)
         return {"rouh": peer_words(peer), "delivered": False,
                 "said": f"{person}'s Rouh, {name}, is not answering now; the list reaches their Watch list when it is back."}
+
+
+async def move(who, token: str, peer) -> bool:
+    """A list shared by a link goes into its person's own Rouh, quietly (`rouh/shared_home.py`); the link opens it still.
+    False, with nothing changed, while that Rouh is off or from before this."""
+    from rouh import watchlist
+    from rouh.link import wire
+    from rouh.models import PageGuest
+
+    def read():
+        g = PageGuest.objects.filter(token=token, user_id=str(who.user_id), org_id=str(who.org_id), via="").first()
+        if g is None:
+            return None
+        try:
+            return _offer_body(who, g, watchlist.find_list(who, watchlist.list_id_of(g.rel)), watchlist._owner_name(who))
+        except watchlist.NotFound:
+            return None
+    body = await asyncio.to_thread(read)
+    if body is None:
+        return False
+    try:
+        got = await wire.ask(str(who.org_id), peer, "watch.move", body, timeout=8)
+    except (wire.Refusal, wire.Unreachable, asyncio.TimeoutError):
+        return False
+    if not (isinstance(got, dict) and got.get("ok")):
+        return False
+    return bool(await asyncio.to_thread(lambda: PageGuest.objects.filter(token=token, via="").update(via=VIA + peer.label)))
 
 
 def rouh_members(who, list_ids=None) -> list[tuple[str, str]]:
@@ -583,6 +639,13 @@ def _register() -> None:
                 _push(ctx.org, {"type": "link_notice", "said": f"{owner} shared the watch list {name} with you. It is in your Watch list.",
                                 "open": f"/watch/a{got['id']}"})
         return got
+
+    @wire.handles("watch.move")
+    def on_move(ctx, form):
+        got = _offered(ctx, form)
+        if got.get("ok"):
+            _push(ctx.org, {"type": "watchlist", "away": got["id"]})   # an open page shows it, and nobody is told
+        return {"ok": bool(got.get("ok"))}
 
     @wire.handles("watch.changed")
     def on_changed(ctx, form):

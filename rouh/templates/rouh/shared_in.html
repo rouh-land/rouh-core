@@ -3,14 +3,14 @@
    `shared_back`; `rouh/landshare.py`). With `door`: who shared what with them, and that a rouh.land account is
    needed to view it, with two presses, Create a rouh.land account and Sign in; nothing is made or sent before
    one is pressed (Petar, 11 November 2026). Otherwise: why rouh.land's answer could not let them in, and the
-   way to try again. Its look is the list of what is shared with them (`shared.html`).{% endcomment %}
+   way to try again. With `home`: the trip is in their own Rouh now, and a press opens it there. Its look is the list of what is shared with them (`shared.html`).{% endcomment %}
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <style>/* The phone's edges: drawn edge to edge in the iPhone app, so the page steps in by the safe area itself. */html{box-sizing:border-box;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}html body{min-height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}</style>
 <meta name="robots" content="noindex,nofollow">
-<title>{% if door and share %}{{ share.owner_name }} shared {{ what }} with you{% elif door %}Shared with you{% else %}Opening what was shared{% endif %} - Rouh</title>
+<title>{% if home %}{{ home.place }} is in your Travel{% elif door and share %}{{ share.owner_name }} shared {{ what }} with you{% elif door %}Shared with you{% else %}Opening what was shared{% endif %} - Rouh</title>
 <link rel="icon" type="image/svg+xml" href="{% asset "favicon.svg" %}">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <style>
@@ -68,6 +68,7 @@
  .doors a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;
           border-radius:10px;font-weight:600;text-align:center}
  .doors a:hover{text-decoration:none}
+ .doors [hidden]{display:none}
  .doors .up{background:var(--accent);color:#04070c}
  .doors .up:hover{filter:brightness(1.08)}
  .doors .in{border:1px solid var(--line);color:var(--text);background:var(--panel)}
@@ -76,13 +77,28 @@
  .fine{color:var(--dimmer);font-size:13px;margin:0}
  @media (max-width:480px){.doors a{flex:1 1 100%}}
 </style>
-</head>
+{% load rouh_midnight %}{% midnight night=True %}</head>
 <body>
 <header class="bar">
  <span class="dot" aria-hidden="true"></span><span class="brand">Rouh</span>
 </header>
 <main>
-{% if door %}
+{% if home %}
+ <h1>{{ home.place }} is in your Travel</h1>
+ <p class="lead">You do not need this link any more.</p>
+ <div class="doors">
+  <a class="up" id="homeApp" href="{{ home.app }}" hidden>Open in the Rouh app</a>
+  {% if home.href %}<a class="up" id="homeWeb" href="{{ home.href }}">Open it in your Rouh</a>{% endif %}
+ </div>
+ <script>
+ /* On a phone the app comes first: a browser cannot say whether it is there, so the other way stays beside it. */
+ if (/iPhone|iPad|Android/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+  document.getElementById('homeApp').hidden = false;
+  var web = document.getElementById('homeWeb');
+  if (web) { web.className = 'in'; web.textContent = 'Open in the browser'; }
+ }
+ </script>
+{% elif door %}
  <h1>{% if share %}{{ share.owner_name }} shared {{ what }} with you{% else %}Something was shared with you{% endif %}</h1>
  {% if share %}<div class="item"><span class="t">{{ share.title|default:what }}</span><span class="m">{{ access }} &middot; shared with {{ share.email }}</span></div>{% endif %}
  <p class="need">To view it you need a rouh.land account{% if share %} for {{ share.email }}{% endif %}. rouh.land says who you are, and this Rouh lets in only the address it was shared with.</p>

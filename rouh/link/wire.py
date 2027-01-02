@@ -36,7 +36,8 @@ TIMEOUT = 12.0
 MAY_WAIT = {"meeting.ask", "meeting.busy", "space.invite", "space.ended", "space.left", "room.ops",
             "grant.shown", "grant.withdrawn", "group.welcome", "cut", "bye", "trust.told",
             "standin.handback", "handoff.brief", "handoff.quote", "money.proposal", "hello",
-            "watch.offer", "watch.ended", "watch.left"}
+            "watch.offer", "watch.ended", "watch.left",
+            "travel.offer", "travel.ended", "travel.left"}
 #: What a handler's answer is sent as, when its message came by the mailbox (no one waits for it).
 REPLY_AS = {"meeting.ask": "meeting.busy"}
 

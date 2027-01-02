@@ -199,6 +199,8 @@ FORMS: dict[str, dict] = {
     # A watch list one person shares with another's own Rouh (`rouh/watch_link.py`, step 202-10 of task 202).
     "watch.offer": {"token": ("id",), "list_name": T(80), "owner_name?": T(80), "role?": ("enum", ("edit", "view")),
                     "titles?": ("int", 0, 99999)},
+    "watch.move": {"token": ("id",), "list_name": T(80), "owner_name?": T(80), "role?": ("enum", ("edit", "view")),
+                   "titles?": ("int", 0, 99999)},
     "watch.call": {"token": ("id",), "method": ("enum", ("GET", "POST")), "rest": S(120),
                    "query?": ("obj", {"q?": S(200), "minutes?": S(10), "kind?": S(20), "skip?": S(200)}),
                    "body?": ("json", 60000)},
@@ -207,6 +209,8 @@ FORMS: dict[str, dict] = {
     "watch.left": {"token": ("id",)},
     # A trip one person shares with another's own Rouh (`rouh/travel_link.py`).
     "travel.offer": {"token": ("id",), "owner_name?": T(80), "role?": ("enum", ("edit", "view")), "facts": ("json", 4000)},
+    "travel.move": {"token": ("id",), "owner_name?": T(80), "role?": ("enum", ("edit", "view")), "facts": ("json", 4000),
+                    "bag?": ("json", 200000)},
     "travel.call": {"token": ("id",), "method": ("enum", ("GET", "POST")), "rest": S(60), "body?": ("json", 20000),
                     "mine?": ("obj", {"left": ("int", 0, 9999), "took": ("int", 0, 9999), "open?": ("bool",), "list?": ("json", 60000)})},
     "travel.ended": {"token": ("id",)},

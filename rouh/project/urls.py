@@ -1461,6 +1461,7 @@ urlpatterns = [
     re_path(r"^" + addressing.RMAIL.lstrip("/") + r"(?:/(?P<rest>[a-z-]{1,20}(?:/.{0,400})?))?$", views.index),
     # Travel (the trips ahead), one trip, its door list, past trips, a new trip and the master list (`rouh/travel.py`).
     path(addressing.TRAVEL.lstrip("/"), views.index),
+    re_path(r"^" + addressing.TRAVEL.lstrip("/") + r"/shared/(?P<token>[A-Za-z0-9_-]{20,80})$", travel_share_web.arrived),
     re_path(r"^" + addressing.TRAVEL.lstrip("/") + r"/(?:[1-9][0-9]{0,8}(?:/door|/with/(?:[0-9]{1,12}|all)|/see/[a-z0-9]{1,24})?|new|list(?:/[0-9]{1,12})?|past|trips)$", views.index),
     # Birthdays and name days, one person's day, and who Rouh writes for (`rouh/greetings.py`).
     path(addressing.BIRTHDAYS.lstrip("/"), views.index),

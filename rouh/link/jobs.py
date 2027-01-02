@@ -35,11 +35,11 @@ JOBS = (
     Job("watch-list-together", "A watch list together",
         "A watch list one person shares arrives by itself in the other's own Rouh, next to their own lists: "
         "one list, kept in the Rouh that made it, each person's rating and notes their own.", "",
-        ("watch.offer", "watch.call", "watch.changed", "watch.ended", "watch.left"), ("watch list", "films")),
+        ("watch.offer", "watch.move", "watch.call", "watch.changed", "watch.ended", "watch.left"), ("watch list", "films")),
     Job("trip-together", "A trip together",
         "A trip one person shares arrives by itself in the other's own Rouh: each packs from a list of their own, and what "
         "one of is enough for everybody is one list.", "",
-        ("travel.offer", "travel.call", "travel.ended", "travel.left"), ("trip", "packing list")),
+        ("travel.offer", "travel.move", "travel.call", "travel.ended", "travel.left"), ("trip", "packing list")),
 )
 
 

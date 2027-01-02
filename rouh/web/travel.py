@@ -45,7 +45,7 @@ async def _answer(request, work):
 
 @only("GET", "POST")
 async def page(request: HttpRequest):
-    from rouh import travel, travel_read, travel_told
+    from rouh import travel, travel_read, travel_share, travel_told
 
     try:
         skip = max(0, min(100_000, int(request.GET.get("from") or 0)))
@@ -53,6 +53,8 @@ async def page(request: HttpRequest):
         skip = 0
 
     async def read(me):
+        if not skip:
+            await asyncio.to_thread(travel_share.gather, me)
         return await travel_read.opened(me, await asyncio.to_thread(travel.trips, me, skip))
 
     async def new(me):

@@ -361,7 +361,7 @@ def line(row, whole, today: date) -> dict:
     said = row.snap if row.share else {"common": row.common, "todo": (row.party or {}).get("todo")}
     me = next((p.get("key") for p in said.get("people") or [] if p.get("you")), "") if row.share else "owner"
     held = [c for c in said.get("common") or [] if me and c.get("by") == me]
-    return {**light(row, today), "nights": nights(row), "away": (row.start - today).days, "left": len(bag) - took + sum(not c.get("in") for c in held),
+    return {**light(row, today), **({"by": said.get("owner") or "Somebody"} if row.share else {}), "nights": nights(row), "away": (row.start - today).days, "left": len(bag) - took + sum(not c.get("in") for c in held),
             "took": took + sum(bool(c.get("in")) for c in held), "todo": sum(1 for d in [*row.todo, *(said.get("todo") or [])] if not d.get("done"))}   # their own, and what all of them have to do
 
 
