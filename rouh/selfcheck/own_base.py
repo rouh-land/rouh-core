@@ -19,7 +19,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import expect
+from . import Written, expect
 
 CODE = Path(__file__).resolve().parent.parent.parent
 
@@ -87,6 +87,35 @@ def migrate() -> None:
     from django.core.management import call_command
 
     call_command("migrate", "--noinput", verbosity=0)
+
+
+def reads_only_what_it_wrote() -> None:
+    """`Written`: a word is found wherever a check could have left it, an older row is never read for it, and no
+    check goes through every row by itself."""
+    import re
+
+    from django.db import transaction
+
+    from rouh.synapse import db
+
+    word, put = "quibblewick", "INSERT INTO app_state (key, value) VALUES (%s, %s)"
+    keys = [f"check-written-{n}" for n in range(3)]
+    try:
+        db.run(put, (keys[0], f"an older {word}"))
+        db.run(put, (keys[1], "nothing"))
+        written = Written()
+        expect(written.having(word) == [], "a word that stood in the database before a check is blamed on it")
+        db.run("UPDATE app_state SET value = %s WHERE key = %s", (f"a {word.upper()} now", keys[1]))
+        expect(written.having(word) == ["public.app_state.value"], "a word written into an older row is missed")
+        db.run("DELETE FROM app_state WHERE key = %s", (keys[1],))
+        with transaction.atomic(), transaction.atomic():
+            db.run(put, (keys[2], f"a {word}"))
+        expect(written.having(word) == written.having(word, "public.app_state") == ["public.app_state.value"], "a word in a new row is missed")
+    finally:
+        db.run("DELETE FROM app_state WHERE key = ANY(%s)", (keys,))
+    wide = [f.name for f in sorted(Path(__file__).parent.glob("*.py")) if f.name not in ("__init__.py", Path(__file__).name)
+            and re.search(r"::text\s+I?LIKE", f.read_text())]
+    expect(not wide, f"a check reads the text of every row there is, which a large database never finishes: use Written in {wide}")
 
 
 def _free_port() -> int:

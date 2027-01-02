@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import expect
+from . import Written, expect
 
 STATIC = Path(__file__).resolve().parents[1] / "static"
 
@@ -314,13 +314,11 @@ def dreams_in_memory_are_the_open_ones() -> None:
     from rouh.models import Dream, DreamJournal, LLMRequest
     from rouh.synapse import ai, datasets, db, search, sleepdreams
 
+    written = Written()
+
     def traces() -> list[str]:
         """Every column of every table that holds the dream's one rare word."""
-        return [f"{c['t']}.{c['c']}" for c in db.rows(
-            "SELECT c.table_schema || '.' || quote_ident(c.table_name) AS t, c.column_name AS c FROM information_schema.columns c "
-            "JOIN information_schema.tables b USING (table_schema, table_name) WHERE b.table_type = 'BASE TABLE' AND "
-            "c.table_schema IN ('public', 'synapse')")   # bounded: the schema's own columns
-            if db.value(f"SELECT EXISTS (SELECT 1 FROM {c['t']} WHERE \"{c['c']}\"::text ILIKE %s)", ("%zyxkestrel%",))]
+        return written.having("zyxkestrel")
 
     def reads(**k) -> dict:
         told.append(k["text"])
@@ -343,8 +341,7 @@ def dreams_in_memory_are_the_open_ones() -> None:
             DreamJournal.objects.filter(user_id=me.user_id).update(public_key=public, proof_hash=dj._hashed("p"))
             expect(sleepdreams.sync(memory)["stored"] == 1 and item()["xray"]["claims"][0]["c"].startswith("In a dream: "),
                    "an open dream is not in memory, or is kept there as something that happened")
-            expect("quenchfern" not in told[0] and not db.value("SELECT EXISTS (SELECT 1 FROM synapse.item i WHERE i::text ILIKE %s) OR "
-                   "EXISTS (SELECT 1 FROM synapse.passage p WHERE p::text ILIKE %s)", ("%quenchfern%", "%quenchfern%")),
+            expect("quenchfern" not in told[0] and not written.having("quenchfern", "synapse.item", "synapse.passage"),
                    "what was said about a dream in a conversation is in the ordinary memory")
             expect(item()["can_read"] == [sleepdreams.reader(memory)] and not search.containing(memory["id"], ["zyxkestrel"])
                    and not set(search.readers_for(datasets.me(memory))) & {sleepdreams.reader(memory)},

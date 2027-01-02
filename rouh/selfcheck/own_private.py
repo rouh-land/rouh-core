@@ -5,9 +5,12 @@ ordinary ever meets what is in one, and that its owner does once it is open.
 """
 from __future__ import annotations
 
-from . import expect
+import random
 
-RARE = "zorblatt"
+from . import Written, expect
+
+#: New each time: on a copy of a real database PostgreSQL's samples may hold the word of an earlier reading of this file.
+RARE = "zorblatt" + "".join(random.choices("bcdfghjkmnpqrtvwxz", k=6))
 
 
 def _least(schema) -> object:
@@ -44,14 +47,11 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
     from rouh.models import DreamJournal, LLMRequest, PrivateItem, PrivateSection
     from rouh.synapse import ai, datasets, db, dreaming, ingest, recall, search
 
+    written = Written()
+
     def traces() -> list[str]:
         """Every column of every table that holds the rare word, and PostgreSQL's own samples of them."""
-        held = [f"{c['t']}.{c['c']}" for c in db.rows(
-            "SELECT c.table_schema || '.' || quote_ident(c.table_name) AS t, c.column_name AS c FROM information_schema.columns c "
-            "JOIN information_schema.tables b USING (table_schema, table_name) WHERE b.table_type = 'BASE TABLE' AND "
-            "c.table_schema IN ('public', 'synapse')")   # bounded: the schema's own columns
-            if db.value(f"SELECT EXISTS (SELECT 1 FROM {c['t']} WHERE \"{c['c']}\"::text ILIKE %s)", (f"%{RARE}%",))]
-        return held + [f"pg_stats.{r['tablename']}" for r in db.rows(
+        return written.having(RARE) + [f"pg_stats.{r['tablename']}" for r in db.rows(
             "SELECT DISTINCT tablename FROM pg_stats WHERE concat_ws(' ', most_common_vals::text, histogram_bounds::text, most_common_elems::text) ILIKE %s", (f"%{RARE}%",))]
 
     def refused(sql: str) -> bool:
@@ -146,7 +146,8 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
                 return SimpleNamespace(text=json.dumps({"people": ["Tom Example"], "topics": [f"{RARE} Boats", "boat"], "ask": [f"is the boat of Tom Example sold, or the {RARE}"]}), usage={}, model="check")
 
             ear, root, was = Ear(), logging.getLogger(), logging.getLogger().level
-            held = traces()
+            # The question above stands in the log of questions, and PostgreSQL may take its samples of those tables at any moment.
+            held, asking = {x.split(".")[1] for x in traces()}, Written()
             root.addHandler(ear)
             root.setLevel(logging.DEBUG)
             try:
@@ -157,7 +158,8 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
                 root.setLevel(was)
             expect([u for u, _ in heard] == ["dream_recall"] and f"The {RARE} is Tom's boat." in heard[0][1], "what was just said is not what memory is asked about")
             expect(any("boat is sold" in x["what"] for x in told_), f"the therapist is not told what memory holds on it: {len(told_)}")
-            expect(traces() == held and not [x for x in lines if RARE in x], "looking something up for a therapist leaves its words in the database or a log")
+            left = asking.having(RARE) + [x for x in traces() if x.split(".")[1] not in held]
+            expect(not left and not [x for x in lines if RARE in x], f"looking something up for a therapist leaves its words in the database or a log: {left}")
             # A job's window on the database: not the rows, not how many, however it asks.
             for sql in ("SELECT count(*) FROM private_item", 'SELECT * FROM "private_item"', r'SELECT 1 FROM U&"priv\0061te_item"', "TABLE private_mark",
                         "EXPLAIN SELECT * FROM private_item", "WITH x AS (SELECT uid FROM public.dream_part p JOIN dream d ON d.id = p.dream_id) SELECT * FROM x",

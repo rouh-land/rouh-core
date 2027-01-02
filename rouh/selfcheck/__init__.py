@@ -31,6 +31,10 @@ built.
 The last line it prints is one line of JSON after ``ROUH-CHECK ``, which the Mac app and the
 patch job read: ``{"ok": bool, "passed": n, "failed": [{"name", "why"}], "gaps": [...]}``.
 
+**They also run on a full copy of a real Rouh's database**, gigabytes of it, before a release that changes the
+database goes in (guard/rouh_guard/database_update.py), all within twenty minutes, before and after. So a check
+holds with real rows already there, and reads only what it wrote itself (`Written`), never every row there is.
+
 Where a gene update will come in: a gene that adds an ability adds its own checks here, as a
 module of this package named in `GROUPS`, in the same commit as the ability, so the next base is
 checked against it too.
@@ -109,6 +113,44 @@ def check(group: str, name: str, proves: str, *, needs_db: bool = False):
 def expect(ok, why: str) -> None:
     if not ok:
         raise Failed(why)
+
+
+class Written:
+    """Where a word stands in the database, among what was written since this was made.
+
+    These checks are also run on a full copy of a real Rouh's database, before a release that changes it goes
+    in (guard/rouh_guard/database_update.py), all of them within twenty minutes. Two of them looked for their
+    made-up word in every column of every row there was, several times over. On a check's empty database that is
+    a second; on a Rouh with a few gigabytes of memory it ran past the limit, so the release did not go in
+    (2 January 2027). What a check writes is only ever in rows newer than its start, so the older rows are
+    passed over by their age alone and what is in them is never opened: nothing a check could leave is missed,
+    and a real row that has the word already is not blamed on it.
+    """
+
+    def __init__(self) -> None:
+        from rouh.synapse import db
+
+        self.since = db.value("SELECT pg_current_xact_id()::xid::text")
+
+    def having(self, word: str, *tables: str) -> list[str]:
+        """Each `schema.table.column` a row written since has `word` in; of every table when none is named."""
+        from rouh.synapse import db
+
+        columns: dict[str, list[str]] = {}
+        for c in db.rows(
+                "SELECT c.table_schema || '.' || quote_ident(c.table_name) AS t, quote_ident(c.column_name) AS c FROM information_schema.columns c "
+                "JOIN information_schema.tables b USING (table_schema, table_name) WHERE b.table_type = 'BASE TABLE' AND "
+                "c.table_schema IN ('public', 'synapse')"):   # bounded: the schema's own columns
+            columns.setdefault(c["t"], []).append(c["c"])
+        found = []
+        for t in tables or columns:
+            # CASE, so that the text of an older row is never made: most of a large table is stored beside it.
+            row = db.row("SELECT count(*) AS rows, " + ", ".join(f"bool_or(has.{c}::text ILIKE %s)" + f" AS c{i}" for i, c in enumerate(columns[t]))
+                         + f" FROM {t} AS has WHERE CASE WHEN age(has.xmin) <= age(%s::xid) THEN has::text ILIKE %s ELSE false END",
+                         [f"%{word}%"] * len(columns[t]) + [self.since, f"%{word}%"])
+            if row["rows"]:
+                found += [f"{t}.{c}" for i, c in enumerate(columns[t]) if row[f"c{i}"]] or [t]
+        return found
 
 
 def checks(only: str = "") -> list[Check]:

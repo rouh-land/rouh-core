@@ -193,7 +193,7 @@ def notion_import_is_kept_sealed() -> None:
     from rouh import notion_doing as doing
     from rouh import notion_import as ni
     from rouh import notion_plan as np
-    from rouh.models import DreamJournal, NotionImport, NotionItem
+    from rouh.models import DreamJournal, NotionImport, NotionItem, NotionTaken
 
     expect(uploads.words_in("/nowhere/Export-01234567-89ab-cdef-0123-456789abcdef.zip") == ""
            and uploads.words_in("/nowhere/x", "", "Export-01234567-89ab-cdef-0123-456789abcdef (1).zip") == ""
@@ -257,4 +257,5 @@ def notion_import_is_kept_sealed() -> None:
         if uid and NotionImport.objects.filter(uid=uid).exists():
             ni.delete(me, uid)
         room.stop()
+        NotionTaken.objects.filter(org_id="check-org", user_id=me.user_id).delete()
         DreamJournal.objects.filter(org_id="check-org", user_id=me.user_id).delete()

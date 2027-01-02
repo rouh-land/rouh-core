@@ -472,6 +472,8 @@ class _Going:
 
 
 def _do(imp, run, mine, who) -> None:
+    from django.db import transaction
+
     kept = store.Store(imp.uid)
     go = _Going(imp, run, mine, kept)
     all_ = np.Titles(imp, kept)
@@ -487,8 +489,9 @@ def _do(imp, run, mine, who) -> None:
     else:
         {"task": _tasks, "people": _people, "memory": _remember}[run.want](go, all_, entries, counts, name, who)
     _let_go(go, all_, rows, entries, counts)
-    go.keep(done=len(entries), state="done", counts=counts)
-    _write_down(go, rows, who)
+    with transaction.atomic():   # both at once: whoever sees it done may undo it the moment after, and its marks would come in behind that
+        _write_down(go, rows, who)
+        go.keep(done=len(entries), state="done", counts=counts)
 
 
 def _project() -> str:

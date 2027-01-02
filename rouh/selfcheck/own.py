@@ -26,7 +26,7 @@ from __future__ import annotations
 from . import check
 from .own_base import (  # noqa: F401 - kept under their old names here
     CODE, SKIP, _free_port, _modules, build_checks, django_check, imports, migrate, migrations_agree,
-    one_program, server_starts,
+    one_program, reads_only_what_it_wrote, server_starts,
 )
 from .own_chats import (
     all_off_tells_nothing_personal, chat_window_and_short_calls, fork_drops_carried_stops, new_rouh_routes_work,
@@ -72,6 +72,10 @@ _own(django_check, "Django's own checks pass", "Django finds nothing wrong with 
 
 _own(migrations_agree, "the models and the migrations agree",
      "no model has a change its migrations do not have", needs_db=True)
+
+_own(reads_only_what_it_wrote, "a check reads only what it wrote itself",
+     "a made-up word is found in any row a check wrote or changed, and no check goes through every row there is, so a release "
+     "is checked in time on a large database too", needs_db=True)
 
 _own(a_start_is_said_only_once_seen, "a job is said to have started only once it was seen running",
      "a start that is running, queued, still being set up, failed or taken through a restart is each answered "
