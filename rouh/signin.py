@@ -250,9 +250,7 @@ def _owner_of(org: str):
 def _land_ready(org: str) -> bool:
     from . import birth
 
-    row = birth.current(org)
-    return bool(row is not None and row.registry_id and row.registry_url and not row.key_dead_at
-                and birth.in_account(row))
+    return birth.can_send_letters(org)
 
 
 def _gmail_ready(org: str) -> bool:

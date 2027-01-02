@@ -7,13 +7,16 @@
    quiet. One accent, for the one main press of each view and for what is chosen. Type scale:
    12, 13, 14, 16, 20, 28 px. Spacing in steps of 4 px. */
 
-/* Light: the layer redefines Rouh's tokens for itself, so everything inside follows. */
+/* Light: the layer redefines Rouh's tokens for itself, so everything inside follows.
+   The buttons' own three are among them: the midnight look (midnight.css) gives them dark grounds, which under
+   this layer's dark words could not be read. */
 @media (prefers-color-scheme: light) {
   .wl-view:not([data-theme="dark"]) {
     --bg: #f5f6f8; --bg-2: #eceef2; --panel: #ffffff; --panel-2: #f0f2f5; --line: #cfd5dd; --line-soft: #e2e6eb;
     --text: #12161c; --dim: #4b5664; --dimmer: #5c6876; --accent: #0a64a4; --accent-ink: #ffffff;
     --accent-soft: rgba(10, 100, 164, .10); --warn: #8a5a00; --bad: #b3261e; --focus: #7a5200;
     --shadow: 0 1px 2px rgba(16, 24, 40, .08), 0 12px 28px rgba(16, 24, 40, .12);
+    --ctl: var(--panel-2); --ctl-small: var(--panel-2); --ctl-line: var(--line);
     color-scheme: light; background: var(--bg); color: var(--text);
   }
 }
@@ -22,8 +25,14 @@
   --text: #12161c; --dim: #4b5664; --dimmer: #5c6876; --accent: #0a64a4; --accent-ink: #ffffff;
   --accent-soft: rgba(10, 100, 164, .10); --warn: #8a5a00; --bad: #b3261e; --focus: #7a5200;
   --shadow: 0 1px 2px rgba(16, 24, 40, .08), 0 12px 28px rgba(16, 24, 40, .12);
+  --ctl: var(--panel-2); --ctl-small: var(--panel-2); --ctl-line: var(--line);
   color-scheme: light; background: var(--bg); color: var(--text);
 }
+
+@media (prefers-color-scheme: light) {
+  .wl-view:not([data-theme="dark"]) .ctl:where(:not(:disabled)):hover { --ctl: var(--line-soft); --ctl-small: var(--line-soft); }
+}
+.wl-view[data-theme="light"] .ctl:where(:not(:disabled)):hover { --ctl: var(--line-soft); --ctl-small: var(--line-soft); }
 
 .wl-view:focus { outline: none; }
 .wl-wrap { position: relative; flex: 1 1 0; min-height: 0; display: flex; }

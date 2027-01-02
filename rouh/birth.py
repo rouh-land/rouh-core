@@ -1000,6 +1000,28 @@ def sign_in_letter(org: str, to: str, link: str, code: str) -> None:
           rouh_id=row.registry_id)
 
 
+#: Who every letter rouh.land sends for a Rouh is from: signed for its domain (DKIM, SPF, DMARC).
+LETTERS_FROM = "noreply@rouh.land"
+
+
+def can_send_letters(org: str) -> bool:
+    """Whether rouh.land sends letters for this Rouh: it is in an account there, with a live key."""
+    row = current(str(org))
+    return bool(row is not None and row.registry_id and row.registry_url and not row.key_dead_at and in_account(row))
+
+
+def letter_to_a_person(org: str, to: str, facts: dict) -> None:
+    """Ask rouh.land to send one letter to somebody this Rouh's owner shares with, from `LETTERS_FROM`:
+    an invitation, a mention in a comment, a request to connect two Rouhs (rouh-land `birth/letters.py`).
+    The Rouh gives the facts; rouh.land writes the letter round them, keeps none of it, and lets it link
+    only to this Rouh's own relay address. Raises Refused, in words, when it does not go."""
+    row = current(str(org))
+    if row is None or not row.registry_id:
+        raise Refused("This Rouh is not connected to rouh.land.")
+    _call(row.registry_url, row.registry_key, "POST", "api/letter", {**facts, "to": to}, seed=_seed_of(row),
+          public=row.daily_public, rouh_id=row.registry_id, timeout=EMAIL_CODE_TIMEOUT)
+
+
 def disconnect(who) -> dict:
     """Stop being connected to rouh.land. Its owner keeps signing in here with the email they have,
     which is proven already; Gene Pool sharing stops; the account on rouh.land stays until it is

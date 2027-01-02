@@ -375,7 +375,7 @@ def _access_in(b: dict) -> dict:
 
 @only("POST")
 async def api_invite(request):
-    """Invite: a connect link, and with ``email`` the link emailed from the person's own mail
+    """Invite: a connect link, and with ``email`` the link emailed to them
     (`rouh/link/invite_mail.py`). The link is made first and kept whatever the email does."""
     from rouh.link import invite_mail, peers
 

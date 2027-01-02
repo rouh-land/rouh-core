@@ -1,4 +1,5 @@
-"""Rouh's own letters, sent through Brevo from this install's own address.
+"""Rouh's own letters: to people its owner shares with, through rouh.land (`send_own`, at the end of this
+file), and, where rouh.land sends nothing for this Rouh, through Brevo from this install's own address.
 
 Petar, 24 September 2026 (fr_edecde0ad6e6): "What we're missing here is an
 email service, and I think we're going to use Brevo..." The address the
@@ -10,12 +11,11 @@ to another installation's address.
 What it is for, and what it is not
 ----------------------------------
 
-A page shared with somebody by their email address has to tell them so, and
-somebody who has no account yet has to be told how to make one
-(`rouh/web/guests.py`). Neither of them has anything Rouh could send through:
-no Google account connected here, often no account here at all. So those
-letters come from this install itself, from its own address (such as
-``noreply@example.com``), the way any service's invitations do.
+A page shared with somebody by their email address has to tell them so
+(`rouh/web/guests.py`), and they have nothing here Rouh could send through. So
+those letters come from Rouh itself, the way any service's invitations do: from
+``noreply@rouh.land``, or, on a Rouh in no rouh.land account, from the
+installation's own address (such as ``noreply@example.com``).
 
 That is not the global credential AGENTS.md forbids, and the difference is
 worth saying once. The rule is about credentials Rouh holds on somebody's
@@ -82,6 +82,9 @@ class Letter:
     subject: str
     text: str
     html: str = ""
+    #: The same letter as facts, for rouh.land to write and send (`birth.letter_to_a_person`): what
+    #: every letter to somebody the person shares with has.
+    facts: dict | None = None
     #: Whose behalf it is sent on, for filling in the owner marks; None is the
     #: context's person (`owner.resolve`).
     who: object = None
@@ -185,82 +188,63 @@ class Mailer:
         return sent_id
 
 
-# --- Rouh's own mailbox, when there is no Brevo ------------------------------------------------
+# --- a letter to somebody the person shares with -----------------------------------------------
 #
-# Petar, 17 December 2026: the Share panel said "Rouh has no mail service set up" while Rouh had
-# its own working inbox, its Google connection (`google_oauth.py`, GOOGLE.md), which already sends
-# its password resets (`password_reset.py`). So a letter of Rouh's own goes through Brevo when this
-# installation has it, else from that mailbox, as one of Rouh's own letters (unsigned), and only
-# with neither is there nothing to send with. The Share panel and the assistant's
-# `share_with_person` both go through `send_own`, so they can never disagree about it again.
+# Petar, 2 January 2027, of an invitation that reached its reader from an old address of this
+# installation's: "can you make sure we have the right FROM email when sending invitations by anything".
+# Until then it went through Brevo, else (17 December 2026) from the Google mailbox connected here, so who
+# it was from depended on what each installation happened to have. Now every invitation, mention and
+# connect request goes one way, `send_own`: through rouh.land, from `birth.LETTERS_FROM`, on every Rouh in
+# a rouh.land account. Only a Rouh that rouh.land sends nothing for uses the mail service set in Keys,
+# from the address its owner gave there. Never a connected mailbox, and never a second way after the
+# first said no: the person is told instead, and who a letter is from is never a surprise.
 
-#: The grant a Google connection needs for Rouh to send a letter through it.
-GMAIL_SEND = "https://www.googleapis.com/auth/gmail.send"
 
+def sends_from(cfg, org) -> str:
+    """The address this Rouh's letters to people come from, or "" when it can send none. Synchronous."""
+    from . import birth
 
-def _own_mailbox(who):
-    """The person's Google connection, when it may send a letter, else None. Synchronous."""
-    from . import runtime
-
-    if who is None or runtime.google_store is None or runtime.google_auth is None:
-        return None
-    try:
-        held = runtime.google_store.connection(str(who.user_id), str(who.org_id))
-    except Exception:  # noqa: BLE001 - said as no mailbox
-        log.warning("the Google connection could not be read to send a letter")
-        return None
-    if held is None or not held.google_email or held.needs_reconnect:
-        return None
-    if held.scopes and GMAIL_SEND not in held.scopes:
-        return None
-    from .google_oauth import missing_for_every_call
-
-    if held.scopes and missing_for_every_call(held.scopes):
-        # A grant older than what Rouh asks for is refused before any call (`GoogleAuth._check_scopes`).
-        return None
-    return held
+    if birth.can_send_letters(str(org)):
+        return birth.LETTERS_FROM
+    mailer = Mailer(cfg)
+    return mailer.from_address if mailer.configured() else ""
 
 
 def can_send(cfg, who) -> bool:
-    """Whether a letter of Rouh's can go for this person: Brevo, or Rouh's own mailbox. Synchronous."""
-    return Mailer(cfg).configured() or _own_mailbox(who) is not None
+    """Whether a letter to a person can go from this Rouh. Synchronous."""
+    return bool(sends_from(cfg, who.org_id))
 
 
-async def send_own(cfg, letter: Letter, who) -> str:
-    """Send one of Rouh's own letters for `who`: through Brevo when it is set up, else from Rouh's
-    own Google mailbox. Returns where it went from. Raises `NotSetUp` with neither, and `NotSent`
-    when the one asked said no."""
+async def send_own(cfg, letter: Letter, org) -> str:
+    """Send one letter to a person, for the organisation `org`. Returns the address it came from.
+    Raises `NotSetUp` when this Rouh can send none, and `NotSent` when it was asked for and did not go."""
     import asyncio
 
-    mailer = Mailer(cfg)
-    if mailer.configured():
+    from . import birth, owner
+
+    if not letter.facts or not await asyncio.to_thread(birth.can_send_letters, str(org)):
+        mailer = Mailer(cfg)
+        if not mailer.configured():
+            raise NotSetUp("only a Rouh in a rouh.land account can send emails (Anatomy, Rouh Land Account).")
         await mailer.send(letter)
         return mailer.from_address
-    held = await asyncio.to_thread(_own_mailbox, who)
-    if held is None:
-        raise NotSetUp("Rouh has no mail service set up and no mailbox of its own connected that may "
-                       "send, so the letter could not be sent.")
+
+    def said(value):
+        if isinstance(value, str):
+            return owner.say(value, letter.who)
+        if isinstance(value, list):
+            return [said(x) for x in value]
+        return {k: said(v) for k, v in value.items()} if isinstance(value, dict) else value
+
     to = str(letter.to or "").strip()
     if not to:
         raise NotSent("There was nobody to send it to.")
-    from . import owner, runtime
-    from .google_api import GoogleClients, Gmail
-
-    subject = " ".join(owner.say(str(letter.subject or ""), letter.who or who).split())[:SUBJECT_MAX] \
-        or "Rouh"
-    text = owner.say(letter.text, letter.who or who)
-    html = owner.say(letter.html, letter.who or who) if letter.html else ""
     try:
-        gmail = Gmail(GoogleClients(runtime.google_auth, cfg), who)
-        sent = await gmail.send(to, subject, text, html=html, signed=False)
-    except Exception as exc:  # noqa: BLE001 - said by its kind, never its text, which may hold a token
-        log.warning("a letter was not sent from Rouh's own mailbox: %s", type(exc).__name__)
-        raise NotSent(f"Rouh's own mailbox could not send it ({type(exc).__name__}).") from None
-    audit = getattr(runtime, "google_audit", None)
-    if audit is not None:
-        audit.wrote(
-            "send_mail", to, f"{subject} - one of Rouh's own letters, message id "
-            f"{(sent or {}).get('id') or 'unknown'}",
-            user_id=str(who.user_id), org_id=str(who.org_id), account=held.google_email)
-    log.info("a letter went out from Rouh's own mailbox")
-    return held.google_email
+        await asyncio.to_thread(birth.letter_to_a_person, str(org), to, await asyncio.to_thread(said, letter.facts))
+    except birth.NoAnswer:
+        raise NotSent("rouh.land did not answer in time, so it may or may not have gone.") from None
+    except birth.Refused as exc:
+        log.warning("a letter to a person was not sent by rouh.land: %s", exc)
+        raise NotSent(str(exc)) from None
+    log.info("a letter to a person went out from %s", birth.LETTERS_FROM)
+    return birth.LETTERS_FROM

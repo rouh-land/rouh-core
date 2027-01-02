@@ -37,7 +37,8 @@ from .own_notion import notion_import_is_kept_sealed, notion_link_goes_only_to_n
 from .own_private import private_therapy_is_met_by_nothing_ordinary
 from .own_jobs import a_start_is_said_only_once_seen, a_stopped_job_is_never_done, codex_only_on_their_words, hand_over_at_once, tools_have_short_lines
 from .own_mail import (  # noqa: F401 - kept under their old names here
-    _LOCAL_SAMPLES, contacts_read_only_shared_comments, no_local_addresses_in_mail)
+    _LOCAL_SAMPLES, contacts_read_only_shared_comments, letters_to_people_come_from_one_address,
+    no_local_addresses_in_mail)
 from .own_notices import (
     beats_page_reads_approvals_and_cap, decisions_count_is_level, notices_bell_counts_all,
     a_notice_is_told_in_one_place, a_report_is_given_once, early_message_goes_with_the_brief,
@@ -232,6 +233,9 @@ _own(contacts_read_only_shared_comments, "a contact's chat reads comments only o
 _own(no_local_addresses_in_mail, "no letter leaves with an address that opens only on this computer",
      "every way Rouh sends email moves or takes out links to 127.0.0.1, localhost and private networks, "
      "and refuses to send a letter that still holds one", needs_db=True)
+_own(letters_to_people_come_from_one_address, "an invitation comes from one address, whatever mail is set up",
+     "anything shared by email, a mention in a comment and a connect invite go through rouh.land, from "
+     "noreply@rouh.land, and never another way when it says no")
 
 _own(hand_over_at_once, "work going to a job is handed over at once, not looked into first",
      "every start tool (improve_myself, delegate_task, assistant_job, one_start) says to pass the person's "

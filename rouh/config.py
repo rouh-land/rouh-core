@@ -992,8 +992,8 @@ class Config:
     phone_done_jobs: bool = field(default_factory=lambda: _flag("ROUH_PHONE_DONE_JOBS", False))
 
     # --- Rouh's own mail (rouh/mailer.py) -------------------------------------
-    # The invitations and notes a person gets when a page is shared with them,
-    # sent through Brevo from this install's own address. Like Telegram's, the
+    # For a Rouh in no rouh.land account, its letters go through Brevo from this
+    # install's own address; rouh.land sends every other Rouh's. Like Telegram's, the
     # key is not here: it is in its own file on the server, outside the
     # repository, owned by the user this service runs as and readable by nobody
     # else, and it is read when a letter goes out.

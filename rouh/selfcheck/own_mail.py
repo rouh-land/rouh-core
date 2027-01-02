@@ -86,6 +86,51 @@ def no_local_addresses_in_mail() -> None:
                 expect(needs in src, f"{rel} sends mail ({marker}) without {needs}")
 
 
+def letters_to_people_come_from_one_address() -> None:
+    """Petar, 2 January 2027, of an invitation that came from an old address of this installation's: "can you
+    make sure we have the right FROM email when sending invitations by anything". On a Rouh in a rouh.land
+    account every letter to a person goes through rouh.land, whatever other mail is set up, and a refusal
+    there is said, never sent another way."""
+    import asyncio
+
+    from rouh import birth, mailer
+
+    cfg = type("Cfg", (), {"brevo_file": "/nonexistent", "brevo_url": "http://brevo.invalid",
+                           "mail_from": "old@example.test", "mail_from_name": "Rouh"})()
+    letter = mailer.Letter(to="someone@example.test", subject="s", text="t", facts={"kind": "share", "title": "Films"})
+    asked: list = []
+    by_brevo: list = []
+
+    async def _brevo(self, one):
+        by_brevo.append(one)
+
+    def _refuse(*_a):
+        raise birth.Refused("not now")
+
+    kept = birth.can_send_letters, birth.letter_to_a_person, mailer._key, mailer.Mailer.send
+    try:
+        birth.can_send_letters, mailer._key, mailer.Mailer.send = (lambda org: True), (lambda path: "k"), _brevo
+        birth.letter_to_a_person = lambda *a: asked.append(a)
+        expect(mailer.sends_from(cfg, "check-org") == birth.LETTERS_FROM == asyncio.run(
+            mailer.send_own(cfg, letter, "check-org")), "a letter to a person is not from rouh.land's address")
+        expect(len(asked) == 1 and asked[0][1:] == (letter.to, letter.facts), "rouh.land was not handed the letter")
+        birth.letter_to_a_person = _refuse
+        try:
+            asyncio.run(mailer.send_own(cfg, letter, "check-org"))
+            expect(False, "a letter rouh.land refused was called sent")
+        except mailer.NotSent:
+            pass
+        expect(not by_brevo, "a letter to a person was sent another way")
+    finally:
+        birth.can_send_letters, birth.letter_to_a_person, mailer._key, mailer.Mailer.send = kept
+
+    # Whoever makes a letter to a person sends it by `send_own`.
+    for rel in ("rouh/web/guests.py", "rouh/comments.py", "rouh/commentpass.py", "rouh/link/invite_mail.py"):
+        src = (CODE / rel).read_text(encoding="utf-8")
+        expect("mailer.send_own(" in src and "Mailer(" not in src and "Gmail(" not in src,
+               f"{rel} sends a letter to a person without mailer.send_own")
+
+
 def contacts_read_only_shared_comments() -> None:
     """Petar, 29 December 2026: a contact's chat reads the comments on pages shared with them, and only
     those. Held without a database: which tool their turn is offered, and which pages the reading takes."""

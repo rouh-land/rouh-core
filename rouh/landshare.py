@@ -33,7 +33,7 @@ rouh.land who they are instead:
    only if it names that email (`sharing.Guests.belongs_to`), view or edit as before, and nothing
    else of this Rouh opens to them (`gate.GUEST_PATHS`).
 
-rouh.land only vouches for who somebody is. It never sees what was shared, and the page goes from
+rouh.land only vouches for who somebody is. It never sees the page shared, which goes from
 here, through the relay, still locked, as the phone's does.
 
 **What is kept about them here** is the least this Rouh needs to hold a sign-in and keep their own

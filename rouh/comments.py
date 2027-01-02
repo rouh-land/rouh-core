@@ -44,7 +44,7 @@ The people who can be tagged are exactly the people who can open the page
 the tokens their links are made of. A tag is checked here against that list
 and against the words of the message, so nobody can be emailed who is not on
 the page, and nobody who is not named in what they are sent. Each tagged
-person gets one letter from Rouh's own address (`rouh/mailer.py`) with the
+person gets one letter from Rouh itself (`mailer.send_own`) with the
 words of the comment and a link that opens the page with that thread open:
 their own link to it, or the invitation still waiting for them.
 
@@ -647,6 +647,13 @@ def _letters_today(me: Person) -> int:
                if isinstance(m, dict) and m.get("mailed"))
 
 
+def share_base(fallback: str) -> str:
+    """The start of the links in these letters: the address every share's link has (`sharing.share_base`)."""
+    from . import sharing
+
+    return sharing.share_base(fallback)
+
+
 def link_for(base: str, place: Place, person: dict, thread_id: int) -> str:
     """The address that opens the page with this thread open, for this person:
     Rouh's own address for the page, for its owner; their own link to it, for
@@ -671,13 +678,13 @@ def letter(author: str, title: str, body: str, person: dict, link: str):
     title = title or "a page"
     quoted = "\n".join("  " + line for line in body.splitlines())
     joining = not person["owner"] and not person["joined"]
-    after = ("To open it, make your account: it takes your name and a password."
+    after = ("To open it, sign in with rouh.land as this address, or create a rouh.land account there."
              if joining else "")
     text = (f"{author} mentioned you in a comment on {title}:\n\n{quoted}\n\n"
             + (after + "\n\n" if after else "") + f"Open the comment:\n\n  {link}\n")
     e = html.escape
     lines = "<br>".join(e(line) for line in body.splitlines())
-    button = "Make your account and open it" if joining else "Open the comment"
+    button = "Open the comment"
     body_html = (
         '<div style="font:15px/1.55 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;'
         'color:#1b1c1e;max-width:520px">'
@@ -692,7 +699,9 @@ def letter(author: str, title: str, body: str, person: dict, link: str):
         f'<p style="color:#5d6674;font-size:13px">Or paste this into your browser:<br>'
         f"{e(link)}</p></div>")
     return Letter(to=person["email"], subject=f"{author} mentioned you on “{title}”",
-                  text=text, html=body_html)
+                  text=text, html=body_html,
+                  facts={"kind": "mention", "by": author, "title": title, "needs_account": not person["owner"],
+                         "items": [{"said": body, "link": link}]})
 
 
 def pass_letter(title: str, person: dict, said: list[tuple[str, str, str]]):
@@ -723,7 +732,9 @@ def pass_letter(title: str, person: dict, said: list[tuple[str, str, str]]):
         'color:#1b1c1e;max-width:520px">'
         f"<p>{e(head)}</p>{blocks}</div>")
     return Letter(to=person["email"], subject=f"Ask AI tagged you on “{title}”",
-                  text=text, html=body_html)
+                  text=text, html=body_html,
+                  facts={"kind": "answers", "by": "Ask AI", "title": title, "needs_account": not person["owner"],
+                         "items": [{"on": on, "said": body, "link": link} for on, body, link in said]})
 
 
 def to_send(place: Place, me: Person, said: dict, base: str) -> list[tuple[dict, object]]:
@@ -774,11 +785,9 @@ async def send_letters(cfg, place: Place, me: Person, said: dict) -> list[dict]:
 
     from . import mailer
 
-    planned = await asyncio.to_thread(to_send, place, me, said, cfg.public_url)
+    planned = await asyncio.to_thread(to_send, place, me, said, share_base(cfg.public_url))
     if not planned:
         return []
-    post = mailer.Mailer(cfg)
-
     async def one(person, made) -> dict:
         said_to = {"key": person["key"], "name": person["name"], "sent": False, "why": ""}
         if made is None:
@@ -788,7 +797,7 @@ async def send_letters(cfg, place: Place, me: Person, said: dict) -> list[dict]:
             said_to["why"] = f"you have sent the {LETTERS_A_DAY} letters a day tags may send"
             return said_to
         try:
-            await post.send(made)
+            await mailer.send_own(cfg, made, place.org_id)
         except (mailer.NotSetUp, mailer.NotSent) as exc:
             said_to["why"] = str(exc).rstrip(".")
             return said_to

@@ -190,7 +190,7 @@ def _letter(owner: str, share: dict, has_account: bool, message: str = "") -> ma
     if what == "a watch list":
         # Step 202-11: a watch list says its two levels in the same words as Share a list.
         access = "View and edit" if edit else "View only"
-    base = config.public_url.rstrip("/")
+    base = sharing.share_base(config.public_url)
     message = clean_message(message)
     head = f"{owner} shared {what} with you on Rouh:\n\n  {title}\n  ({access})\n\n"
     if message:
@@ -237,20 +237,22 @@ def _letter(owner: str, share: dict, has_account: bool, message: str = "") -> ma
            "alone. If you were not expecting it, you can ignore this letter.</p>")
         + "</div>")
     return mailer.Letter(to=share["email"], subject=f"{owner} shared “{title}” with you",
-                         text=text, html=body)
+                         text=text, html=body,
+                         facts={"kind": "share", "by": owner, "what": what, "title": title, "access": access,
+                                "can": can, "message": message, "link": link, "signed_in_here": has_account})
 
 
-async def _send(me, owner: str, share: dict, has_account: bool, message: str = "") -> str:
-    """Send the letter, through Brevo or else Rouh's own mailbox (`mailer.send_own`). Empty when it
-    went, or the sentence saying why not."""
+async def _send(me, owner: str, share: dict, has_account: bool, message: str = "") -> tuple[str, str]:
+    """Send the letter, from the one address every letter to a person comes from (`mailer.send_own`).
+    What went wrong, in a sentence, or "", and the address it came from."""
     letter = _letter(owner, share, has_account, message)
     try:
-        await mailer.send_own(config, letter, me)
+        came_from = await mailer.send_own(config, letter, me.org_id)
     except (mailer.NotSetUp, mailer.NotSent) as exc:
         await asyncio.to_thread(_store().mailed, share["token"], str(exc))
-        return str(exc)
+        return str(exc), ""
     await asyncio.to_thread(_store().mailed, share["token"])
-    return ""
+    return "", came_from
 
 
 @dataclass
@@ -266,10 +268,17 @@ class Told:
     trouble: str = ""
     #: A letter had already gone and `again` said not to send another.
     already: bool = False
+    #: The address the letter came from, when it went.
+    came_from: str = ""
 
     @property
     def sent(self) -> bool:
         return self.notified and not self.trouble and not self.already
+
+    @property
+    def sender(self) -> str:
+        """Who the letter that went is from, as the sentence about it says it."""
+        return f", from {self.came_from}" if self.came_from else ""
 
 
 async def share_and_tell(me, owner: str, rel: str, title: str, email: str, role: str, *,
@@ -305,7 +314,7 @@ async def share_and_tell(me, owner: str, rel: str, title: str, email: str, role:
     if not again and not new and share.get("mailed"):
         told.already = True
         return told
-    told.trouble = await _send(me, owner, share, account is not None, message)
+    told.trouble, told.came_from = await _send(me, owner, share, account is not None, message)
     return told
 
 
@@ -503,11 +512,10 @@ def said_of(told: Told, email: str) -> str:
     if told.trouble:
         return f"Shared with {email}, but the email did not go: {told.trouble}"
     if told.has_account:
-        return (f"Shared with {email}, and an email with the link went to them. "
-                "It may land in their spam.")
-    return (f"Shared with {email}, and an email with the link went to them: they sign in with "
-            "rouh.land as that address, or create a rouh.land account themselves if they have none, "
-            "then open what was shared. It may land in their spam.")
+        return (f"Shared, and the email went to {email}{told.sender}. If they cannot find it, ask them to look in "
+                "spam.")
+    return (f"Shared, and the email went to {email}{told.sender}. If they cannot find it, ask them to look in spam. "
+            "They open it with a rouh.land account for that address, and can make one there.")
 
 
 @only("POST")

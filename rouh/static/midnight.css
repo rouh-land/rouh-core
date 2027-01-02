@@ -220,6 +220,8 @@ h1, h2, .run-heading h3 { font-family: var(--display); letter-spacing: -.02em; }
 .dc-tool, .dc-q, .dc-alt, .bfy-btn, .crh-segb { background: var(--panel-2); border-color: transparent; }
 .ap-empty, .bfy-empty, .inc-empty, .dv-empty, .th-empty, .wl-empty, .sc-empty, .rc-empty, .evo-empty, .evo-ch-empty, .ide-empty, .off-empty, .ou-empty, .nf-empty, .ac-empty {
   background: #0c1643 var(--night-rest) 50% 22px / 260px auto no-repeat; border-color: transparent; border-radius: 22px; padding-top: 160px; }
+/* The watch list has a light look of its own on a light device; the words on this dark ground stay light there. */
+.wl-empty { --text: #eef1fb; --dim: #b3bcdf; --dimmer: #a3add6; --ctl: #1c265f; --ctl-small: #1c265f; --ctl-line: transparent; color: var(--text); }
 
 /* 8. One shape for what is pressed: the cut corner of your own messages -------------------------------------- */
 .nav-pair, .kind-copy, .kn-table-open, .clear-back, .steady-btn, .nf-place, .nf-more, .nf-primary, .nf-btn, .nf-select, .nf-search-in,

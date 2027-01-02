@@ -673,7 +673,7 @@ SERVICES: tuple[Service, ...] = (
                     Field("SHOPIFY_AGENT_CLIENT_ID", "Client id", secret=False),
                     Field("SHOPIFY_AGENT_CLIENT_SECRET", "Client secret")),
             check=_check_shop_agent, after=_after_shop_agent),
-    Service("brevo", "Rouh's own letters (Brevo)", "Pages shared by email and password resets, sent from Rouh's address.",
+    Service("brevo", "Rouh's own letters (Brevo)", "Only for a Rouh that is not in a rouh.land account. rouh.land sends the emails of every other Rouh, from noreply@rouh.land.",
             steps=("In app.brevo.com, open Settings, SMTP & API, API keys, and make one.",
                    "Add the address the letters come from as a sender there, then give it here."),
             fields=(Field("ROUH_BREVO_API_KEY", "API key", placeholder="xkeysib-..."),

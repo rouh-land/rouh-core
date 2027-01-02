@@ -732,6 +732,7 @@ async def _letters(cfg, place: comments.Place, me: comments.Person,
 
     def plan():
         people = {p["key"]: p for p in comments._people(place)}
+        base = comments.share_base(cfg.public_url)
         sent_today = sum(
             1 for mentions in PageCommentMessage.objects.filter(
                 author_id=comments.AI_ID, owner_id=place.owner_id, org_id=place.org_id,
@@ -751,20 +752,19 @@ async def _letters(cfg, place: comments.Place, me: comments.Person,
                 continue
             room -= 1
             said = [(one["on"], one["body"],
-                     comments.link_for(cfg.public_url, place, person, one["thread"]))
+                     comments.link_for(base, place, person, one["thread"]))
                     for one in items]
             out.append((person, items, comments.pass_letter(place.title, person, said)))
         return out
 
     planned = await asyncio.to_thread(plan)
-    post = mailer.Mailer(cfg)
     results: dict[str, str] = {}
     by_message: dict[int, list[dict]] = {}
     for person, items, made in planned:
         why = made if isinstance(made, str) else ""
         if not why:
             try:
-                await post.send(made)
+                await mailer.send_own(cfg, made, place.org_id)
             except (mailer.NotSetUp, mailer.NotSent) as exc:
                 why = str(exc).rstrip(".")
         results[person["name"]] = why

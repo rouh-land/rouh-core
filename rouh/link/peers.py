@@ -326,7 +326,7 @@ def invite_for_token(org: str, token: str) -> dict | None:
 
 
 async def email_invite(who, invite_id: int, to: str) -> dict:
-    """Email a connect link just made from the person's own mail (`invite_mail.py`), and write on it
+    """Email a connect link just made (`invite_mail.py`), and write on it
     where it went, or why it could not go: {"emailed": address} or {"email_failed": why}."""
     import asyncio
 
@@ -353,7 +353,7 @@ async def email_invite(who, invite_id: int, to: str) -> dict:
         return {"email_failed": why, "sent_to": "", "send_failed": why}
     now = _now()
     await asyncio.to_thread(lambda: LinkInvite.objects.filter(id=row.id).update(sent_to=went, sent_at=now, send_failed=""))
-    await asyncio.to_thread(log.write, org, "invite", f"Emailed the connect link to {went}, from your own mail.")
+    await asyncio.to_thread(log.write, org, "invite", f"Emailed the connect link to {went}.")
     return {"emailed": went, "sent_to": went, "sent_at": now, "send_failed": ""}
 
 
