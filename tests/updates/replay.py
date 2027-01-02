@@ -201,11 +201,15 @@ def play(name: str, new: str, main: Path) -> str:
         root = Path(tmp)
         folder = root / "update"
         folder.mkdir()
+        # The protected core's tool that adds a release's libraries: here it adds none, and never this machine's own.
+        (root / "bin").mkdir()
+        (root / "bin/rouh-code-install").write_text("")
         code, own = rouh(root, main, name, new)
         if len(own) < 2:
             return "none of its own lines stands where the newest version changed anything, so this case proves nothing: give it another file"
         step = core_step(code, folder, main, new)
         env = {"PATH": os.environ["PATH"], "HOME": tmp, "PYTHONPATH": str(code), "PYTHONDONTWRITEBYTECODE": "1", "npm_config_offline": "true", "LANG": "C.UTF-8",
+               "ROUH_GUARD_BIN": str(root / "bin"),
                "ROUH_APP_DIR": str(code), "ROUH_CODE_UPDATE_DIR": str(folder), "ROUH_CODE_MASTER": str(main)}
         points, got = 0, {}
         for _ in range(6):
