@@ -81,6 +81,16 @@ def _sheet(name: str, stamp: int) -> str:
     return (_STATIC / name).read_text(encoding="utf-8")
 
 
+@lru_cache(maxsize=2)
+def face(stamp: int = 0) -> str:
+    """The look's own letters inside a page drawn in a frame, which may fetch nothing."""
+    import base64
+
+    kept = base64.b64encode((_STATIC / "midnightart" / "display.woff2").read_bytes()).decode("ascii")
+    return ('@font-face{font-family:"Rouh Display";font-weight:200 800;font-display:swap;'
+            f'src:url(data:font/woff2;base64,{kept}) format("woff2")}}')
+
+
 def head(request, signin: bool = False, both: bool = False, night: bool = False) -> str:
     """The style for the end of a stand-alone page's head, or "". `both` is a page that has a light set for a device
     that asks for one: it is at midnight only where it was black. `night` puts the drawn night behind it too."""
@@ -98,10 +108,13 @@ def head(request, signin: bool = False, both: bool = False, night: bool = False)
     return f'<style id="rouhMidnight">{css}</style>'
 
 
-def framed(request, body, kind: str):
-    """A page Rouh draws itself for a frame (the task browser, a task's page), with the look at the end of its head."""
+def framed(request, body, kind: str, letters: bool = False):
+    """A page Rouh draws itself for a frame (the task browser, a task's page), with the look at the end of its head.
+    `letters` puts the look's own letters on its headings too."""
     put = head(request).encode() if kind.startswith("text/html") else b""
     if not put:
         return body
+    if letters:
+        put += f'<style>{face()}h1,h2,.oname-big,.oinside .divider{{font-family:"Rouh Display",system-ui,sans-serif}}</style>'.encode()
     raw = body if isinstance(body, bytes) else str(body).encode("utf-8", "surrogateescape")
     return raw.replace(b"</head>", put + b"</head>", 1)

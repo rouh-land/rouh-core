@@ -473,6 +473,27 @@
     });
   }
 
+  // New page, over the pages of an item (`_inside` in objectindex_level.py).
+  // The bar over the page says the item's name once the one at its top is out of sight (`pageHead` in app/runs.js).
+  var big = document.querySelector('.oinside') && document.querySelector('.oname-big');
+  if (big && window.parent !== window && window.IntersectionObserver) {
+    new IntersectionObserver(function (all) {
+      try { window.parent.postMessage({ type: 'rouh-page-head', shown: all[all.length - 1].isIntersecting, name: '' }, '*'); } catch (err) {}
+    }).observe(big);
+  }
+  var newPage = document.getElementById('tkNewPage');
+  if (newPage) {
+    newPage.hidden = false;
+    newPage.addEventListener('click', function () {
+      newPage.disabled = true;
+      tell(TASK, { act: 'new_page' }, function () { newPage.disabled = false; });
+    });
+  }
+  // What Rouh keeps for itself is at the foot, so opening it brings it into sight.
+  Array.prototype.forEach.call(document.querySelectorAll('details.onotes-own'), function (d) {
+    d.addEventListener('toggle', function () { if (d.open) { d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } });
+  });
+
   /* Each item's own three dots, at the end of its line: a page, a .md
      (`objectindex._item_line`). Petar, 15 October 2026 (fr_4c075039223f):
      "Each item in the folder of a task or sub task should have its
@@ -732,8 +753,10 @@
   function counted() {
     if (!fileRows || !filesSet) { return; }
     var on = fileRows.querySelectorAll('.frow[data-file]').length;
-    if (fileCount) { fileCount.textContent = String(on); }
-    filesSet.hidden = !fileRows.children.length;
+    // And those in its folder, on the same list (`_task_files_section`).
+    var beside = Number(fileCount && fileCount.getAttribute('data-beside')) || 0;
+    if (fileCount) { fileCount.textContent = String(on + beside); }
+    filesSet.hidden = !fileRows.children.length && !beside;
   }
 
   function pendingRow(one) {
@@ -1249,6 +1272,7 @@
           said.hidden = true;
           row.appendChild(line);
           row.appendChild(said);
+          docSet.querySelector('h2').hidden = false;
           docSet.querySelector('.rows').insertBefore(row, docSet.querySelector('.rows').firstChild);
           var count = docSet.querySelector('h2 .c');
           var n = docSet.querySelectorAll('.odoc').length;

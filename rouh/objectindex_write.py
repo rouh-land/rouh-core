@@ -236,6 +236,17 @@ def change(root, body: dict, names=(), person=None) -> dict:
             # named by the folder Rouh framed and the page's place in it (`pagehistory.retitle`).
             return _retitle_page(root, person, str(body.get("folder") or ""),
                                  str(body.get("item") or ""), str(body.get("title") or ""))
+        elif action == "new_item":
+            from . import content, content_page
+
+            return content_page.new_item(root) if person is not None and content.on() else {"ok": False, "off": True}
+        elif action == "item_page":
+            # A page of an item: a new one, which opens first, a working note among the pages, one
+            # deleted or put back (`rouh/content_page.py`), named as above.
+            from . import content_page
+
+            return content_page.act(root, person, str(body.get("folder") or ""), str(body.get("do") or ""),
+                                    str(body.get("item") or ""))
         elif action in ("slack_unlink", "slack_remove"):
             # Unlink a Slack channel, or take a decision written from it out of the notes, from
             # the task's own page, named by the folder Rouh framed (`rouh/slack_tasks.py`).
@@ -485,6 +496,10 @@ def _retitle_page(root, person, folder: str, item: str, title: str) -> dict:
     if (person is None or not folder or not item or any(p in (".", "..") for p in parts)
             or not item.lower().endswith(".html")):
         return {"ok": False, "error": "That page cannot be renamed from here."}
+    from . import content, content_page
+
+    if content.on():
+        content_page.follow(root, "/".join(parts))  # a document nobody has opened as a page yet
     try:
         done = pagehistory.retitle(root, person, "/".join(parts), title)
     except pagehistory.Refused as exc:

@@ -786,8 +786,8 @@
          task is opened. A task with nothing to open says "No page yet" only
          when that is true: a task that built its pages in its own folder has
          them on its own page, which its name opens. */
-      (!s ? '<span class="latest' + (t.pages ? '' : ' none') + '">' + (t.pages ? '' : 'No page yet') + '</span>' :
-        !(s.href || t.href) ? '<span class="latest none">No page yet</span>' : '<span class="latest"></span>') +
+      (!s ? '<span class="latest' + (t.pages ? '' : ' none') + '">' + (t.pages || $('#newItem') ? '' : 'No page yet') + '</span>' :
+        !(s.href || t.href) && !$('#newItem') ? '<span class="latest none">No page yet</span>' : '<span class="latest"></span>') +
       (readonly ? '<span class="cat"><span class="cn"></span></span>' :
         '<button type="button" class="cat" aria-haspopup="menu"><span class="cn"></span></button>') +
       '<span class="racts">' + demoButton(t) + dotsButton(t) + '</span>' +
@@ -2657,6 +2657,9 @@
      opens on from now on, on every device, until it is saved again
      (`objectindex.save_view`). Quiet while the list is the saved one, which
      is all it says once it has saved. */
+  // New, where there is Content: Rouh makes it and opens its page to be written on (`itemNew`).
+  var newItem = $('#newItem');
+  if (newItem) { newItem.addEventListener('click', function () { toRouh({ type: 'rouh-page-task', act: 'new_item' }); }); }
   var saveBtn = $('#saveView'), keysBtn = $('#keysBtn'), keysLine = $('#keysLine');
   function paintTools() {
     if (!saveBtn) { return; }

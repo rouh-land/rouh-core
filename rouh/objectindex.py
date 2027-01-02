@@ -87,7 +87,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
-from . import (addressing, answering, clock, docview, instructions, keeping, objects,
+from . import (addressing, answering, clock, content, docview, instructions, keeping, objects,
                objecttree, pages, steps, xray)
 from .objectindex_rows import (  # noqa: F401
     MOST_LISTED, RUN_WORDS, _card_rows, _count_words, _file_row, _holds_words, _its_emoji,
@@ -302,6 +302,11 @@ def _was_line(store, ident: str, changed: str) -> str:
 #: made with - its `source-code` folder, a data file beside it.
 DOC_WORDS = {"page": "Page", "md": ".md", "folder": "Folder", "file": "File"}
 
+
+def _doc_word(kind: str) -> str:
+    """A kind of document in a word. Where there is Content nobody is told a format."""
+    return "Note" if kind == "md" and content.on() else DOC_WORDS[kind]
+
 #: Folders and files inside an object's folder that are never listed as its
 #: documents: scratch the workspace does not keep (`temp/`) and what can be
 #: made again (`node_modules/`, `__pycache__/`). None of it is what a step made.
@@ -471,7 +476,7 @@ def _doc_count(root, folder: str, kids=()) -> str:
     said = []
     if pages_n:
         said.append(f"{pages_n} page" + ("" if pages_n == 1 else "s"))
-    if md_n:
+    if md_n and not content.on():
         said.append(f"{md_n} .md")
     return " and ".join(said)
 
@@ -892,7 +897,7 @@ def _subtask_row(one: dict, depth: int = 0, whole: bool = False, rel: str = "",
     dots = _subtask_dots(one, rel, person)
     return (f'<div class="srow{" sdotted" if dots else ""}" data-kind="subtask"{deep}>'
             f'<div class="stext"><span class="shead">{num}{name}{one["chip"]}</span>'
-            f'{about}<span class="sholds">{html.escape(one["holds"])}</span></div>'
+            f'{about}{f"""<span class="sholds">{html.escape(one["holds"])}</span>""" if one["holds"] else ""}</div>'
             f'{go}{dots}<span class="schev" aria-hidden="true">›</span></div>' + kids)
 
 
@@ -1005,7 +1010,7 @@ def _project_head(here: dict, described: str) -> str:
     return (
         '<div class="pjbar">'
         '<button type="button" class="odots" id="pjMore" aria-haspopup="true" '
-        'aria-expanded="false" aria-label="More for this project">⋯</button>'
+        'aria-expanded="false" aria-label="More for this project">' + DOTS_SVG + '</button>'
         '<div class="menu pjmenu" id="pjMenu" role="menu" hidden>'
         '<button type="button" class="menu-item" id="pjEdit" role="menuitem" '
         'data-icon="edit">Edit</button>'
@@ -1163,10 +1168,10 @@ def build_task(store: objects.ObjectStore, root, rel: str, names=(),
             "".join(_object_row(d["kind"], d["href"], d["title"],
                                 d["name"] if d["title"] != d["name"] else "",
                                 _kind_pill(_file_word(d["name"]) if d["kind"] == "file"
-                                           else DOC_WORDS[d["kind"]]))
+                                           else _doc_word(d["kind"])))
                     for d in docs),
             "What is written in this project's own folder. A page opens as the page "
-            "it is; a .md opens here, to read.", cls="odocs", cut=False))
+            "it is; " + ("a note opens here, to read." if content.on() else "a .md opens here, to read."), cls="odocs", cut=False))
 
     if counts["chat"]:
         body.append(_section("Chats", counts["chat"],
@@ -1308,7 +1313,7 @@ def build_doc(store: objects.ObjectStore, root, rel: str, doc: str,
         word, pill = "folder", "Folder"
         drawn, title = _folder_listing(root, rel, name, path, person), parts[-1]
     elif low.endswith(".md"):
-        word, pill = "md", ".md"
+        word, pill = "md", _doc_word("md")
         text = _read_head(path, DOC_LONGEST)
         if low == docview.STEP_FILE:
             drawn, title = docview.step_html(text)
@@ -1321,6 +1326,10 @@ def build_doc(store: objects.ObjectStore, root, rel: str, doc: str,
     else:
         word, pill = "file", _file_word(parts[-1])
         drawn, title = _plain_file(path), parts[-1]
+    if word == "md" and content.on() and title == parts[-1]:
+        from . import content_page
+
+        title = content_page.notes_said(title)
     title = title or parts[-1]
     called = _called(tree, here)
     shown = (str(here["number"]) if here.get("number") is not None
@@ -1350,11 +1359,12 @@ def build_doc(store: objects.ObjectStore, root, rel: str, doc: str,
     if dotted:
         named = f'<div class="otitle">{named}{folder_dots(title)}</div>'
     body = (f'<header class="ohead"><p class="oback">{"".join(links)}</p>'
-            f'<div class="eyebrow">{"<span class=lc>.md</span>" if word == "md" else word}'
-            f' &middot; {html.escape(rel + "/" + name)}</div>'
-            f'{named}'
+            + ("" if word == "md" and content.on() else
+               f'<div class="eyebrow">{"<span class=lc>.md</span>" if word == "md" else word}'
+               f' &middot; {html.escape(rel + "/" + name)}</div>')
+            + f'{named}'
             f'{_download(rel, name, person) if word == "file" else ""}</header>{drawn}')
-    return body, (title if title == parts[-1] else f"{title} - {parts[-1]}"), (
+    return body, (title if title == parts[-1] or word == "md" and content.on() else f"{title} - {parts[-1]}"), (
         name if dotted else "")
 
 
@@ -1456,7 +1466,11 @@ def _frame(data: dict, framed: bool) -> str:
     # with manage projects and [?] for keyboard shortcuts should be on the line
     # of the search. This way filter will be only filter, and the line with
     # keyboard shortcuts will be hidden by default."
-    tools = (
+    new = ('<button type="button" class="tool newitem" id="newItem" data-about="Makes an empty page and '
+           'opens it with the caret at the top: type its name, then what it says. Rouh files it into the project it '
+           'fits a little later.">New</button>'
+           if framed and content.on() else "")
+    tools = new + (
         '<button type="button" class="tool saveview" id="saveView" title="Open the task browser on '
         'this view from now on: the labels hidden with their eye and the filters pressed">'
         'Save view</button>'
@@ -2058,6 +2072,7 @@ def project_data(store: objects.ObjectStore, root, rel: str,
 # they need from this one, so they are imported here, at the bottom, once
 # everything above is defined, and every name in them that anything else reads
 # stays reachable as `objectindex.<name>`, as it was before they moved.
+from .objectindex_panels_menus import DOTS_SVG  # noqa: E402
 from .objectindex_panels import (  # noqa: E402, F401
     ARCHIVED_PILL, DOWNLOAD_ICON, SLACK_MARK, UPLOAD_SVG, WHOSE_ITEMS, _CHEVRON, _CROSS,
     _GOAL_STATUS, _HANDING_OVER, _PDF_ITEMS, _RUN_ASKING, _RUN_GOING, _SEND_ARROW, _answer_form,

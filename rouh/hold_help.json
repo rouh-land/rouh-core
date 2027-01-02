@@ -31499,12 +31499,33 @@
     "say": "Asks for this slow page again from the start."
    }
   },
+  "a-page-inside": {
+   "at": [
+    "#pageTools .pt-inside"
+   ],
+   "name": "What's inside",
+   "area": "canvas",
+   "where": "at the end of the row of tools over a page",
+   "say": "Everything this item holds besides the page you are reading: its other pages, its subitems, its chats and files, its status, and a button for a new page.",
+   "guide": ["topic:tasks"]
+  },
+  "a-page-beside": {
+   "own_name": true,
+   "at": [
+    "#pageBeside .pb-one"
+   ],
+   "name": "Another page of this item",
+   "area": "canvas",
+   "where": "in the line over the page",
+   "say": "A page or a subitem of the same item. A press opens it here, in place of the one you are reading; the one on the screen is lit.",
+   "guide": ["topic:tasks"]
+  },
   "a-page-tools": {
    "at": [
     "#pageTools .pt-btn"
    ],
    "name": "The page's tools",
-   "say": "One of this page's own tools, docked under its path. The speech bubble starts a comment (press, then tap the part of the page), with how many are open beside it; the arrow next to it shows resolved comments, hides them or lists them all. Then the highlighter, read the page aloud, print, the page's options, its history and edit (tap any text to type over it). To ask about the page, switch to Chat at the bottom.",
+   "say": "One of this page's own tools, docked under its path. The speech bubble starts a comment (press, then tap the part of the page), with how many are open beside it; the arrow next to it shows resolved comments, hides them or lists them all. Then the highlighter, read the page aloud, print, the page's options, its history, and pointing at a part for Rouh to change (where there is a pencil instead, it also types over text you tap). To ask about the page, switch to Chat at the bottom.",
    "guide": [
     "canvas#Ask AI on a page"
    ],

@@ -22,6 +22,10 @@ UPLOAD_SVG = ('<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none
               '<path d="M4.5 14.5v4a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-4"/></svg>')
 
 
+#: The three dots that open a menu, drawn rather than typed: a typed one is an empty box where a font has none.
+DOTS_SVG = ('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="currentColor">'
+            '<circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg>')
+
 #: Active's glyph, as on its box in the rail (`rouh/genes`, GROUPS "control").
 ROOM_SVG = ('<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" '
             'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
@@ -105,7 +109,7 @@ def _task_dots(called: str, shelved: bool = False,
             f'<button type="button" class="odots" id="tkMore" aria-haspopup="menu" '
             f'aria-expanded="false" aria-controls="tkMenu" '
             f'aria-label="What to do with this {what}" '
-            f'title="What to do with this {what}">⋯</button>'
+            f'title="What to do with this {what}">{DOTS_SVG}</button>'
             f'<div class="menu tkmenu" id="tkMenu" role="menu" hidden>'
             f'<button type="button" class="menu-item" id="tkRename" role="menuitem" '
             f'data-icon="rename">Rename</button>'
@@ -217,7 +221,8 @@ def _item_acts(name: str, person) -> list[str]:
     return acts
 
 
-def _item_line(row: str, rel: str, item: str, person, called: str = "", rename: str = "") -> str:
+def _item_line(row: str, rel: str, item: str, person, called: str = "", rename: str = "",
+               first: bool = False, drop: bool = False, show: bool = False) -> str:
     """An item's line on a task's page, with its own three dots and their menu at its end.
 
     Petar, 15 October 2026 (fr_4c075039223f), after a PDF of a task gave him its HTML page: "Each
@@ -238,9 +243,14 @@ def _item_line(row: str, rel: str, item: str, person, called: str = "", rename: 
     the step is called, so it renames the step. Petar, 26 October 2026 (fr_0234d21daa0b): "Add
     rename to this context menu". The name changes in place, as a task's own does
     (`taskpage.js`), and the file keeps its name, so no link to it breaks.
+
+    While Content is on (`rouh/content_page.py`), ``first`` offers to have the item open on this page,
+    ``show`` to have a working note of Rouh's among the pages, and ``drop`` to delete it.
     """
+    from . import content
+
     acts = _item_acts(item, person)
-    parts = [_PDF_ITEMS.format(what="item")] if "pdf" in acts else []
+    parts = [_PDF_ITEMS.format(what="page" if content.on() and item.lower().endswith(".html") else "item")] if "pdf" in acts else []
     attrs = {"data-item": item}
     if person is not None and rename in ("page", "step"):
         parts.insert(0, _menu_item("rename", "rename", "Rename"))
@@ -250,6 +260,13 @@ def _item_line(row: str, rel: str, item: str, person, called: str = "", rename: 
     if person is not None and str(item).lower().endswith((".html", ".htm")):
         parts.insert(1 if parts and rename in ("page", "step") else 0,
                      _menu_item("live", "people", "Work on it live with another Rouh"))
+    if person is not None and first:
+        parts.insert(0, _menu_item("main", "open", "Open this first"))
+    if person is not None and show:
+        parts.insert(0, _menu_item("show_page", "open", "Show it with the pages"))
+    if person is not None and drop:
+        parts.append(_menu_item("drop_page", "delete", "Delete", danger=True))
+        attrs["data-title"] = called
     if not parts:
         return row
     shown = called or item.rsplit("/", 1)[-1]
@@ -275,7 +292,7 @@ def _dots_menu(shown: str, parts: list[str], cls: str = "odots orow-dots") -> st
     to, and hands each item's ``data-act`` up with what its line names."""
     said = html.escape(f"What to do with {shown}", quote=True)
     return (f'<button type="button" class="{cls}" hidden aria-haspopup="menu" '
-            f'aria-expanded="false" aria-label="{said}" title="{said}">⋯</button>'
+            f'aria-expanded="false" aria-label="{said}" title="{said}">{DOTS_SVG}</button>'
             f'<div class="menu imenu" role="menu" aria-label="{said}" hidden>'
             f'{"<hr class=menu-rule>".join(parts)}</div>')
 
@@ -346,5 +363,8 @@ def _subtask_dots(one: dict, rel: str, person) -> str:
              f' data-name="{html.escape(said, quote=True)}"'
              f' data-title="{html.escape(str(one.get("title") or ""), quote=True)}"')
     # Its own Control room button on the card, as on its own page (`_room_button`).
-    room = _room_button("subtask", sub, str(one.get("title") or ""), small=True)
+    # In Content it is only in the dots: on every line it was the largest thing there.
+    from . import content
+
+    room = "" if content.on() else _room_button("subtask", sub, str(one.get("title") or ""), small=True)
     return f'{room}<span class="sdots"{marks}>{_dots_menu(said, parts, "odots srow-dots")}</span>'

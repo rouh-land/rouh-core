@@ -5,7 +5,7 @@
  * Part of app/chats.js until 2 January 2027, and reached from there still: this module runs just
  * before it, and at its top level only makes its own variables.
  */
-import { CANVAS, canvasTask, openUnder, ownerWords, tasksFrame, tasksViewing, taskUrl,
+import { CANVAS, canvasIs, canvasTask, openUnder, ownerWords, tasksFrame, tasksViewing, taskUrl,
   taskWords } from 'app/runs.js';
 import { $ } from 'app/helpers.js';
 import { notify } from 'app/notices.js';
@@ -34,8 +34,7 @@ function parentOpen() {
   if (!up) return;
   var rel = up.folder || '';
   if (!rel) { openUnder('task', up.id, ownerWords(up)); return; }
-  var there = tasksViewing() && !CANVAS.step
-    && String(CANVAS.at || '').split('?')[0] === taskUrl(rel);
+  var there = tasksViewing() && canvasIs(rel);
   if (!there) canvasTask(rel);
   chatIsWanted();
   if (narrow()) setPane('canvas');
@@ -105,7 +104,7 @@ function onNoteSent(m) {
     } : null });
   // The task's page, if it is the one on the canvas, lists it now.
   if (up && up.folder && tasksViewing()
-      && String(CANVAS.at || '').split('?')[0] === taskUrl(up.folder)) {
+      && canvasIs(up.folder)) {
     var frame = tasksFrame();
     if (frame) frameLoad(frame, CANVAS.at);
   }

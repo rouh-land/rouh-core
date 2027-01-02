@@ -88,7 +88,10 @@ def hold(a) -> int:
                 j["path"].append({"pressed": hit, "at": [x, y], "looking_for": c.get("for", ""), "guess": bool(c.get("guess"))})
                 return f"pressed: {hit or 'nothing'}\n{shot()}"
             if do == "type":
-                page.keyboard.press("ControlOrMeta+a")
+                # A field is filled anew; words on a page that is typed on (contenteditable) are added to.
+                if not any(
+                        f.evaluate("() => !!(document.activeElement && document.activeElement.isContentEditable)") for f in page.frames):
+                    page.keyboard.press("ControlOrMeta+a")
                 page.keyboard.type(c["words"])
                 j["path"].append({"typed": c["words"]})
                 return shot()

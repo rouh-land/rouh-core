@@ -168,7 +168,7 @@ def _asking_panel(question, notes, line: str, form: str, href: str, keep: str,
     elif notes is not None:
         asked = f'<div class="odoc owait-said">{docview.markdown_html(notes.markdown)}</div>'
     else:
-        asked = (f"{w('<p class="owait-none">This task is marked Waiting, and its AGENTS.md does ')}"
+        asked = (f"{w('<p class="owait-none">This task is marked Waiting, and its notes do ')}"
                  'not say what it is waiting for.</p>')
     if done:
         head, pill = "An optional question", "Done"
@@ -185,10 +185,10 @@ def _asking_panel(question, notes, line: str, form: str, href: str, keep: str,
                 f"{w("Rouh hands it to a job, which writes your answer into the task's notes ")}"
                 f"{w("and carries the task on from here.")}")
         lead = "When you answer"
-    read = "Read it in AGENTS.md" if notes else w("Read the task's AGENTS.md")
+    read = "Read it in the notes" if notes else w("Read the task's notes")
     return (f'<details class="owait{" is-done" if done else ""}" id="owait"'
             f' aria-labelledby="owaitHead"{keep}{" hidden" if hidden else ""}>'
-            + _decision_top(head, pill, line or "Its AGENTS.md does not say what it is "
+            + _decision_top(head, pill, line or "Its notes do not say what it is "
                                                  "waiting for.")
             + f'<p class="owait-now">{now}</p>'
             f'<div class="owait-ask">{asked}</div>'
@@ -304,7 +304,7 @@ def _answered_panel(answered, line: str, form: str, href: str, keep: str,
               'Answer again</button>')]
     if chat:
         links.append(f'<a class="owait-notes" href="{chat}">Open the chat</a>')
-    links.append(f'<a class="owait-notes" href="{href}{w('">Read the task\'s AGENTS.md</a>')}')
+    links.append(f'<a class="owait-notes" href="{href}{w('">Read the task\'s notes</a>')}')
     links.append(_dismiss(True))
     return (f'<details class="owait is-answered{" is-done" if done else ""}" id="owait"'
             f' aria-labelledby="owaitHead"{keep}{" hidden" if hidden else ""}>'

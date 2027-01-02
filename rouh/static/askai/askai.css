@@ -429,7 +429,7 @@ html.askai-editing.askai-over-text, html.askai-editing.askai-over-text *{ cursor
 #askai-type-said{
   position:fixed; z-index:2147483003; bottom:16px; left:50%; transform:translateX(-50%);
   display:none; align-items:center; gap:10px; padding:8px 8px 8px 14px; border-radius:999px;
-  background:#12161c; color:#e7ecf3; border:1px solid #2f3742; max-width:min(560px, calc(100vw - 32px));
+  background:#0f1945; color:#eef1fb; border:1px solid #3a4788; max-width:min(560px, calc(100vw - 32px));
   box-shadow:0 8px 24px rgba(0,0,0,.45); font:13px/1.35 var(--askai-sans);
 }
 #askai-type-said.on{ display:flex }
@@ -437,9 +437,9 @@ html.askai-editing.askai-over-text, html.askai-editing.askai-over-text *{ cursor
 #askai-type-said.bad .w{ color:#ffb4bf }
 #askai-type-said button{
   flex:none; font:600 12px/1 var(--askai-sans); padding:6px 10px; border-radius:999px;
-  cursor:pointer; border:1px solid #2f3742; background:#1b212c; color:#e7ecf3;
+  cursor:pointer; border:1px solid #3a4788; background:#1a2660; color:#eef1fb;
 }
-#askai-type-said button:hover{ border-color:#5ec2ff }
+#askai-type-said button:hover{ border-color:#a8c4ff }
 /* Above Edit's own line at the bottom, while Edit is on. */
 html.askai-picking #askai-type-said{ bottom:62px }
 .askai-picked{ outline:2px dashed #5ec2ff !important; outline-offset:3px !important }
@@ -734,3 +734,11 @@ html.askai-cm-on body.askai-open #askai-panel{ right:calc(var(--askai-w) + 14px)
 #askai-reqs .rq-head:hover .rq-t, #askai-reqs .rq-cancel:hover, #askai-reqs .rq-btn:hover{ color:#fff }
 #askai-reqs .rq-cancel:hover, #askai-reqs .rq-btn:hover{ border-color:var(--askai-muted) }
 #askai-reqs .rq-primary:hover{ background:var(--askai-primary-hover) }
+
+/* Typing straight on the page (`typing.js`): no box round it and no bar, only the caret where the press was. */
+.askai-free{ outline:none !important; cursor:text; caret-color:#3b82f6 }
+.askai-free :is(h2,h3,p,li):empty::before{ content:"\200b" }
+:root[data-look="standard"] h1:is(:empty, :has(> br:only-child:last-child))::before{
+  content:"Name this page"; opacity:.62; float:left; height:0; pointer-events:none }
+:root[data-look="standard"] h1:is(:empty, :has(> br:only-child)) + p:is(:empty, :has(> br:only-child)):last-child::before{
+  content:"Write here"; opacity:.62; float:left; height:0; pointer-events:none }

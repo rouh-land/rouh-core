@@ -83,7 +83,7 @@ def _archive_section(subs: list[dict], whole: bool = False, rel: str = "", perso
             f'</details>')
 
 
-def _task_files_section(ident: str) -> str:
+def _task_files_section(ident: str, beside: str = "", many: int = 0) -> str:
     """The files uploaded to a task or a subtask from its own page.
 
     Petar, 15 October 2026 (fr_f79f49b86538): "when I open a task, please put
@@ -93,13 +93,15 @@ def _task_files_section(ident: str) -> str:
     told to its chats (`files_block`). Drawn hidden while there are none, so
     `taskpage.js` has somewhere to put the first one the moment it lands; the
     cross that takes one off is drawn by it too, only when Rouh frames the
-    page.
+    page. ``beside`` is the lines of the files in its folder, ``many`` of them,
+    where the two are one list (Content, `_inside`).
     """
     held = task_files(ident)
     rows = "".join(_file_row(one) for one in held)
-    return (f'<section class="oset ofiles" id="tkFilesSet"{"" if held else " hidden"}>'
-            f'<h2 class="divider">Files<span class="c" id="tkFileCount">{len(held)}</span></h2>'
-            f'<div class="rows" id="tkFileRows">{rows}</div></section>')
+    return (f'<section class="oset ofiles" id="tkFilesSet"{"" if held or many else " hidden"}>'
+            f'<h2 class="divider">Files<span class="c" id="tkFileCount" data-beside="{many}">{len(held) + many}</span></h2>'
+            f'<div class="rows" id="tkFileRows">{rows}</div>'
+            f'{f"<div class=rows>{beside}</div>" if beside else ""}</section>')
 
 
 def _goal_row(store: objects.ObjectStore, ident: str, rel: str) -> str:

@@ -75,7 +75,17 @@ def _count_words(counts: dict[str, int]) -> str:
 
 def _holds_words(counts: dict[str, int]) -> str:
     """"1 page · 2 .md · 1 folder": what one subtask holds, on its line."""
+    from . import content
+
     said = []
+    if content.on():
+        # A page is a page; what Rouh keeps for itself is nobody's count (`rouh/content_page.py`).
+        counts = {**counts, "md": 0}
+        # One page is what an item is: it is said only beside something else.
+        if counts.get("page") == 1:
+            if not any(many for kind, many in counts.items() if kind != "page"):
+                return ""
+            counts["page"] = 0
     for kind in ("subtask", "page", "chat", "run", "card", "md", "file", "folder"):
         many = counts.get(kind) or 0
         if many:

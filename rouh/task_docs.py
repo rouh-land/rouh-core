@@ -114,7 +114,7 @@ def section(person, root, rel: str) -> str:
     the press to. While this gene is off and Attach to a meeting is on (`rouh/meeting_attach.py`),
     the section is still drawn, its lines with only the document and Attach to a meeting, because
     that is the one place a task's documents are listed."""
-    from . import doc_on_page, meeting_attach, rehearse
+    from . import content, doc_on_page, meeting_attach, rehearse
 
     if person is None or not rel:
         return ""
@@ -154,8 +154,11 @@ def section(person, root, rel: str) -> str:
             '<button type="button" class="obtn odoc-add-go">Add</button>'
             '<p class="odoc-add-said" role="status" hidden></p></div>') if adding else ""
     count = f'<span class="c">{many}</span>' if many else ""
+    if form and not docs and content.on():   # nothing here yet: one quiet line that opens
+        return (f'<section class="oset odocs" id="tkDocs" aria-label="Google documents"><details class="odoc-fold">'
+                f'<summary>Add a Google document</summary>{form}</details><h2 class="divider" hidden>Google documents</h2><div class="rows"></div></section>')
     return (f'<section class="oset odocs" id="tkDocs" aria-label="Documents"><h2 class="divider">'
-            f'Documents{count}</h2><div class="rows">{"".join(rows)}</div>{form}'
+            f'{"Google documents" if content.on() else "Documents"}{count}</h2><div class="rows">{"".join(rows)}</div>{form}'
             f'</section>')
 
 

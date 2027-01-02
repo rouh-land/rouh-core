@@ -13,7 +13,7 @@ import { stopPlayback } from 'app/playback.js';
 import { endTurnOnScreen, wipeTranscript } from 'app/transcript.js';
 import { CARDVIEW, cardViewing, clearTheCards, standingDown, WORKSPACE_ROUTE } from 'app/cards.js';
 import { JOBVIEW, jobViewing, taskRecs, webOpen, webViewing } from 'app/tasks.js';
-import { BRIEF, briefOpen, briefViewing, CANVAS, canvasDoc, controlOpen, controlViewing, CRUMB_HOME,
+import { BRIEF, briefOpen, briefViewing, CANVAS, canvasDoc, canvasIs, controlOpen, controlViewing, CRUMB_HOME,
   WORK, workOpen, workViewing, DECIDE, decisionsOpen, decisionsViewing, ACTS, actionsOpen, actionsViewing, HOLD, handholdingAddress, handholdingOpen, handholdingViewing, receiptsOpen, appsAddress, appsOpen, appsViewing,
   receiptsViewing, homeOpen, homeViewing, musicOpen, musicViewing, dreamOpen, dreamViewing, notionOpen, notionViewing, ideasAddress, ideasOpen, ideasViewing, greetingsAddress, greetingsOpen, greetingsViewing, travelAddress, travelOpen, travelViewing, rmlAddress, rmlOpen, rmlViewing, APPROVALS, approvalsOpen, approvalsViewing, SOURCES, sourcesOpen, sourcesViewing, LIVE, liveOpen, liveViewing, THOUGHTS, thoughtsOpen, thoughtsViewing,
   NOTIFS, notificationsOpen, notificationsViewing,
@@ -1081,6 +1081,11 @@ function facePlace() {
   if (kind === 'task' && CANVAS.task) {
     var task = faceTask(CANVAS.task);
     if (!CANVAS.step) return task;
+    // A page of an item by its own name, and the item's page that is called what the item is, as the item.
+    if (!/^\d+(-\d+)*\./.test(CANVAS.step.split('/').pop() || '')) {
+      if (!name || task.n === name || task.n.replace(/^\d+ /, '') === name) return task;
+      return { e: FACE_ICON.step, n: name, w: task.n, st: '', cc: task.cc };
+    }
     var row = crumbStepRow();
     var num = row ? String(row.number || '') : CANVAS.step.split('/').pop().split('.')[0];
     var title = (row && row.title) || name;
@@ -2170,7 +2175,7 @@ function addrAsk() {
   // page the person is reading stays where they are in it (Petar, 21 December 2026: pressing again
   // "must never ... make the screen jump").
   if ((want.kind === 'task' || want.kind === 'project') && !want.hash && !want.chat && tasksViewing()
-      && CANVAS.at === taskUrl(want.id)) {
+      && canvasIs(want.id)) {
     if (S.switching) chatStays(addrStripNow());
     ADDR.wanted = null;
     ADDR.asked = false;

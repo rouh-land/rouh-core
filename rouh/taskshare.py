@@ -70,7 +70,7 @@ from urllib.parse import quote, urlencode
 
 from django.core import signing
 
-from . import docview, objectindex, pages
+from . import content, docview, objectindex, pages
 from .wording import w
 
 log = logging.getLogger("rouh.taskshare")
@@ -266,7 +266,10 @@ def _inside(top: str, rel: str) -> str | None:
 
 def _notes(held: dict, page: str) -> list[str]:
     """A level's notes a reader may open: its `.md`, less its instructions."""
-    return [n for n in held["md"] if not objectindex.instructions_file(n) and n != page]
+    # Where there is Content, a document that has become a page is that page (`content_page.follow`).
+    pages_too = {n.lower() for n in held["pages"]} if content.on() else set()
+    return [n for n in held["md"] if not objectindex.instructions_file(n) and n != page
+            and n[:-3].lower() + ".html" not in pages_too]
 
 
 def _subtask_lines(root, subs: list[dict], top: str, base: str) -> list[dict]:

@@ -1424,8 +1424,9 @@ async def reader_type(request: HttpRequest, kind: str, token: str):
     if reader is None or not reader.can_edit:
         return refuse("That page is not shared with you.", 404)
     try:
-        done = await asyncio.to_thread(askai.type_text, config.assistant_repo, reader.who,
-                                       reader.rel, body_of(request), reader.org_id)
+        from .views import typed_into
+
+        done = await typed_into(reader.who, reader.rel, body_of(request), reader.org_id)
     except (askai.EditRefused, askai.Unavailable) as exc:
         return refuse(str(exc), 409)
     return answer(done, headers=NO_STORE)

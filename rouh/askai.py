@@ -378,9 +378,16 @@ def page_version(source: str) -> str:
     return hashlib.sha256(source.encode("utf-8", "surrogateescape")).hexdigest()[:16]
 
 
-def _version_of(root, rel: str) -> str:
+def _version_of(root, rel: str, keep: bool = False) -> str:
+    """`keep` is a page that can be typed on, whose text is remembered a while to put what was typed in its
+    own place when the page has changed by then (`page_typing.opened`)."""
     try:
-        return page_version(read_source(resolve(root, rel)))
+        source = read_source(resolve(root, rel))
+        if keep:
+            from . import page_typing
+
+            return page_typing.opened(source)
+        return page_version(source)
     except (Unavailable, EditRefused, OSError):
         return ""
 
@@ -449,11 +456,15 @@ def drawer_head(root, rel: str, hosted: bool = False, model: str = "", *,
         return b""
     can_edit = bool(hosted) if can_edit is None else bool(can_edit)
     crumb = crumb_for(root, rel) if shown_as is None else {}
-    said = (f"<script>window.ASKAI_DOC = {script_json(rel if shown_as is None else shown_as)};"
+    from . import content
+
+    free = can_edit and content.on()
+    version = _version_of(root, rel, keep=free) if can_edit else ""
+    said = (f"<script>window.ASKAI_FREE = {script_json(free)};window.ASKAI_DOC = {script_json(rel if shown_as is None else shown_as)};"
             f"window.ASKAI_CRUMB = {script_json(crumb)};"
             f"window.ASKAI_HOSTED = {script_json(bool(hosted))};"
             f"window.ASKAI_CAN_EDIT = {script_json(can_edit)};"
-            f"window.ASKAI_VERSION = {script_json(_version_of(root, rel) if can_edit else '')};"
+            f"window.ASKAI_VERSION = {script_json(version)};"
             f"window.ASKAI_OPEN = {script_json(max(0, int(open_thread or 0)))};"
             f"window.ASKAI_SCROLL = {script_json(max(0, int(scroll or 0)))};"
             f"window.ASKAI_MODEL = {script_json(model_name(model))};"
@@ -461,7 +472,9 @@ def drawer_head(root, rel: str, hosted: bool = False, model: str = "", *,
             f"window.ASKAI_HISTORY = {script_json(bool(history))};"
             f"window.ASKAI_VIEWING = {script_json(viewing or None)};</script>\n")
     marker = said.encode("utf-8", "surrogateescape")
+    typing = asset_url("typing.js") if free else None
     tags = (f'<link rel="stylesheet" href="{html.escape(css, quote=True)}">\n'
+            + (f'<script src="{html.escape(typing, quote=True)}" defer></script>\n' if typing else "") +
             f'<script src="{html.escape(js, quote=True)}" defer></script>\n'
             ).encode("utf-8", "surrogateescape")
     if highlights and viewing is None:
@@ -1248,6 +1261,12 @@ def resolve(root, doc: str) -> Path:
         found = pages.check(root, asked, asked)
     except pages.Refused as exc:
         raise Unavailable(str(exc)) from None
+    if found.suffix.lower() == ".html" and not found.is_file():
+        # A document nobody has opened as a page yet is one all the same (`rouh/content_page.py`).
+        from . import content, content_page
+
+        if content.on():
+            content_page.follow(root, asked)
     if found.suffix.lower() != ".html" or not found.is_file():
         raise Unavailable("That is not a page in the workspace.")
     return found

@@ -1319,6 +1319,12 @@ function pillPlace() {
   if (box && !box.hidden && box.getAttribute('data-mode') === 'stack' && panel && !panel.hidden) {
     under = panel.getBoundingClientRect().bottom;
   }
+  // On a phone an item's tools are where the tag would be, and "Not saved yet" among them: below them.
+  var tools = $('pageTools');
+  if (!under && tools && tools.querySelector('.pt-inside') && window.innerWidth <= 640) {
+    var line = $('pageBeside');
+    under = (line && !line.hidden ? line : tools).getBoundingClientRect().bottom;
+  }
   var tag = $('offTag');
   if (tag) tag.style.top = under > 0 ? Math.round(under + 8) + 'px' : '';
 }

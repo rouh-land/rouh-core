@@ -25,7 +25,7 @@ import { ASK, askDelete, askFromPage, briefClose, briefViewing, BROWSE_ROOT, bro
   watchClose, watchViewing,
   browserZone, CANVAS, canvasLoad, canvasStep, clockPost, controlClose, controlViewing, copyText,
   drawCrumb, goalsClose, goalsTake, goalsViewing, locFind, locPermission, memoryClose, memoryViewing,
-  moveOpen, moveSend, askTaskName, oneClose, oneViewing, pageUrl, projectsClose, projectsViewing, remindersClose,
+  moveOpen, moveSend, pageHead, pageNamed, pageSaved, pageWaits, askToFrameSay, askTaskName, oneClose, oneViewing, pageUrl, projectsClose, projectsViewing, remindersClose,
   remindersViewing, runsClose, runsViewing, settingsClose, settingsViewing, sharePanelOpen,
   SHARES, sharesClose, synapseClose, synapseViewing, TASK_PREFIX, TASKS, TASKS_VIEW, tasksClose,
   tasksFrame, tasksUp, tasksViewing } from 'app/runs.js';
@@ -3711,6 +3711,7 @@ function frameSays(words) {
 var frameSerial = 0;
 
 function frameWrite(frame, html) {
+  typedGo(frame);
   var parent = frame.parentNode, next = frame.nextSibling;
   frameSerial += 1;
   frame.name = 'rouh-frame-' + frameSerial;
@@ -3747,7 +3748,7 @@ function browserOfflineSay() {
  * @param {HTMLIFrameElement} frame
  * @param {string} href
  * @returns {Promise<{ok: boolean, status?: number, text?: string, title?: string,
- *                    landed?: string, page?: string, why?: string}>}
+ *                    landed?: string, page?: string, content?: string, why?: string}>}
  */
 function frameLoad(frame, href) {
   var u = frameAddress(href, frame === tasksFrame());
@@ -3763,7 +3764,7 @@ function frameLoad(frame, href) {
     // and only if it is not the same, in its place (`PAGES`).
     var shown = frameShow(frame, u, kept);
     fresh.then(function (got) {
-      if (frame.rouhLoad !== mine || !got.ok || got.text === kept.text) return;
+      if (frame.rouhLoad !== mine || !got.ok || got.text === kept.text || TYPED.has(frame)) return;
       frameShow(frame, u, got);
     });
     return Promise.resolve(shown);
@@ -3786,7 +3787,7 @@ function frameLoad(frame, href) {
    again. Only the canvas's own pages, by their whole address; a page opened at a comment or an old
    version is read fresh every time. */
 var PAGES = {
-  /** @type {Record<string, {ok: boolean, status: number, text: string, landed?: string, page?: string, why?: string}>} */
+  /** @type {Record<string, {ok: boolean, status: number, text: string, landed?: string, page?: string, content?: string, why?: string}>} */
   kept: {},
   /** @type {string[]} */
   order: [],
@@ -3832,14 +3833,15 @@ function pageRead(u, key, later) {
       // A page asked for by its clean address (`.../how-it-is-made`) is the file the server
       // says it is (`pages.clean_file`): its comments, Ask AI and settings are that file's.
       var page = r.headers.get('X-Rouh-Page') || '';
+      var content = r.headers.get('X-Rouh-Content') || '';
       return r.text().then(function (text) {
-        return { ok: r.ok, status: r.status, text: text, landed: landed, page: page };
+        return { ok: r.ok, status: r.status, text: text, landed: landed, page: page, content: content };
       });
     })
     .catch(function (err) {
       return { ok: false, status: 0, text: '', why: String(err && err.message || err) };
     })
-    .then(function (/** @type {{ok: boolean, status: number, text: string, landed?: string, page?: string, why?: string}} */ got) {
+    .then(function (/** @type {{ok: boolean, status: number, text: string, landed?: string, page?: string, content?: string, why?: string}} */ got) {
       if (key) {
         delete PAGES.going[key];
         if (got.ok && got.text.length <= PAGE_KEEP_MOST) {
@@ -3872,7 +3874,7 @@ function pageAhead(url, quiet) {
 }
 
 /** What a reading of a page became, put into the frame. @param {HTMLIFrameElement} frame @param {URL} u
-    @param {{ok: boolean, status: number, text: string, landed?: string, page?: string, why?: string}} got */
+    @param {{ok: boolean, status: number, text: string, landed?: string, page?: string, content?: string, why?: string}} got */
 function frameShow(frame, u, got) {
   if (got.ok) {
     frameWrite(frame, got.text);
@@ -3898,7 +3900,7 @@ function frameShow(frame, u, got) {
     frameWrite(frame, frameSays('That page could not be read: the server said ' + got.status + '.'));
   else frameWrite(frame, frameSays('That page could not be read: ' + (got.why || 'no answer')));
   return { ok: got.ok, status: got.status, landed: got.landed || '', why: got.why || '',
-           page: got.ok ? got.page || '' : '',
+           page: got.ok ? got.page || '' : '', content: got.ok ? got.content || '' : '',
            title: got.ok ? frameTitle(got.text) : '' };
 }
 
@@ -4173,6 +4175,81 @@ function askRelay(frame, m) {
     else { askSay(frame, m.id, { part: 'open', status: 502 }); askSay(frame, m.id, { part: 'end' }); }
   });
 }
+
+/* ---------- what is being typed on a page ----------
+
+   No edit may be lost. What somebody typed is held here, and in this browser, from a moment after the key until
+   the page says it is in its file (`rouh/static/askai/typing.js`). A page that goes away first, by a press
+   on another or with the whole window, has it sent from here, and the server does one save once however often it
+   comes (`rouh/page_typing.py`). */
+/** @type {Map<HTMLIFrameElement, {at: string, body: string}>} */
+var TYPED = new Map();
+var TYPED_KEY = 'rouh-typed:';
+
+/** @param {HTMLIFrameElement} frame @param {any} m */
+function typedHold(frame, m) {
+  var at = frame.rouhAt || '', body = typeof m.body === 'string' ? m.body : '';
+  if (at.indexOf(WORKSPACE_ROUTE) !== 0) return;
+  if (body) TYPED.set(frame, { at: at, body: body }); else TYPED.delete(frame);
+  typedForget(at);
+  if (frame === tasksFrame()) pageSaved(!body && !m.lost);
+  // A frame taken off the screen altogether says nothing more.
+  if (body) setTimeout(function () { if (!frame.isConnected) typedGo(frame); }, 1500);
+  try {
+    if (body) localStorage.setItem(TYPED_KEY + at, body); else localStorage.removeItem(TYPED_KEY + at);
+  } catch (err) {}
+}
+
+/** The copies of a page kept to be shown at once are from before the typing. @param {string} at */
+function typedForget(at) {
+  for (var key in PAGES.kept) {
+    var one = PAGES.kept[key];
+    if (key.indexOf(at) === 0 || one.landed === at || one.page === at) delete PAGES.kept[key];
+  }
+}
+
+/** A frame is about to show something else: what was typed in it and is not in the file yet goes now.
+    @param {HTMLIFrameElement} frame */
+function typedGo(frame) {
+  var held = TYPED && TYPED.get(frame);
+  if (!held) return;
+  TYPED.delete(frame);
+  typedSend(held.at, held.body, 0);
+}
+
+/** @param {string} at @param {string} body @param {number} tries */
+function typedSend(at, body, tries) {
+  var doc;
+  try { doc = decodeURIComponent(at.slice(WORKSPACE_ROUTE.length)); } catch (err) { return; }
+  var again = function () {
+    if (tries < 30) setTimeout(function () { typedSend(at, body, tries + 1); }, Math.min(30000, 2000 * (tries + 1)));
+  };
+  fetch(ASK_ROUTE + 'type?doc=' + encodeURIComponent(doc), {
+    method: 'POST', credentials: 'same-origin', keepalive: body.length < 60000,
+    headers: { 'Content-Type': 'application/json' }, body: askBody(body, doc)
+  }).then(function (r) {
+    if (r.status >= 500 || r.status === 401) { again(); return; }
+    try { if (localStorage.getItem(TYPED_KEY + at) === body) localStorage.removeItem(TYPED_KEY + at); } catch (err) {}
+    typedForget(at);
+    if (!r.ok) notify('The last words you typed on that page could not be saved.', { tone: 'error' });
+  }).catch(again);
+}
+
+// Left from a window that closed before its last words were in.
+setTimeout(function () {
+  try {
+    for (var i = localStorage.length - 1; i >= 0; i--) {
+      var key = localStorage.key(i) || '';
+      if (key.indexOf(TYPED_KEY) !== 0) continue;
+      var at = key.slice(TYPED_KEY.length), held = localStorage.getItem(key) || '', open = false;
+      TYPED.forEach(function (one) { if (one.at === at) open = true; });
+      if (held && !open) typedSend(at, held, 0);
+    }
+  } catch (err) {}
+}, 1500);
+window.addEventListener('pagehide', function () {
+  TYPED.forEach(function (one) { typedSend(one.at, one.body, 30); });
+});
 
 /* ---------- a page's own settings ----------
 
@@ -4842,6 +4919,53 @@ function taskChatAct(frame, m, folder) {
   });
 }
 
+/* A page of an item, from what is inside it (`rouh/content_page.py`, `act`): a new one, which opens to
+   be written on; the one that opens first; a working note among the pages; and one deleted, which Undo
+   puts back. */
+/** @param {HTMLIFrameElement} frame @param {any} m @param {string} folder */
+function itemPageAct(frame, m, folder) {
+  var does = { new_page: 'new', main: 'main', show_page: 'show', drop_page: 'drop' }[m.act];
+  var again = function () {
+    if (tasksFrame() === frame && taskPageFolder() === folder) frameLoad(frame, CANVAS.at);
+  };
+  clockPost(FILING, { action: 'item_page', folder: folder, do: does, item: String(m.item || '') })
+    .then(function (answer) {
+      var out = answer.out || {};
+      if (!answer.ok || !out.ok) {
+        projectSay(frame, m.id, { ok: false, error: out.error || 'That was not done.' });
+        return;
+      }
+      projectSay(frame, m.id, { ok: true });
+      if (does === 'new') { canvasLoad(String(out.url || '')); return; }
+      again();
+      if (does !== 'drop') return;
+      notify('Deleted ' + (String(m.title || '').slice(0, 90) || 'the page') + '.', { action: {
+        label: 'Undo',
+        run: function () {
+          clockPost(FILING, { action: 'item_page', folder: folder, do: 'back', item: String(out.back || '') })
+            .then(function (back) {
+              if (!back.ok || !(back.out || {}).ok) notify((back.out || {}).error || 'It could not be put back.');
+              again();
+            });
+        }
+      } });
+    }).catch(function () {
+      projectSay(frame, m.id, { ok: false, error: 'Rouh could not be reached. Try again in a moment.' });
+    });
+}
+
+/* New: an item with an empty page, opened to be written on (`content_page.new_item`). `off` is called on a
+   Rouh that has no Content. */
+/** @param {(() => void)=} off */
+function itemNew(off) {
+  clockPost(FILING, { action: 'new_item' }).then(function (answer) {
+    var out = answer.out || {};
+    if (out.ok && out.url) { canvasLoad(String(out.url)); canvasIsWanted(); return; }
+    if (out.off && off) { off(); return; }
+    notify(out.error || 'Nothing new could be made just now.', { tone: 'error' });
+  }).catch(function () { notify('Rouh could not be reached. Try again in a moment.', { tone: 'error' }); });
+}
+
 function taskPageAct(frame, m) {
   // A task's or a step's icon, from the icon picker in the task browser or on
   // a task's page (`taskicon.js`), named by the task's id as every change the
@@ -4859,6 +4983,10 @@ function taskPageAct(frame, m) {
   // Delete, from the three dots at the end of a task's line in the task
   // browser (`rowMenu` in taskbrowser.js): Rouh's own dialog, which says what
   // goes with it before anything goes, and the browser loaded again after.
+  if (frame === tasksFrame() && CANVAS.at === BROWSE_ROOT && m.act === 'new_item') {
+    itemNew();
+    return;
+  }
   if (frame === tasksFrame() && CANVAS.at === BROWSE_ROOT && m.act === 'delete') {
     if (typeof m.task !== 'string' || !m.task) {
       projectSay(frame, m.id, { ok: false, error: 'Rouh will not change that task from here.' });
@@ -4873,7 +5001,7 @@ function taskPageAct(frame, m) {
           'drop_file', 'mine', 'not_mine', 'rouhs', 'status', 'pdf', 'cards', 'slack_unlink',
           'slack_remove', 'check_sources', 'doc_changes', 'doc_names', 'doc_on_page', 'doc_add',
           'doc_comments', 'doc_comments_apply', 'deck_rehearse', 'deck_picture', 'deck_rehearsed', 'doc_attach',
-          'retitle', 'to_send', 'open_item', 'task_time', 'live', 'link', 'room'].indexOf(m.act) === -1) {
+          'retitle', 'new_page', 'main', 'show_page', 'drop_page', 'to_send', 'open_item', 'task_time', 'live', 'link', 'room'].indexOf(m.act) === -1) {
     projectSay(frame, m.id, { ok: false, error: 'Rouh will not change that task from here.' });
     return;
   }
@@ -4959,6 +5087,10 @@ function taskPageAct(frame, m) {
         if (got.ok && got.j.url) { goToAddress(got.j.url); }
       })
       .catch(function () { projectSay(frame, m.id, { ok: false, error: 'Rouh could not be reached.' }); });
+    return;
+  }
+  if (['new_page', 'main', 'show_page', 'drop_page'].indexOf(m.act) !== -1) {
+    itemPageAct(frame, m, folder);
     return;
   }
   if (m.act === 'retitle') {
@@ -5782,7 +5914,8 @@ window.addEventListener('message', function (e) {
              && m.type !== 'rouh-page-task' && m.type !== 'rouh-page-feedback'
              && m.type !== 'rouh-page-decision' && m.type !== 'rouh-page-height'
              && m.type !== 'rouh-page-state' && m.type !== 'rouh-page-folder'
-             && m.type !== 'rouh-page-work' && m.type !== 'rouh-page-place')) return;
+             && m.type !== 'rouh-page-typed' && m.type !== 'rouh-page-named' && m.type !== 'rouh-page-waits'
+             && m.type !== 'rouh-page-head' && m.type !== 'rouh-page-work' && m.type !== 'rouh-page-place')) return;
   var frame = frameOf(e.source);
   if (!frame) return;
   if (m.type === 'rouh-page-height') {
@@ -5841,6 +5974,24 @@ window.addEventListener('message', function (e) {
   // not in the page (`askHost` below).
   if (m.type === 'rouh-askai') {
     askFromPage(frame, m);
+    return;
+  }
+  if (m.type === 'rouh-page-named') {
+    // The name at the top of a page was typed: the bar, the line of pages and the switch say it too.
+    if (frame === tasksFrame()) pageNamed(String(m.name || '').replace(/\s+/g, ' ').trim().slice(0, 200));
+    return;
+  }
+  if (m.type === 'rouh-page-waits') {
+    // What was typed is not saved yet: said where Saved is said, and the page then says nothing over its words.
+    if (frame === tasksFrame() && pageWaits()) askToFrameSay({ what: 'waits' });
+    return;
+  }
+  if (m.type === 'rouh-page-head') {
+    if (frame === tasksFrame()) pageHead(m.shown === true, String(m.name || ''));
+    return;
+  }
+  if (m.type === 'rouh-page-typed') {
+    typedHold(frame, m);
     return;
   }
   if (m.type === 'rouh-page-file') {
@@ -7894,7 +8045,7 @@ document.addEventListener('keydown', function (e) {
   stopTheTurn();
 });
 
-export { newChatSaying, pageAhead, ANSWER_HELD, answerHeldGo, ASK_ROUTE, askSaid, browserOfflineSay, cardFiled, CARDS, cardsEarly, cardsUnpark, CARDS_UP,
+export { itemNew, newChatSaying, pageAhead, ANSWER_HELD, answerHeldGo, ASK_ROUTE, askSaid, browserOfflineSay, cardFiled, CARDS, cardsEarly, cardsUnpark, CARDS_UP,
   cardsAdriftSay, cardsSettle, cardsUncover, CARDVIEW, cardViewClose,
   cardViewing, cardWaysSay, clearTheCards, clockOf, composeKept, composeSaid, contactNoteSaid,
   contentOpen, drawnClose, drawnOpen, FILING, footnotes, frameLoad, goalMapTell, goalShown, goToAddress,

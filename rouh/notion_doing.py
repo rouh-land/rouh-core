@@ -3,7 +3,8 @@
 `rouh/notion_plan.py` holds the choices. Nothing here starts before their owner has seen `look`, which says in exact
 numbers what would be made, and pressed Start. Then each group, and each part of one with a choice of its own, is a run:
 
-- **copy**: one task in the project "From Notion", with the pages as Markdown files, their pictures and files, and a list;
+- **copy**: items in the project "From Notion" with the pages as normal pages (`rouh/notion_items.py`); on a Rouh without Content
+  one task there, with the pages as Markdown files, their pictures and files, and a list;
 - **app**: the same task, and a job in it that builds one app from the pages;
 - **task**: a task for each row of a table, each box that is not ticked and each page that has neither;
 - **people**: a contact in iCloud for each page with an address, a number or a birthday who is not there yet;
@@ -33,6 +34,7 @@ from types import SimpleNamespace
 from . import notion_import as ni
 from . import notion_plan as np
 from . import notion_store as store
+from . import content, notion_items
 from .wording import w as _w
 
 log = logging.getLogger("rouh.notion")
@@ -177,6 +179,8 @@ def _entries(all_: np.Titles, rows: list, want: str, who) -> tuple[list[dict], d
     if want in ("copy", "app"):
         out = [{"k": str(r.n), "row": r} for r in rows if r.kind in (*ni.PAGE_KINDS, "image", "file")]
         counts["big"] = sum(1 for r in rows if r.kind in ("image", "file") and r.size > BIG)
+        if want == "copy":
+            counts["items"] = notion_items.items_in(all_, out)
         return out, counts
     parents = {r.up for r in all_.rows.values()}
     skipped = 0
@@ -213,6 +217,10 @@ def _said_before(name: str, want: str, c: dict) -> tuple[str, str]:
     if want in ("copy", "app"):
         what = _and(_n(c["pages"], "page") if c["pages"] else "", _n(c["pictures"], "picture") if c["pictures"] else "", _n(c["files"], "file") if c["files"] else "")
         one = sum(c[k] for k in ("pages", "pictures", "files")) == 1
+        if want == "copy" and content.on():
+            made = c.get("items") or 1
+            left = f"{_n(c['big'], 'file is', 'files are')} bigger than 25 MB and {'stays' if c['big'] == 1 else 'stay'} only here." if c["big"] else ""
+            return f"{what} {'is' if one else 'are'} copied into {_n(made, 'new item')} in the project From Notion, each page as a page you can type on.", left
         said = f"{what} {'is' if one else 'are'}{_w(" copied into one new task, “")}{name} from Notion”" + (", and Rouh builds an app from them." if want == "app" else ".")
         return said, f"{_n(c['big'], 'file is', 'files are')} bigger than 25 MB and {'stays' if c['big'] == 1 else 'stay'} only here." if c["big"] else ""
     if not c["makes"]:
@@ -334,7 +342,14 @@ def said(imp, run, kept) -> dict:
     n, task = len(made.get("things") or []), made.get("task") or {}
     out = {"id": run.pk, "want": want, "state": run.state, "done": run.done, "total": run.total, "error": run.error, "title": "", "said": "", "note": "", "link": "", "link_name": "", "undo": ""}
     history = " What was in it is then only in Rouh’s backups."
-    if want in ("copy", "app"):
+    if want == "copy" and not task and content.on():
+        out["said"] = f"{_n(c.get('pages', 0), 'page')} {'is' if c.get('pages') == 1 else 'are'} in {_n(n, 'item')}, in the project From Notion."
+        out["undo"] = f"{_n(n, 'item is', 'items are')} deleted, with everything added to {'it' if n == 1 else 'them'} since.{history}"
+        if c.get("big"):
+            out["note"] = f"{_n(c['big'], 'file')} bigger than 25 MB stayed only here."
+        if n and (number := (made["things"][0][2] or 0)):
+            out["link"], out["link_name"] = f"/task/{number}", "Open it" if n == 1 else "Open the first one"
+    elif want in ("copy", "app"):
         name = made.get("name") or _w("the task")
         out["undo"] = f"{_w("The task “")}{name}” is deleted, with the copies and everything added to it since.{history}"
         out["said"] = f"{_n(c.get('pages', 0), 'page')} {'is' if c.get('pages') == 1 else 'are'}{_w(" in the task “")}{name}”."
@@ -484,7 +499,9 @@ def _do(imp, run, mine, who) -> None:
     name = np.name_of(imp, run.topic)
     counts["known"] = run.counts.get("known", 0)
     go.keep(total=len(entries), counts=counts)
-    if run.want in ("copy", "app"):
+    if run.want == "copy" and content.on() and not go.made.get("task"):
+        notion_items.copy(go, all_, entries, name)
+    elif run.want in ("copy", "app"):
         _copy(go, all_, entries, counts, name)
         if run.want == "app":
             _build(go, name, who)
@@ -519,19 +536,19 @@ def _make(kind: str, title: str, owner: str) -> dict:
     return got["made"]
 
 
-def _make_once(go: _Going, k: str, title: str, project: str) -> dict:
+def _make_once(go: _Going, k: str, title: str, owner: str, under: str = "project", known: set[str] = frozenset()) -> dict:
     """A task for one thing, written down as it is begun: cut off between making it and keeping that it was made, the
     one that is there is taken instead of a second."""
     from . import owning
 
     if go.made.get("at") == k:
-        st, mine = owning.store(), {t[1] for t in go.things}
-        for kind, ident in reversed(st.children_of("project", project)):
+        st, mine = owning.store(), {t[1] for t in go.things} | known
+        for kind, ident in reversed(st.children_of(under, owner)):
             if kind == "task" and ident not in mine and (t := st.get_task(ident)) is not None and t.title == title and t.created_at >= go.run.made_at:
                 return {"id": t.id, "rel": t.folder, "number": t.number}
     go.made["at"] = k
     go.keep()
-    return _make("task", title, project)
+    return _make("task", title, owner)
 
 
 def _file(title: str, taken: set[str], ext: str) -> str:
@@ -614,7 +631,7 @@ def _write_down(go: _Going, rows: list, who) -> None:
             continue
         t = by.get(str(r.n)) or []
         ref = str(task.get("id") or (t[1] if t else ""))
-        number = task.get("number") or (t[2] if t and go.run.want == "task" else 0)
+        number = task.get("number") or (t[2] if t and go.run.want in ("task", "copy") else 0)
         lines.append((*go.marks[r.n], ref, f"/task/{number}" if number else ""))
     notion_marks.keep(who, go.run, lines)
 
@@ -631,7 +648,7 @@ def went(imp, who, rows: list, kept) -> dict[int, dict]:
             run, made = runs[r.ran]
             task = made.get("task") or {}
             mine = next((t for t in made.get("things") or [] if t[0].split(".")[0] == str(r.n)), None)
-            number = task.get("number") or (mine[2] if mine and run.want == "task" else 0)
+            number = task.get("number") or (mine[2] if mine and run.want in ("task", "copy") else 0)
             out[r.n] = {"went": run.want, "link": f"/task/{number}" if number else "", "at": run.made_at, "state": run.state, "before": False,
                         "known": run.want == "people" and run.state == "done" and mine is None and r.kind in ("page", "row")}
         elif r.past > 0:
@@ -750,7 +767,7 @@ def _build(go: _Going, name: str, who) -> None:
 
 
 def _tasks(go: _Going, all_: np.Titles, entries: list[dict], counts: dict, name: str, who) -> None:
-    from . import owning, saving, taskrecord
+    from . import content_page, owning, saving, taskrecord
 
     root, have = Path(owning._workspace()), {t[0] for t in go.things}
     project = _project() if entries else ""
@@ -762,8 +779,8 @@ def _tasks(go: _Going, all_: np.Titles, entries: list[dict], counts: dict, name:
         go.keep(done=i + 1)
         text = all_.linked(e["row"], e["text"], lambda pic, words, to: words).strip()
         if text:
-            at = root / made["rel"] / "the-page-in-notion.md"
-            at.write_text(f"# {e['title']}\n\n{text}\n", encoding="utf-8")
+            at = root / made["rel"] / ("index.html" if content.on() else "the-page-in-notion.md")
+            at.write_text(content_page.page_of(e["title"], text) if content.on() else f"# {e['title']}\n\n{text}\n", encoding="utf-8")
             _own(at, root)
         with contextlib.suppress(taskrecord.Refused):
             taskrecord.change(made["id"], status="in-progress" if e["on"] else "not-started", by="Import from Notion",
@@ -842,7 +859,7 @@ def _undo(imp, run, mine, who) -> None:
         go.made.pop("task")
         go.keep()
     for i, thing in enumerate(todo):
-        if run.want == "task":
+        if run.want in ("task", "copy"):
             _gone("task", thing[1])
         elif run.want == "people":
             row = hooks.contacts.store.by_href(who.user_id, who.org_id, thing[1])

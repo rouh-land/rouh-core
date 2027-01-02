@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 import mimetypes
 import os
@@ -35,7 +36,7 @@ from rouh import (addressing, artifacts, askai, attachments, comments, conversat
                   stopping, switches,
                   turnrecords,
                   uploads, usage, waiting)
-from rouh import midnight, rescuepage, restarts
+from rouh import content, content_page, midnight, rescuepage, restarts
 from rouh.ai_companies import COMPANIES
 from rouh.config import config, effort_for, luna_ready, model_name
 from rouh.version import BUILD, REVISION, VERSION, get_version
@@ -734,7 +735,7 @@ async def workspace_filing(request: HttpRequest):
 #: And a task renamed from the three dots on its line, whose name the rail and
 #: its chats carry. And a subtask dragged onto another task, promoted to a task or
 #: moved to a new task from its line (`rouh/moving.py`).
-MOVES_FOLDERS = ("move", "side", "delete", "archive", "relocate", "mine", "rename_task",
+MOVES_FOLDERS = ("new_item", "move", "side", "delete", "archive", "relocate", "mine", "rename_task",
                  "move_step")
 
 
@@ -2226,11 +2227,22 @@ async def workspace_page(request: HttpRequest, path: str = ""):
             return _page_response(_in_demo(body, pages.TYPES[".html"], lens, path), pages.TYPES[".html"])
         if path.startswith(objectindex.TASK_PREFIX):
             rel = path[len(objectindex.TASK_PREFIX):]
+            doc = request.GET.get("doc", "")
+            has_content = await asyncio.to_thread(content.on)
+            if doc == content_page.CONTENTS:
+                doc = ""
+            elif has_content and framed:
+                # An item opens on its page, and a document is one (`rouh/content_page.py`).
+                there = await asyncio.to_thread(content_page.opens, root, rel, doc)
+                if there:
+                    asked = request.GET.copy()
+                    asked.pop("doc", None)
+                    return HttpResponseRedirect(pages.url_for(there) + "?" + asked.urlencode())
             # Whose scheduled steps a goal's own page reads (`goals.listing`).
             person = await sync_to_async(who)(request)
             try:
                 body = await asyncio.to_thread(objectindex.task_page, root, rel, raw, at,
-                                               request.GET.get("doc", ""), names, person)
+                                               doc, names, person)
             except pages.Missing:
                 # The task moved - often during this very request, which is
                 # what files a task made a moment ago - so the page is
@@ -2242,13 +2254,20 @@ async def workspace_page(request: HttpRequest, path: str = ""):
                 query = request.META.get("QUERY_STRING", "")
                 return HttpResponseRedirect(pages.url_for(objectindex.TASK_PREFIX + now)
                                             + "/" + ("?" + query if query else ""))
-            body = await sync_to_async(midnight.framed)(request, body, pages.TYPES[".html"])
-            return _page_response(_in_demo(body, pages.TYPES[".html"], lens, path), pages.TYPES[".html"])
+            body = await sync_to_async(midnight.framed)(request, body, pages.TYPES[".html"], has_content)
+            response = _page_response(_in_demo(body, pages.TYPES[".html"], lens, path), pages.TYPES[".html"])
+            if has_content:
+                response["X-Rouh-Content"] = "1"  # the bar is an item's (`contentIs` in cards.js)
+            return response
         drawer = b""
         mark = False
         source = None
         pictures = None
         files = None
+        has_content = path.lower().endswith(".html") and await asyncio.to_thread(content.on)
+        if has_content:
+            # A document is a page, made the first time it is opened (`rouh/content_page.py`).
+            await asyncio.to_thread(content_page.follow, root, path)
         if framed and path.lower().endswith(".html"):
             # The Ask AI drawer, for the page Rouh is about to frame. `hosted=1`
             # is the canvas saying it draws the conversation itself, beside
@@ -2315,7 +2334,13 @@ async def workspace_page(request: HttpRequest, path: str = ""):
         body, kind = await asyncio.to_thread(pages.read, root, path, raw, at, drawer, mark,
                                              source, pictures, files)
         body = _in_demo(body, kind, lens, path)
+        if has_content and framed:
+            body = content_page.in_rouh(body)
         response = _page_response(body, kind)
+        if has_content:
+            # What the bar over it says of its item, as JSON a header can carry.
+            response["X-Rouh-Content"] = quote(json.dumps(await asyncio.to_thread(content_page.beside, root, path),
+                                                          ensure_ascii=False))
         if shown != path:
             # Which file the clean address was, for the frame: the page's comments, its Ask AI and
             # its settings are the file's, whichever address opened it (`frameLoad` in cards.js).
@@ -2542,10 +2567,53 @@ async def askai_type(request: HttpRequest):
     asked = body_of(request)
     doc = str(request.GET.get("doc") or asked.get("doc") or "")
     try:
-        done = await asyncio.to_thread(askai.type_text, config.assistant_repo, me, doc, asked)
+        done = await typed_into(me, doc, asked)
     except (askai.EditRefused, askai.Unavailable) as exc:
         return refuse(str(exc), 409)
     return answer(done, headers=NO_STORE)
+
+
+async def typed_into(me, doc: str, asked: dict, org: str = "") -> dict:
+    """What was typed, into the page: blocks of it (`rouh/page_typing.py`), or one text over another.
+
+    A page whose item was filed or renamed while it was open is found where it is now. The name typed at the top
+    of an item's main page is the item's too (`content_page.named`)."""
+    from rouh import page_typing
+
+    root = config.assistant_repo
+    blocks = isinstance(asked.get("ops"), list)
+    if not blocks:
+        return await asyncio.to_thread(askai.type_text, root, me, doc, asked, *([org] if org else []))
+    if not await asyncio.to_thread(os.path.isfile, os.path.join(str(root), doc)):
+        doc = await _moved(doc) or doc
+    done = await asyncio.to_thread(page_typing.type_blocks, root, me, doc, asked, org)
+    _file_later(doc)
+    if done.get("name"):
+        ident = await asyncio.to_thread(content_page.named, root, doc, done["name"], done.get("was") or "")
+        if ident:
+            await _moved_folders()
+            _file_later(doc, ident)
+    return done
+
+
+#: New items being named, by their page: each is filed in the project it fits once the typing has stopped,
+#: because filing moves the folder it is in.
+_to_file: dict[str, tuple] = {}
+
+
+def _file_later(doc: str, ident: str = "", wait: float = 90.0) -> None:
+    from rouh.runtime_chats_tasks import NewTasks
+
+    had = _to_file.pop(doc, None)
+    if had:
+        had[1].cancel()
+        ident = ident or had[0]
+    if ident:
+        def go() -> None:
+            _to_file.pop(doc, None)
+            NewTasks.maybe_file(ident)
+
+        _to_file[doc] = (ident, asyncio.get_running_loop().call_later(wait, go))
 
 
 # --- a page's history, and the options kept over it -------------------------------------------

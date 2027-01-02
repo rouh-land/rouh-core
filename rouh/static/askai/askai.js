@@ -308,7 +308,7 @@ root.innerHTML =
   '<div id="askai-acts">' +
     '<button id="askai-btn">\u2726 ' + (HOSTED ? 'Ask' : 'Ask AI') + '</button>' +
     (CAN_EDIT ? '<button id="askai-change">\u2726 Change with AI</button>' +
-      '<button id="askai-typeit" title="Type over it yourself">\u270e Edit text</button>' : '') +
+      (window.ASKAI_FREE ? '' : '<button id="askai-typeit" data-about="Type over it yourself">\u270e Edit text</button>') : '') +
   '</div>' +
   /* The floating bar in the corner. The sparkle has always been here, and
      stays exactly where it was; History is next to it, under it, for the
@@ -859,6 +859,7 @@ if (CAN_EDIT) {
 var VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/;
 /* What is never typed into: controls, pictures, and anything bigger than a
    piece of text. */
+var FREE = CAN_EDIT && !!window.ASKAI_FREE && !!window.RouhTyping, TYPE = null;
 var UNTYPED = /^(html|body|input|textarea|select|option|button|img|svg|video|audio|canvas|iframe|object|embed|script|style|template|table|thead|tbody|tfoot|tr|ul|ol|dl|form|picture|math)$/;
 var typeBar = root.querySelector("#askai-type-bar");
 var typeSaid = root.querySelector("#askai-type-said");
@@ -999,11 +1000,11 @@ function typeEnd(save) {
 }
 /* Every place the page is marked with, after the file moved on by so much
    after each of ``moved``'s places. */
-function marksMove(moved) {
+function marksMove(moved, but) {
   if (!moved.length) return;
   var all = document.querySelectorAll("[" + MARK + "]");
   for (var i = 0; i < all.length; i++) {
-    if (root.contains(all[i])) continue;
+    if (root.contains(all[i]) || but && but(all[i])) continue;
     var at = Number(all[i].getAttribute(MARK)), by = 0;
     for (var j = 0; j < moved.length; j++) if (at >= moved[j][0]) by += moved[j][1];
     if (by) all[i].setAttribute(MARK, String(at + by));
@@ -1093,6 +1094,46 @@ if (CAN_EDIT) {
       typeStart(el, null, null, range);
     });
   }
+}
+
+/* Rouh's own bar has a place for "Not saved yet", beside where it says Saved: then nothing is laid over the page. */
+var WAITS = false;
+/* Typing straight on the page, with no Edit to press first (`typing.js`, `rouh/page_typing.py`). */
+if (FREE) {
+  TYPE = window.RouhTyping({
+    mark: MARK, root: root, post: post,
+    runs: function (el) { return runsOf(el).runs; },
+    version: function (to) { if (to) VERSION = String(to); return VERSION; },
+    busy: function () { return !!typing || picking; },
+    moved: marksMove,
+    tell: function (words, bad, stay, waits) {
+      if (waits) { WAITS = true; try { UP.postMessage({ type: "rouh-page-waits" }, "*"); } catch (err) {} }
+      if (!words) { if (typeSaid.dataset.stay) typeSaid.classList.remove("on"); typeSaid.dataset.stay = ""; return; }
+      typeTell(words, 0, bad);
+      typeSaid.dataset.stay = stay ? "1" : "";
+      if (stay) clearTimeout(saidTimer);
+    },
+    hold: function (body, lost) { try { UP.postMessage({ type: "rouh-page-typed", body: body ? JSON.stringify(body) : "", lost: !!lost }, "*"); } catch (err) {} },
+    named: function (name) { try { UP.postMessage({ type: "rouh-page-named", name: String(name) }, "*"); } catch (err) {} },
+    again: function () { pageAgain(); }
+  });
+  // While the name at the top of the page is in sight, Rouh's bar says the item's number in place of it.
+  (function () {
+    var top = document.querySelector("h1"), seen = null;
+    if (!UP || !window.IntersectionObserver) return;
+    if (!top) { try { UP.postMessage({ type: "rouh-page-head", shown: false, name: "" }, "*"); } catch (err) {} return; }
+    new IntersectionObserver(function (all) {
+      var now = all[all.length - 1].isIntersecting;
+      if (now === seen) return;
+      seen = now;
+      try { UP.postMessage({ type: "rouh-page-head", shown: now, name: top.textContent.slice(0, 200) }, "*"); } catch (err) {}
+    }).observe(top);
+  })();
+  // A page just made has no name yet, and that is what is typed first.
+  setTimeout(function () {
+    var h = document.documentElement.dataset.look === "standard" && document.querySelector("h1");
+    if (h && !/\S/.test(h.textContent)) TYPE.start(h);
+  }, 60);
 }
 
 /* ------------------------------------------------------ a change, in place -- */
@@ -2582,10 +2623,18 @@ if (HOSTED) {
       tellRouh({ what: "context", id: m.id, text: pageText(), y: window.scrollY || 0 });
       return;
     }
+    if (m.what === "waits") { if (WAITS) typeSaid.classList.remove("on"); WAITS = false; return; }
     if (m.what === "marks") { refreshHighlights(); return; }
     /* The changes Ask AI just made in Rouh's column, onto this page where it
        is; the page is asked for again only if one of them cannot be. */
     if (m.what === "patch") {
+      if (FREE) {
+        // What was typed here, come back from the workspace: it is on the page already.
+        m.patches = (Array.isArray(m.patches) ? m.patches : []).filter(function (p) { return !p || !p.version || String(p.version) !== VERSION; });
+        if (!m.patches.length) return;
+        // Anything else waits until the typing is over, and then the page is sent as it is by then.
+        if (TYPE.on()) { TYPE.later(pageAgain); return; }
+      }
       pickShow(null);
       if (!(Array.isArray(m.patches) && m.patches.length && m.patches.every(patchPage))) { pageAgain(); return; }
       if (m.flash) m.patches.forEach(patchFlash);

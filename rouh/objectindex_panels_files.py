@@ -12,7 +12,7 @@ import html
 import os
 
 from . import filelinks
-from .objectindex_panels_menus import UPLOAD_SVG, _dots_menu, _menu_item
+from .objectindex_panels_menus import DOTS_SVG, UPLOAD_SVG, _dots_menu, _menu_item
 
 
 #: The arrow on every Download, the one glyph the canvas bar draws it with too.
@@ -131,7 +131,7 @@ def folder_dots(called: str) -> str:
     return (f'<div class="obar" id="fdBar" hidden>'
             f'<button type="button" class="odots" id="fdMore" aria-haspopup="menu" '
             f'aria-expanded="false" aria-controls="fdMenu" aria-label="{said}" '
-            f'title="{said}">⋯</button>'
+            f'title="{said}">{DOTS_SVG}</button>'
             f'<div class="menu tkmenu" id="fdMenu" role="menu" aria-label="{said}" hidden>'
             f'<button type="button" class="menu-item" id="fdNew" role="menuitem" '
             f'data-icon="newfolder">New folder</button>'

@@ -64,6 +64,8 @@ padding:0 12px;cursor:pointer;white-space:nowrap;flex:none;transition:border-col
 .tool:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
 .tool:disabled{opacity:.45;cursor:default}
 .tool.manage{border-style:dashed}
+.tool.newitem{min-width:64px;min-height:44px;color:var(--main-ink, var(--bg));background:var(--main, var(--primary));border-color:transparent;font-size:15px;font-weight:700}
+.tool.newitem:hover:not(:disabled){color:var(--main-ink, var(--bg));background:color-mix(in srgb,var(--main, var(--primary)) 85%,#fff)}
 .tool.keys{width:40px;padding:0;font-family:var(--mono);font-size:13px;font-weight:700}
 .tool.keys[aria-expanded="true"]{color:var(--bg);background:var(--copy);border-color:var(--copy)}
 .tool.keys[aria-expanded="true"]:hover{color:var(--bg)}
@@ -2214,3 +2216,38 @@ a[target="_blank"]:is([href^="http"], [href^="mailto:"]):not(.oname, sup a, :has
   content: "\2060\E000"; content: "\2060\E000" / " (opens outside Rouh)";
   display: var(--out-mark, inline); flex: none; font: 400 .95em/1 "Rouh out"; opacity: .85;
 }
+
+/* What is inside an item (`_inside` in objectindex_level.py, `rouh/content_page.py`): plain headings, each thing one
+   filled line with the corner Rouh's own things have, its name and its first words. */
+.oinside{--cut:14px 14px 5px 14px}
+.oinside .oset{margin-bottom:30px}
+.oinside .prow .oname,.oinside .prow:hover .oname{color:var(--copy)}
+/* The box at the foot stands on ground of its own, so no line of the page is read through it. */
+body.has-tkbox:has(.oinside)::after{content:"";position:fixed;z-index:29;left:0;right:0;bottom:0;height:88px;background:linear-gradient(to top,var(--bg) 78%,transparent);pointer-events:none}
+/* The bar over it says "Item 20" already. */
+.has-tkbox:has(.oinside) .oname-big .num{display:none}
+.oinside .divider{font-family:var(--sans);font-size:16px;font-weight:650;letter-spacing:0;text-transform:none;color:var(--copy);gap:8px}
+.oinside .divider:after,.oinside .ofold:after{display:none}
+.oinside .divider .c{background:none;padding:0;font-family:var(--sans);font-size:14px;font-weight:400;color:var(--muted)}
+.oinside .rows{gap:6px}
+.oinside :is(.prow,.srow,.orow){border-color:transparent;border-radius:var(--cut);background:var(--panel)}
+.oinside .prow{grid-template-columns:30px minmax(0,1fr) auto;gap:2px 14px;padding:12px 52px 12px 14px;min-height:62px;box-sizing:border-box}
+.oinside .oname{font-size:16px}
+.oinside :is(.pabout,.sabout){display:block;font-size:14px;line-height:1.45;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oinside .srow{padding:12px 10px 12px 14px;min-height:62px;box-sizing:border-box}
+.oinside .sholds{font-family:var(--sans);font-size:13px;letter-spacing:0;color:var(--muted)}
+/* A page is a small sheet of paper, its corner cut, with its lines on it. */
+.cpage .omark{display:grid;place-content:center;width:28px;height:36px;border-radius:5px 5px 2px 5px;color:var(--primary);
+background:color-mix(in srgb,var(--primary) 20%,var(--panel))}
+.cpage .omark svg{display:block}
+.cpage .pfirst{grid-column:3;font-size:13px;color:var(--primary);white-space:nowrap}
+.chead{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.chead .divider{flex:1;margin:0}
+.oinside .chead .obtn:only-child{padding:0}
+.oinside .chead .obtn,.oinside .odoc-fold>summary{min-height:44px;padding:0 6px;border:0;background:none;color:var(--primary);font-size:15px;font-weight:600;cursor:pointer}
+.oinside .odoc-fold>summary{display:flex;align-items:center;padding:0;width:max-content;list-style:none}
+.oinside .odoc-fold>summary::-webkit-details-marker{display:none}
+.oinside .odoc-fold>summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:8px}
+.onotes-own>summary{min-height:44px;display:flex;align-items:center}
+.oinside .oarchived>summary::before{margin-right:8px}
+@media (max-width:560px){.cpage .pfirst{grid-column:2;margin-top:2px}.oinside .prow{grid-template-columns:30px minmax(0,1fr)}.cpage .omark{align-self:start;margin-top:1px}}

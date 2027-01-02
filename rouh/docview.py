@@ -77,6 +77,59 @@ def _inline(text: str) -> str:
                   lambda m: kept[int(m.group(1))] if int(m.group(1)) < len(kept) else "", out)
 
 
+#: A picture, and a link to something beside the document: its own folder's, never further up than the workspace.
+_PICTURE = re.compile(r"!\[([^\]]*)\]\(([^\s)]+)\)")
+_BESIDE = re.compile(r"\[([^\]]+)\]\((?!https?:|mailto:)([\w./%#-]+)\)")
+_BOX = re.compile(r"^\[([ xX])\]\s+")
+
+
+def _page_inline(text: str) -> str:
+    """`_inline`, for a page: with its pictures, its links to what is beside it, and a ticked box as one."""
+    kept: list[str] = []
+
+    def keep(markup: str) -> str:
+        kept.append(markup)
+        return f"\x01{len(kept) - 1}\x01"
+
+    def address(to: str) -> str:
+        to = re.sub(r"\.md(?=#|$)", ".html", to)
+        return html.escape(to, quote=True)
+
+    def beside(run: str) -> str:
+        run = _PICTURE.sub(lambda m: keep(f'<img src="{html.escape(m.group(2), quote=True)}" '
+                                          f'alt="{html.escape(m.group(1), quote=True)}">')
+                           if not re.match(r"[a-z]+:", m.group(2), re.I) else m.group(0), run)
+        return _BESIDE.sub(lambda m: keep(f'<a href="{address(m.group(2))}">') + m.group(1) + keep("</a>"), run)
+
+    text = text.replace("\x01", "")
+    text = _BOX.sub(lambda m: "\u2610 " if m.group(1) == " " else "\u2611 ", text)
+    # Never inside code, which is as it was written.
+    text = "".join(run if n % 2 else beside(run) for n, run in enumerate(re.split(r"(`[^`]+`)", text)))
+    return re.sub(r"\x01(\d+)\x01", lambda m: kept[int(m.group(1))] if int(m.group(1)) < len(kept) else "",
+                  _inline(text))
+
+
+def _nested(depths: list[tuple[int, str]], said: list[str]) -> str:
+    """A list with the lists inside it, by how far each line was set in."""
+    out: list[str] = []
+    open_: list[tuple[int, str]] = []
+    for (depth, tag), words in zip(depths, said):
+        while open_ and depth < open_[-1][0]:
+            out.append(f"</li></{open_.pop()[1]}>")
+        if open_ and depth == open_[-1][0]:
+            if tag == open_[-1][1]:
+                out.append("</li>")
+            else:
+                out.append(f"</li></{open_.pop()[1]}>")
+        if not open_ or depth > open_[-1][0] or tag != open_[-1][1]:
+            out.append(f"<{tag}>")
+            open_.append((depth, tag))
+        out.append(f"<li>{words}")
+    while open_:
+        out.append(f"</li></{open_.pop()[1]}>")
+    return "".join(out)
+
+
 def _cells(row: str) -> list[str]:
     return [c.strip() for c in row.strip().strip("|").split("|")]
 
@@ -89,14 +142,19 @@ def _is_table_rule(line: str, wide: int) -> bool:
     return len(cells) == wide and all(_TABLE_RULE.match(c) for c in cells)
 
 
-def markdown_html(text: str, *, drop_title: bool = False) -> str:
+def markdown_html(text: str, *, drop_title: bool = False, page: bool = False) -> str:
     """A Markdown document as the HTML the task page draws it with.
 
     ``drop_title`` leaves out a heading that is the very first thing in the
     document, because the page has already drawn it as the document's title
     (`first_heading`) and a note opening with its own name twice reads as a
     mistake.
+
+    ``page`` is for a document that becomes a page of its own (`rouh/content_page.py`): its headings keep
+    their level, a list inside a list stays inside it, and links and pictures beside it are kept.
     """
+    inline = _page_inline if page else _inline
+    depths: list[tuple[int, str]] = []
     lines = str(text or "").replace("\r", "").split("\n")
     out: list[str] = []
     para: list[str] = []
@@ -106,20 +164,24 @@ def markdown_html(text: str, *, drop_title: bool = False) -> str:
 
     def flush_para() -> None:
         if para:
-            out.append(f"<p>{_inline(' '.join(para))}</p>")
+            out.append(f"<p>{inline(' '.join(para))}</p>")
             para.clear()
 
     def flush_list() -> None:
         nonlocal list_tag
-        if items:
-            out.append(f"<{list_tag}>" + "".join(f"<li>{_inline(i)}</li>" for i in items)
+        if items and page:
+            out.append(_nested(depths, [inline(i) for i in items]))
+            items.clear()
+        elif items:
+            out.append(f"<{list_tag}>" + "".join(f"<li>{inline(i)}</li>" for i in items)
                        + f"</{list_tag}>")
             items.clear()
         list_tag = ""
+        depths.clear()
 
     def flush_quote() -> None:
         if quote:
-            out.append(f"<blockquote>{markdown_html(chr(10).join(quote))}</blockquote>")
+            out.append(f"<blockquote>{markdown_html(chr(10).join(quote), page=page)}</blockquote>")
             quote.clear()
 
     def flush_all() -> None:
@@ -165,8 +227,8 @@ def markdown_html(text: str, *, drop_title: bool = False) -> str:
             flush_all()
             # The page's own title is the one <h1>, so a document's headings
             # start a level below it.
-            level = min(6, len(heading.group(1)) + 1)
-            out.append(f"<h{level}>{_inline(heading.group(2))}</h{level}>")
+            level = min(6, len(heading.group(1)) + (0 if page else 1))
+            out.append(f"<h{level}>{inline(heading.group(2))}</h{level}>")
             i += 1
             continue
         if _RULE_LINE.match(line) and not para:
@@ -184,9 +246,9 @@ def markdown_html(text: str, *, drop_title: bool = False) -> str:
                 i += 1
             out.append(
                 '<div class="dtable"><table><thead><tr>'
-                + "".join(f"<th>{_inline(c)}</th>" for c in head)
+                + "".join(f"<th>{inline(c)}</th>" for c in head)
                 + "</tr></thead><tbody>"
-                + "".join("<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in row) + "</tr>"
+                + "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in row) + "</tr>"
                           for row in rows)
                 + "</tbody></table></div>")
             continue
@@ -195,10 +257,11 @@ def markdown_html(text: str, *, drop_title: bool = False) -> str:
         if bullet or numbered:
             flush_para()
             tag = "ul" if bullet else "ol"
-            if list_tag and list_tag != tag:
+            if list_tag and list_tag != tag and not page:
                 flush_list()
             list_tag = tag
             items.append((bullet or numbered).group(2))
+            depths.append((len((bullet or numbered).group(1).expandtabs(4)), tag))
             i += 1
             continue
         if items and line.startswith(("  ", "\t")):

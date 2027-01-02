@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-from . import addressing, archiving, docview, objects, pages, task_origin, taskicons
+from . import addressing, archiving, content, content_page, docview, objects, pages, task_origin, taskicons
 from .objectindex_rows import (KIND_WORDS, MOST_LISTED, _card_rows, _holds_words, _kind_pill,
                                _object_row, _page_rows, _run_rows, _section, icon_mark)
 from .objectindex_shared import (MAX_DEPTH, STATE_WORDS, _Tree, _Under, _called, _over, _own_page,
@@ -63,10 +63,11 @@ def _subtasks(root, tree: _Tree, under: _Under, here: dict, rel: str,
                         else (row["title"] or row["slug"] or row["id"], ""))
         held = _contents(root, folder)
         page = _page_of(held)
-        counts = {"subtask": len(held["subtasks"]), "page": len(held["pages"]),
+        counts = {"subtask": len(held["subtasks"]),
+                  "page": (len(content_page.split(root, folder, held)[0]) if content.on() else len(held["pages"])),
                   "md": len(held["md"]), "file": len(held["files"]),
                   "folder": len(held["folders"])}
-        if page.lower() == docview.STEP_FILE:
+        if page.lower() == docview.STEP_FILE and not content.on():
             counts["page"], counts["md"] = 1, counts["md"] - 1
         if row is not None:
             inside = {f"{folder}/{n}" for n in held["subtasks"]}
@@ -97,11 +98,11 @@ def _subtasks(root, tree: _Tree, under: _Under, here: dict, rel: str,
             # on the icon changes it by.
             "id": (row or {}).get("id") or "",
             "icon": taskicons.shown(tree.icons.get((row or {}).get("id") or "", ""), title),
-            "about": about,
+            "about": about or (content_page.opening(root, folder, {"name": page, "md": ""}) if page.endswith(".html") and content.on() else ""),
             "chip": (f'<span class="task-status" data-status="{html.escape(state)}">'
                      f'{html.escape(STATE_WORDS.get(state, state))}</span>'
                      if state and state != "open" else ""),
-            "page": ("" if not page else doc_url(folder, page)
+            "page": ("" if not page or content.on() else doc_url(folder, page)
                      if page.lower() == docview.STEP_FILE
                      else pages.url_for(f"{folder}/{page}")),
             "holds": _holds_words(counts),
@@ -227,6 +228,9 @@ def _level(store: objects.ObjectStore, root, tree: _Tree, here: dict, rel: str,
 
     # ---- what is in it ----
     held = _contents(root, rel)
+    if content.on():
+        # A document and the page it became are one thing, and what Rouh keeps for itself is apart.
+        return _inside(at, held, asking, state, status, when)
     subs = _subtasks(root, tree, at.under, here, rel)
     own = at.under.own("task", ident) if ident else {}
 
@@ -305,6 +309,92 @@ def _level(store: objects.ObjectStore, root, tree: _Tree, here: dict, rel: str,
                    'a run or a card filed here appears on this page.</p>')
 
 
+def _inside(at: _Here, held: dict, asking: tuple | None, state: str, status: str, when: float) -> str:
+    """What is inside an item (`rouh/content_page.py`): the page it opens on and its other pages, its subitems,
+    chats, files and Google documents, and last, closed, what Rouh keeps for itself.
+
+    What needs the person is above all of it, as on a task's page. Each thing is on it once."""
+    store, root, rel, person, ident, called = at.store, at.root, at.rel, at.person, at.ident, at.called
+    from . import taskmeta
+
+    meta = taskmeta.get(rel, root)
+    found, notes = content_page.split(root, rel, held, meta.get(content_page.SHOWN) or ())
+    main = content_page.main_of(root, rel, held, meta)
+    found.sort(key=lambda one: one["name"] != main)
+    subs = _subtasks(root, at.tree, at.under, at.here, rel)
+    own = at.under.own("task", ident) if ident else {}
+    shelved = bool(ident) and ident in archiving.archived(store)
+    made_for = task_origin.origins(store).get(ident) if ident else None
+    cards, drew = _cards_here(at, own, subs)
+    chats = _chats_here(at, own)
+    rows, more = _runs_and_cards(at, own, cards)
+    goal_row = _goal_row(store, ident, rel) if called == "Task" else ""
+    if goal_row:
+        notes = [n for n in notes if n != GOAL_DOC]
+
+    def page_row(one: dict) -> str:
+        title = content_page.title_of(root, rel, one)
+        if one["name"].lower() == "index.html" and called == "Subtask" and at.here.get("title"):
+            title = at.here["title"]
+        first = len(found) > 1 and one["name"] == main
+        said = html.escape(content_page.opening(root, rel, one))
+        row = (f'<a class="prow cpage" href="{html.escape(pages.url_for(rel + "/" + one["name"]), quote=True)}" '
+               f'data-kind="page"><span class="omark" aria-hidden="true">{PAGE_SVG}</span>'
+               f'<span class="ptext"><span class="phead"><span class="oname">{html.escape(title)}</span></span>'
+               f'{f"<span class=pabout>{said}</span>" if said else ""}</span>'
+               f'{"<span class=pfirst>Opens first</span>" if first else ""}</a>')
+        step = called == "Subtask" and one["name"].lower() == "index.html"
+        return _item_line(row, rel, one["name"], person, title, rename="step" if step else "page",
+                          first=len(found) > 1 and not first, drop=True)
+
+    def note_row(name: str) -> str:
+        return _item_line(
+            _object_row("md", doc_url(rel, name), content_page.notes_said(name),
+                        stamp(_changed(at.base / rel / name), at.now)),
+            rel, name, person, content_page.notes_said(name), show=name[:-3] + ".html" not in held["pages"])
+
+    new_page = ('<button type="button" class="obtn" id="tkNewPage" hidden>New page</button>'
+                if person is not None and not shelved else "")
+    body = [_slack_section(person, ident) if called == "Task" else "", _goal_step_panel(store, at.under, ident)]
+    body.append(_needs_you(at, asking, state, body[1]))
+    sent_up = _sent_up(ident)
+    if sent_up:
+        body.append(_section(w("From its subtasks"), len(sent_up),
+                             "".join(_sent_up_row(one, at.now) for one in sent_up[:MOST_LISTED]), cls="onotes"))
+    if goal_row:
+        body.append(_section("Goal", 1, goal_row, cls="opages one ogoalrow", cut=False))
+    if found or new_page:
+        heading = f'<h2 class="divider">Pages<span class="c">{len(found)}</span></h2>' if found else ""
+        body.append(f'<section class="oset opages cpages"><div class="chead">{heading}'
+                    f'{new_page}</div><div class="rows">{"".join(page_row(one) for one in found)}</div></section>')
+    if subs:
+        body.append(_subtask_section(subs, whole=shelved, rel=rel, person=person))
+    if chats:
+        body.append(_section("Chats", len(chats), "".join(_chat_rows(at.under, chats[:MOST_LISTED], drew, person)),
+                             cls="ochats"))
+    files, many = _files_here(at, {**held, "md": []}, [], "")
+    body.append(_task_files_section(ident, "".join(files), many))
+    if rows:
+        body.append(_section("Runs and cards", len(own.get("run", ())) + len(cards), "".join(rows), cls="oown",
+                             cut=False,
+                             tail=(f'<p class="omore">and {" and ".join(more)} more</p>' if more else "")))
+    body.extend(_last_sections(at))
+    if notes:
+        body.append(f'<details class="oset oarchived onotes-own"><summary class="divider">Rouh\'s working notes'
+                    f'<span class="c">{len(notes)}</span></summary>'
+                    f'<div class="rows">{"".join(note_row(n) for n in notes)}</div></details>')
+    if subs:
+        body.append(_archive_section(subs, whole=shelved, rel=rel, person=person))
+    main_page = next((n for n in held["pages"] if n.lower() == "index.html"), "") if person is not None else ""
+    return (_head(at, status, shelved, made_for, main_page, when)
+            + f'<div class="oinside">{"".join(part for part in body if part)}</div>')
+
+
+#: The lines on a page's small sheet.
+PAGE_SVG = ('<svg viewBox="0 0 16 18" width="16" height="18" fill="none" stroke="currentColor" stroke-width="1.8" '
+            'stroke-linecap="round"><path d="M1.5 3h9M1.5 8h13M1.5 13h11"/></svg>')
+
+
 def _status_of(at: _Here) -> str:
     """The status it really has, of the six, for the menu that changes it; "" where it has no row."""
     try:
@@ -318,8 +408,6 @@ def _status_of(at: _Here) -> str:
 def _status_said(at: _Here, state: str) -> str:
     """To do, Doing or Stopped beside its name, where a status is something he gave it (`rouh/content.py`).
     Waiting and Done have said theirs already, and one with no status says nothing."""
-    from . import content
-
     now = _status_of(at) if state == "open" and content.on() else ""
     if now not in ("not-started", "in-progress", "stopped"):
         return ""

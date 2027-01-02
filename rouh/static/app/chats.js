@@ -12,7 +12,7 @@
  * message box's keys and its sub-chat button. All that others use of them is still reached from
  * here.
  */
-import { askDelete, CANVAS, canvasChatsFollow, chatHome, canvasOn, canvasTask, openUnder, ownerWords,
+import { askDelete, CANVAS, canvasChatsFollow, chatHome, canvasIs, canvasOn, canvasTask, openUnder, ownerWords,
   projectById, projectParts, renderThreads, startsWithEmoji, tasksViewing, taskUrl, taskWords, threadName,
   copyChatLink } from 'app/runs.js';
 import { shared } from 'app/shared.js';
@@ -1922,8 +1922,7 @@ function taskFromChat(chat) {
     openUnder('task', chat.owned_by.id, ownerWords(chat.owned_by));
     return;
   }
-  var there = tasksViewing() && !CANVAS.step
-    && String(CANVAS.at || '').split('?')[0] === taskUrl(rel);
+  var there = tasksViewing() && canvasIs(rel);
   if (!there) canvasTask(rel);
   // Opening a page folds the conversation away when the tasks have the
   // window; this was pressed from inside the conversation, which stays.

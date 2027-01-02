@@ -20,7 +20,7 @@ import { clockOfMs, orbExpand, orbPlace, orbWanted, ORBX } from 'app/orb.js';
 import { mdAnchor, mdGrowing } from 'app/cardblocks.js';
 import { scrollDown } from 'app/transcript.js';
 import { ASK_ROUTE, cardViewClose, clockOf, contentOpen, drawnClose, drawnOpen, FILING,
-  footnotes, frameLoad, goalMapTell, goalShown, goToAddress, layerOpen, mdCells, mdIsRule, newChatSaying, renderBlock,
+  footnotes, frameLoad, itemNew, goalMapTell, goalShown, goToAddress, layerOpen, mdCells, mdIsRule, newChatSaying, renderBlock,
   renderMarkdown, showLayer, sourcesLast, standingDown, svgEl, taskPageFolder, WORKSPACE_ROUTE } from 'app/cards.js';
 import { chatById, chatMenuShow, CHATS, FORKS, quickThread, isSendKey, keysPlaceholder, openChat, sendKeys, showCrumb, withSendKeys } from 'app/chats.js';
 import { detachAsk } from 'app/search.js';
@@ -3478,7 +3478,9 @@ function canvasChatsSaid() {
 function canvasChatsFollow() {
   if (!tasksViewing() || !CANVAS.at) return;
   var place = CANVAS.step || CANVAS.task;
-  if (!place || CANVAS.at !== taskUrl(place)) return;
+  if (!place || (CANVAS.at !== taskUrl(place) && CANVAS.at !== taskUrl(place) + ITEM_INSIDE)) return;
+  // An item's own page lists none of them, and may be being typed on: only what is inside it does.
+  if (ITEM.folder && CANVAS.at.indexOf(ITEM_INSIDE) < 0) return;
   // Loaded before the list came: what it lists is the server's answer of that moment.
   if (CANVAS.chats === null) { if (CHATS.listed) CANVAS.chats = canvasChatsSaid(); return; }
   if (canvasChatsSaid() === CANVAS.chats) return;
@@ -4689,10 +4691,12 @@ $('underDelete').addEventListener('click', function () {
   askDelete(UNDER.kind, UNDER.id, UNDER.what);
 });
 $('newTaskBtn').addEventListener('click', function () {
-  var said = window.prompt('What is the task called?');
-  if (said === null) return;
-  if (!said.trim()) return;
-  send({ type: 'new_task', title: said.trim() });
+  itemNew(function () {
+    var said = window.prompt('What is the task called?');
+    if (said === null) return;
+    if (!said.trim()) return;
+    send({ type: 'new_task', title: said.trim() });
+  });
 });
 $('ownChatBtn').addEventListener('click', function () {
   var chat = CHATS && chatById(CHATS.active);
@@ -6199,6 +6203,37 @@ function stepTask(rel) {
    notes, a folder, a code file: `?doc=` on that page's address
    (`objectindex.doc_url`), which is what every file on a task's page opens
    and every line of a folder listing. */
+/* Content (`rouh/content_page.py`): an item's own address shows its page, and `?doc=contents` what is
+   inside it. `on` is whether this Rouh has it, as the last page said; `via` the item's address when its
+   page came of it, so that everything that asks "is this item on the canvas?" still hears yes. */
+var ITEM = { on: load('rouh.contentOn') === '1', wait: false, line: false, asked: '', head: false, via: '', folder: '', name: '', rows: /** @type {Array<{t: string, u: string, on: boolean}>} */ ([]) };
+var ITEM_INSIDE = '?doc=contents';
+
+/** @param {any} got */
+function itemFrom(got) {
+  var said = String(got && got.content || '');
+  ITEM.on = !!said;
+  ITEM.wait = false;
+  store('rouh.contentOn', said ? '1' : '');
+  ITEM.folder = ITEM.name = '';
+  ITEM.rows = [];
+  ITEM.head = said === '1';
+  if (said.length < 2) return;
+  try {
+    var all = JSON.parse(decodeURIComponent(said));
+    ITEM.folder = String(all.folder || '');
+    ITEM.name = String(all.name || '');
+    ITEM.head = all.head === true;
+    ITEM.rows = Array.isArray(all.rows) ? all.rows : [];
+  } catch (err) {}
+}
+
+/** Whether what is on the canvas is this item itself: its page, or what is inside it. @param {string} rel */
+function canvasIs(rel) {
+  var own = taskUrl(rel), at = String(CANVAS.at || '');
+  return at === own || at === own + ITEM_INSIDE || (!!ITEM.via && ITEM.via === own);
+}
+
 function canvasDoc() {
   var at = String(CANVAS.at || '');
   if (at.indexOf(TASK_PREFIX) !== 0 || at.indexOf('?') < 0) return '';
@@ -6404,6 +6439,11 @@ function canvasLoad(url) {
   if (at.indexOf(WORKSPACE_ROUTE) !== 0) return;
   CANVAS.mode = 'tasks';
   CANVAS.at = at;
+  ITEM.via = '';
+  // The page's tools are on their way with it, so their row stands at once and pushes nothing down later.
+  ITEM.wait = ITEM.on && at !== BROWSE_ROOT && at.indexOf(ITEM_INSIDE) < 0 && /\.html?$|\/_task\/.*\/$/.test(at.split('?')[0]);
+  ITEM.asked = at.split('?')[0];
+  ITEM.line = ITEM.wait && (load('rouh.contentLines') || '').split('\n').indexOf(at.split('?')[0]) >= 0;
   CANVAS.page = '';
   CANVAS.title = '';
   var place = placeOf(at);
@@ -6477,7 +6517,11 @@ function canvasLoad(url) {
     // Rouh may have sent the request somewhere else on the way: a task
     // whose whole content is one page is that page. The breadcrumb says
     // where the reader actually is, so it follows.
+    itemFrom(got);
+    // The line of pages is coming in over it, and it is here: nothing is left to say, or to be pushed down.
+    if (ITEM.folder) waitLine.textContent = '';
     if (got && got.landed && got.landed !== at) {
+      if (ITEM.on && at.indexOf(TASK_PREFIX) === 0) ITEM.via = at.split('?')[0];
       CANVAS.at = got.landed;
       var landedIn = placeOf(got.landed);
       CANVAS.task = landedIn.task || CANVAS.task;
@@ -7281,7 +7325,9 @@ var PAGE_TOOL_KINDS = {
   hist: { icon: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/>',
           words: 'History of this page' },
   edit: { icon: '<path d="M4 20h4.2L19.4 8.8a2.1 2.1 0 0 0 0-3l-1.2-1.2a2.1 2.1 0 0 0-3 0L4 15.8z"/><path d="M13.5 6.5l4 4"/>',
-          words: 'Edit' }
+          words: 'Edit' },
+  // Edit where words are typed straight on the page (`typing.js`): what is left of it is to point at a part.
+  point: { icon: '<path d="M5 4l6.2 15.2 2.3-6.4 6.4-2.3z"/><path d="M14 14l5 5"/>', words: 'Ask Rouh to change a part' }
 };
 
 /** @param {HTMLIFrameElement} frame @param {any} items */
@@ -7303,10 +7349,10 @@ function pageToolsDraw() {
   var frame = tasksFrame();
   var live = !!frame && PAGE_TOOLS.frame === frame && tasksViewing();
   var shown = live ? PAGE_TOOLS.items.filter(function (it) { return !it.hidden; }) : [];
-  row.hidden = !shown.length;
+  row.hidden = !shown.length && !ITEM.wait;
   var canvas = row.closest('.canvas');
   if (canvas) canvas.classList.toggle('has-page-tools', !row.hidden);
-  if (!shown.length) { row.textContent = ''; return; }
+  if (!shown.length) { row.textContent = ''; itemDraw(); return; }
   // The buttons are kept and only changed, so a press in progress and the
   // keyboard's place in the row survive the page saying something new.
   var have = {};
@@ -7320,7 +7366,7 @@ function pageToolsDraw() {
   sep.setAttribute('aria-hidden', 'true');
   if (!group) sep.remove();
   shown.forEach(function (it) {
-    var kind = PAGE_TOOL_KINDS[it.k];
+    var kind = PAGE_TOOL_KINDS[it.k === 'edit' && ITEM.on ? 'point' : it.k];
     var b = have[it.k];
     if (!b) {
       b = el('button', 'pt-btn pt-' + it.k);
@@ -7332,7 +7378,7 @@ function pageToolsDraw() {
       b.addEventListener('click', function () { pageToolPress(b); });
     }
     keep[it.k] = true;
-    var words = String(it.label || kind.words).slice(0, 120);
+    var words = String(it.k === 'edit' && ITEM.on ? kind.words : it.label || kind.words).slice(0, 120);
     b.setAttribute('aria-label', words);
     b.title = String(it.title || words).slice(0, 160);
     b.classList.toggle('on', !!it.on);
@@ -7356,6 +7402,7 @@ function pageToolsDraw() {
     prev = b;
   });
   Object.keys(have).forEach(function (k) { if (!keep[k]) have[k].remove(); });
+  itemDraw();
 }
 
 /** @param {HTMLElement} b */
@@ -8157,7 +8204,7 @@ askInit();
    The last entry is the page's own title, which is words rather than a
    control: there is nowhere below it to go. */
 function crumbLevels() {
-  /** @type {Array<{home?: boolean, kind?: string, num?: string, name?: string, on?: boolean, go?: () => void, href?: string, words?: string}>} */
+  /** @type {Array<{home?: boolean, kind?: string, num?: string, name?: string, short?: string, on?: boolean, go?: () => void, href?: string, words?: string}>} */
   var out = [{ home: true, name: CRUMB_HOME, go: tasksOpen, href: ADDR_BROWSER }];
   if (!CANVAS.task) return out;
   var task = CANVAS.taskData && CANVAS.taskData.rel === CANVAS.task ? CANVAS.taskData : null;
@@ -8166,9 +8213,10 @@ function crumbLevels() {
     num: task && task.number != null ? 'Task ' + task.number : '',
     name: task ? task.name : CANVAS.task.split('/').pop(),
     on: !CANVAS.step,
-    go: function () { canvasTask(CANVAS.task); },
-    href: addrOfFolder(CANVAS.task)
+    go: function () { if (ITEM.on) itemInside(CANVAS.task); else canvasTask(CANVAS.task); },
+    href: addrOfFolder(CANVAS.task) + (ITEM.on ? '/contents' : '')
   });
+  if (ITEM.on) return crumbItem(out);
   if (!CANVAS.step) {
     // One of the task's notes or folders, read on its page: named after the
     // task, the same way a page is named after its step below, so the bar
@@ -8195,6 +8243,130 @@ function crumbLevels() {
   if (CANVAS.title && CANVAS.title !== (row && row.title)
       && CANVAS.at !== taskUrl(CANVAS.step)) out.push({ words: CANVAS.title });
   return out;
+}
+
+/* The bar of an item (`ITEM`): Content, the item and, in a subitem, the subitem. Each turns to what is
+   inside it. A page's own name is at its top and on the line of pages, and is not said a third time. */
+/** @param {any[]} out */
+function crumbItem(out) {
+  out[1].num = '';
+  if (CANVAS.step && /^\d+(-\d+)*\./.test(CANVAS.step.split('/').pop() || '')) {
+    var row = crumbStepRow(), rel = CANVAS.step;
+    out.push({
+      kind: 'step', name: row ? row.title : (ITEM.folder === rel && ITEM.name || CANVAS.title || rel.split('/').pop()), on: true,
+      go: function () { itemInside(rel); }, href: addrOf('task', rel + '/contents')
+    });
+  }
+  // While the item's name stands at the top of its page, the bar gives its number and not the same name again.
+  var last = out[out.length - 1];
+  last.short = last.kind === 'step' ? (row ? row.number : '') : (CANVAS.taskData && CANVAS.taskData.rel === CANVAS.task
+    && CANVAS.taskData.number != null ? 'Item ' + CANVAS.taskData.number : '');
+  return out;
+}
+
+/* "Saved", for a moment, at the end of the page's tools, each time what was typed is in the page. */
+var SAVED_OFF = 0;
+/** The name at the top of the page came into sight or left it. @param {boolean} shown @param {string} name */
+function pageHead(shown, name) {
+  var tidy = function (/** @type {string} */ s) { return s.replace(/\s+/g, ' ').trim().toLowerCase(); };
+  ITEM.head = shown && (!tidy(name) || tidy(name) === tidy(ITEM.name));
+  var bar = $('canvasCrumb');
+  if (bar) bar.classList.toggle('at-head', ITEM.on && ITEM.head);
+}
+
+/** "Not saved yet", until it is. @return {boolean} whether the bar has the place for it */
+function pageWaits() {
+  pageSaved(false);
+  var said = document.querySelector('#pageTools .pt-saved');
+  if (!said) return false;
+  said.textContent = 'Not saved yet';
+  said.classList.add('on', 'waits');
+  return true;
+}
+
+/** @param {boolean} done */
+function pageSaved(done) {
+  var tools = $('pageTools'), go = tools && tools.querySelector('.pt-inside');
+  if (!go) return;
+  var said = tools.querySelector('.pt-saved');
+  if (!said) {
+    said = el('span', 'pt-saved', '');
+    said.setAttribute('role', 'status');
+    tools.insertBefore(said, go);
+  }
+  clearTimeout(SAVED_OFF);
+  if (!done) return;
+  said.textContent = 'Saved';
+  said.classList.remove('waits');
+  said.classList.add('on');
+  SAVED_OFF = setTimeout(function () { said.classList.remove('on'); }, 2200);
+}
+
+/** @param {string} name */
+function pageNamed(name) {
+  name = name || 'Untitled';
+  var was = CANVAS.title, row = CANVAS.task && !CANVAS.step ? wsTask(CANVAS.task) : null;
+  CANVAS.title = name;  // hover: the page's own name, no tooltip
+  ITEM.rows.forEach(function (one, i) { if (one.on && (i || one.t !== 'Main page')) one.t = name; });
+  if (row && (row.name === was || row.name === 'Untitled')) row.name = name;
+  var all = CANVAS.task && CANVAS.taskData && CANVAS.taskData.rel === CANVAS.task ? CANVAS.taskData : null;
+  if (all && ITEM.folder === CANVAS.task && (all.name === was || all.name === 'Untitled')) all.name = name;
+  var sub = CANVAS.step && ITEM.folder === CANVAS.step ? crumbStepRow() : null;
+  if (sub && (sub.title === was || sub.title === 'Untitled')) sub.title = name;  // hover: a row's name, no tooltip
+  if (ITEM.name === was || ITEM.name === 'Untitled') ITEM.name = name;
+  drawCrumb();
+  navRename();
+}
+
+/** What is inside an item. @param {string} rel */
+function itemInside(rel) {
+  canvasLoad(taskUrl(rel) + ITEM_INSIDE);
+}
+
+/* The item's other pages and its subitems, in one line over its page, and What's inside at the end of the
+   page's tools. */
+function itemDraw() {
+  var tools = $('pageTools'), strip = $('pageBeside');
+  if (!tools || !strip) return;
+  var shown = tasksViewing() && ITEM.on && !!ITEM.folder;
+  var go = tools.querySelector('.pt-inside');
+  if (!shown) {
+    if (go) go.remove();
+    // An item known to have a line of pages keeps its room while it comes, so its page does not jump down.
+    strip.hidden = !(tasksViewing() && ITEM.wait && ITEM.line);
+    strip.textContent = '';
+    return;
+  }
+  var folder = ITEM.folder;
+  if (!go) {
+    go = linkTo(el('a', 'pt-btn pt-inside', 'What’s inside'), '');
+    go.addEventListener('click', function () { itemInside(ITEM.folder); });
+  }
+  /** @type {HTMLAnchorElement} */ (go).href = addrOf('task', folder + '/contents');
+  if (tools.lastElementChild !== go) tools.appendChild(go);
+  var saved = tools.querySelector('.pt-saved');
+  if (saved && saved.nextElementSibling !== go) tools.insertBefore(saved, go);
+  tools.hidden = false;
+  strip.hidden = ITEM.rows.length < 2;
+  var lines = (load('rouh.contentLines') || '').split('\n').filter(function (one) { return one && one !== ITEM.asked; });
+  if (!strip.hidden && ITEM.asked) lines.unshift(ITEM.asked);
+  store('rouh.contentLines', lines.slice(0, 200).join('\n'));
+  strip.textContent = '';
+  ITEM.rows.forEach(function (one) {
+    var a = linkTo(el('a', 'pb-one', one.t), String(one.u).replace(WORKSPACE_ROUTE, '/task/').replace('/_task/', '/'));
+    if (one.on) a.setAttribute('aria-current', 'page');
+    a.addEventListener('click', function () { if (!one.on) canvasLoad(one.u); });
+    strip.appendChild(a);
+  });
+  var here = strip.querySelector('[aria-current]');
+  if (here) strip.scrollLeft = Math.max(0, /** @type {HTMLElement} */ (here).offsetLeft - 60);
+  // A name past either edge fades into it, so the line is seen to go on.
+  var edges = function () {
+    strip.classList.toggle('before', strip.scrollLeft > 2);
+    strip.classList.toggle('after', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2);
+  };
+  strip.onscroll = edges;
+  edges();
 }
 
 function crumbStepRow() {
@@ -8229,6 +8401,7 @@ function drawCrumb() {
      word is not worth the line it draws. */
   if (strip) strip.hidden = !tasksViewing();
   pageToolsDraw();
+  itemDraw();
   // Share belongs to the page that is loaded, not to the row, so it is
   // settled on the way past whether or not there is a breadcrumb to draw.
   shareTouch();
@@ -8247,7 +8420,10 @@ function drawCrumb() {
   // are wider than the row, which is a phone.
   var chips = bar.querySelectorAll('.tcrumb-chip');
   var deepest = chips.length ? chips[chips.length - 1] : null;
-  if (deepest) {
+  // In Content every level stays in sight, the way home first: a long name ends in "…" instead (`.fits`).
+  bar.classList.toggle('fits', ITEM.on);
+  bar.classList.toggle('at-head', ITEM.on && ITEM.head);
+  if (deepest && !ITEM.on) {
     bar.scrollLeft += deepest.getBoundingClientRect().left - bar.getBoundingClientRect().left;
   }
   // A level scrolled half out of the row fades into the edge rather than
@@ -8271,6 +8447,7 @@ function crumbChip(level) {
   if (level.num) go.appendChild(el('span', 'tcrumb-n', level.num));
   if (level.num && level.name) go.appendChild(el('span', 'tcrumb-d', '·'));
   if (level.name) go.appendChild(el('span', 'tcrumb-t', level.name));
+  if (level.short) go.appendChild(el('span', 'tcrumb-short', level.short));
   go.title = level.home ? 'Every task in your workspace' : 'Go to ' + level.name;
   if (level.on) go.setAttribute('aria-current', 'true');
   go.addEventListener('click', level.go);
@@ -8581,7 +8758,7 @@ function shareRel() {
   if (!tasksViewing()) return '';
   var at = String(CANVAS.at || '').split('?')[0];
   if (at.indexOf(TASK_PREFIX) === 0) {
-    if (canvasDoc()) return '';
+    if (canvasDoc() && canvasDoc() !== 'contents') return '';
     var folder = '';
     try { folder = decodeURIComponent(at.slice(TASK_PREFIX.length)); } catch (err) { return ''; }
     folder = folder.replace(/^\/+|\/+$/g, '');
@@ -8857,7 +9034,11 @@ $('shareChatLink').addEventListener('click', function () {
 // A press inside the page on the canvas never reaches this document, so the
 // menu would stay open over it; the window losing the focus to that frame
 // is what says it happened.
-window.addEventListener('blur', function () { shareMenuShow(false); });
+window.addEventListener('blur', function () {
+  shareMenuShow(false);
+  // A press in the page under it is a press elsewhere, and only the page hears it.
+  if (document.activeElement && document.activeElement.tagName === 'IFRAME') crumbMenuClose();
+});
 $('pdfLetter').addEventListener('click', function () { pdfMake('letter'); });
 $('pdfA4').addEventListener('click', function () { pdfMake('a4'); });
 $('pdfMade').addEventListener('click', pdfSave);
@@ -18925,7 +19106,7 @@ export { WS, crumbStepRow, APPS, chatHome, appsAddress, appsClose, appsOpen, app
   NOTIFS, notificationsClose, notificationsOpen, notificationsViewing,
   locationHeard, BOX, boxClose, boxesHeard, boxOpen, boxShown, boxViewing,
   WATCH, watchClose, watchHeard, watchOpen, watchViewing,
-  briefViewing, BROWSE_ROOT, browseGo, browserZone, CANVAS, canvasChatsFollow, canvasDoc,
+  briefViewing, BROWSE_ROOT, browseGo, browserZone, CANVAS, canvasChatsFollow, canvasDoc, canvasIs, askToFrameSay, pageHead, pageNamed, pageSaved, pageWaits,
   canvasLeftBehind, canvasLoad, canvasMessage, canvasOn, canvasStep, canvasStepPage, canvasTask,
   cardWasFiled, CLOCK, clockHeard, clockLoad, clockPost, clockShown, controlClose, controlOpen,
   controlViewing, copyChatLink, copyText, CRUMB_HOME, crumbLevels, delPlanned, drawCrumb, drawUnder,
