@@ -329,7 +329,7 @@ def a_shared_reading_is_a_copy_and_ends() -> None:
     give = lambda what, **b: asyncio.run(dreamshare.give(me, b.pop("proof", ""), {"uid": uid, "what": what, **b}))   # noqa: E731
 
     async def letter(*_a, **_k):
-        return ""
+        return "", "noreply@rouh.land"
     try:
         with mock.patch.object(landshare, "refusal", lambda *_a: ""), mock.patch.object(guests, "_send", letter):
             ds.write(me, uid, {"date": "2026-12-30", "words": words, "title": "", "emoji": "x"})
