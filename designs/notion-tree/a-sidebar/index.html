@@ -530,7 +530,7 @@ window.RouhNotionRead = function (K) {
   function tag(r) {
     const some = inside(r), d = dest(r.g);
     if (!r.g && !r.q && some.length) {
-      return h('span', { class: 'tag mixed' }, r.ok ? line_('tick', 'yes_') : '', 'Mixed');
+      return h('span', { class: 'tag mixed' }, r.ok ? line_('tick', 'yes_') : '', some.length > 1 ? 'Mixed' : sum(some) + ' inside');
     }
     if (!r.g) return h('span', { class: 'tag ask', text: r.q ? 'What is it?' : 'Not decided' });
     if (!r.o) return h('span', { class: 'tag follows d-' + r.g, text: d.name });
@@ -550,7 +550,7 @@ window.RouhNotionRead = function (K) {
     li.style.setProperty('--deep', String(deep));
     const title = shut ? (r.pages > 1 ? num(r.pages) + ' locked pages' : 'Locked page') : name(r);
     const turn = !flat && r.c ? button('turn', line_('tri', 'tri' + (on ? ' on' : '')), () => toggle(r.n), { 'aria-expanded': String(on), 'aria-label': (on ? 'Close ' : 'Open ') + title }) : h('span', { class: 'turn' });
-    put(li, flat ? '' : turn, button('name', [sign(r), h('span', null, h('span', { class: 't' + (!shut && !(r.t || '').trim() ? ' none_' : ''), text: title }), path ? h('small', { text: path }) : !shut && inside(r).length && (!r.g || r.o) ? h('small', { class: 'also_', text: (r.g ? 'With ' : '') + sum(inside(r)) }) : '')], () => go({ page: shut ? -1 : r.n, lock: r.n }), V.page === r.n ? { 'aria-current': 'page' } : {}), shut ? h('span', { class: 'chip still_' }, h('span', { class: 'tag d-private', text: 'Locked' })) : chip(r));
+    put(li, flat ? '' : turn, button('name', [sign(r), h('span', null, h('span', { class: 't' + (!shut && !(r.t || '').trim() ? ' none_' : ''), text: title }), path ? h('small', { text: path }) : !shut && inside(r).length > (r.g ? 0 : 1) && (!r.g || r.o) ? h('small', { class: 'also_', text: (r.g ? 'With ' : '') + sum(inside(r).slice(0, 4)) + (inside(r).length > 4 ? ' and ' + (inside(r).length - 4) + ' more' : '') }) : '')], () => go({ page: shut ? -1 : r.n, lock: r.n }), V.page === r.n ? { 'aria-current': 'page' } : {}), shut ? h('span', { class: 'chip still_' }, h('span', { class: 'tag d-private', text: 'Locked' })) : chip(r));
     return li;
   }
   const put = (n, ...all) => { n.append(...all.filter((x) => x !== '' && x != null)); return n; };
@@ -767,7 +767,7 @@ window.RouhNotionRead = function (K) {
     K.hush();
     const line = K.errorLine(), some = inside(r), why = h('div', { class: 'why_' }, h('p', { class: 'small', text: state(r) + '.' })), all = h('p', { class: 'all_' });
     const pick = (g, words, more) => { const b = button('opt' + (r.g === g || (g === 'inside' && !r.g) ? ' now_' : ''), [h('span', { class: 'tag' + (g === 'inside' ? ' mixed' : ' d-' + g), text: words }), h('span', { text: more }), r.g === g || (g === 'inside' && !r.g) ? (r.ok ? line_('tick', 'yes_') : h('small', { text: 'my guess' })) : ''], () => K.work(b, [h('span', { class: 'tag d-' + g, text: words }), h('span', { text: 'Changing' })], line, () => decide(r, g))); return b; };
-    const mix = !r.g && !r.q && some.length, yes = !r.ok && ((r.g && r.o) || mix) ? button('save', mix ? 'Yes, leave it mixed' : some.length ? 'Yes, all of it ' + dest(r.g).name : 'Yes, ' + dest(r.g).name, () => K.work(yes, 'Yes', line, () => decide(r, mix ? 'inside' : r.g))) : '';
+    const mix = !r.g && !r.q && some.length, yes = !r.ok && ((r.g && r.o) || mix) ? button('save', mix ? 'Yes, leave each as it is' : some.length ? 'Yes, all of it ' + dest(r.g).name : 'Yes, ' + dest(r.g).name, () => K.work(yes, 'Yes', line, () => decide(r, mix ? 'inside' : r.g))) : '';
     const list = [['inside', 'Mixed', 'Each page inside as I read it'], ...V.order.map((g) => [g, dest(g).name, dest(g).line + (dest(g).today ? '' : '. Not in Rouh yet')])].filter(([g]) => !(yes && g === (mix ? 'inside' : r.g)) && (g !== 'inside' || (r.c && (some.length > 1 || (r.m && r.m !== 'inside') || (!r.g && some.length)))));
     const words = h('div', { class: 'own_' }, button('add', 'Or say it in your own words', () => { K.get('why', { uid: V.uid, n: r.n }).then((w) => { const f = wordsOf(r, w.note); words.replaceChildren(f); f.querySelector('textarea').focus(); f.scrollIntoView({ block: 'nearest' }); }).catch((e) => line.replaceChildren(e.message)); }));
     const sheet = h('div', { class: 'pop', role: 'dialog', 'aria-label': 'What ' + name(r) + ' becomes' }, h('header', null, h('b', { text: name(r) }), button('shut_', '×', () => close(), { 'aria-label': 'Close' })), why, yes, all,
