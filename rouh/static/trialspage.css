@@ -64,8 +64,8 @@
 .tr-btn:hover:not(:disabled) { border-color: var(--ink-2); background: var(--surface-2); }
 .tr-btn:disabled { opacity: .5; cursor: default; }
 .tr-btn-s { min-height: 36px; padding: 6px 12px; font-size: 14px; }
-.tr-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) !important; }
-.tr-primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); border-color: var(--accent); }
+.tr-primary { background: var(--main, var(--accent)); border-color: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)) !important; }
+.tr-primary:hover:not(:disabled) { background: var(--main, var(--accent)); filter: brightness(1.08); border-color: var(--main, var(--accent)); }
 .tr-outline { border-color: var(--accent); color: var(--accent) !important; background: transparent; }
 .tr-outline:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
 .tr-quiet { border-color: transparent; background: transparent; color: var(--accent) !important; }

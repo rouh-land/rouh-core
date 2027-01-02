@@ -28,7 +28,7 @@
 .pm-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .pm-main { width: auto; min-height: 44px; padding: 0 20px; font-size: 14px; font-weight: 600; }
 /* The one primary press of the page: Rouh's own accent fill, as `.ctl.small.primary`. */
-.pm-main.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.pm-main.primary { background: var(--main, var(--accent)); border-color: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); }
 .pm-main.primary:hover:not(:disabled) { filter: brightness(1.08); }
 .pm-main:disabled { opacity: 0.55; cursor: not-allowed; }
 /* Restricted: each length of Unrestricted is its own press, equal, in one row that wraps. */

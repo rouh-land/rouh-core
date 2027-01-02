@@ -35,7 +35,7 @@
 .bfy-btn { white-space: nowrap; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); background: transparent;
   color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font: inherit; font-weight: 550; }
 .bfy-btn:hover { background: var(--bfy-raise); }
-.bfy-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.bfy-btn.primary { background: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); border-color: var(--main, var(--accent)); }
 .bfy-btn.primary:hover { filter: brightness(1.08); }
 .bfy-btn.quiet { border-color: transparent; color: var(--dim); }
 .bfy-btn[disabled] { opacity: .45; cursor: default; }

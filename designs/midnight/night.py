@@ -30,6 +30,12 @@ def stars(n, w, h, seed, big=3):
     return f'<g fill="{PALE}">' + "".join(out) + "</g>"
 
 
+def big(*at, s=5):
+    """Stars with four points, each put where no words stand."""
+    return f'<g fill="{PALE}" opacity=".85">' + "".join(
+        f'<path d="M{x} {y - s}q.7 {s - .7} {s} {s}q-{s - .7} .7-{s} {s}q-.7-{s - .7}-{s}-{s}q{s - .7}-.7 {s}-{s}z"/>' for x, y in at) + "</g>"
+
+
 def house(x, y, s=1.0, lit=2, kind=0, edge="#8d96e0", wall="#6a63b4", side="#232a6e", roof="#141b4d"):
     """One house with its foot on y: two flat walls, a roof with one bright edge, a chimney, lit windows and their glow.
     It is the house of the Guide, so the Guide and every other screen show the same one."""
@@ -67,19 +73,61 @@ def sky(w, h, stops, name="s"):
             % (name, "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in stops), w, h, name))
 
 
+#: The sky behind words. It goes from navy to violet to plum and stays as dark at the foot as it was (the owner, 2 January
+#: 2027: the foot was too light to read on, and the graphics "back except darker"). So the gradient is in the hue, never
+#: in the light: `dark` refuses a tone behind words that is lighter than this morning's darkest-read foot.
+NIGHT = ((0, "#050820"), (.26, "#080c2e"), (.5, "#100e3b"), (.68, "#1d0f40"), (.8, "#260d3a"), (1, "#260d3a"))
+
+
+def light(c):
+    """How light a colour is, 0 to 1, as the eye weighs it."""
+    v = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return sum(k * (x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4) for k, x in zip((.2126, .7152, .0722), v))
+
+
+def dark(*tones, most="#11153f"):
+    for c in tones:
+        assert light(c) <= light(most), f"{c} is lighter than the night may be behind words"
+
+
+dark(*(c for _, c in NIGHT))
+
+
+def near(d, w, h, top, low, ridge, name):
+    """A hill behind words: its crest catches a little light, and it is darker than the sky under it."""
+    dark(top, low)
+    return (f'<defs><linearGradient id="{name}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{top}"/><stop offset=".55" stop-color="{low}"/></linearGradient></defs>'
+            f'<path fill="url(#{name})" d="{d}V{h}H0z"/><path fill="none" stroke="{ridge}" stroke-width="1.4" d="{d}"/>')
+
+
 def land(lit=False):
-    """Behind every screen: quiet, no house, nothing bright where words stand. The foot is as dark as the top, where
-    reading is easiest (the owner, 2 January 2027): hills are told apart by their ridges, never by a light ground.
-    `lit` is the page in front of the sign-in and the page that does not exist, which hold little else: there the
-    house stands on the far hill."""
+    """Behind every screen on a computer and a tablet: the whole night, in dark tones. Stars, the moon and the lights stand
+    where a conversation has no words, at its right. `lit` is a screen with nothing said on it yet, the page in front of
+    the sign-in and the page that does not exist: there the house stands large on the far hill."""
     w, h = 1600, 1000
-    return svg(w, h, sky(w, h, ((0, "#060b22"), (.34, "#080e2c"), (.62, "#0a1135"), (.82, "#11153f"), (1, "#11153f")))
-               + f'<g opacity=".55">{stars(46, w, 560, 7, 0)}</g>'
-               + hill("M0 812C210 742 380 766 560 800S930 862 1130 800 1450 742 1600 776", w, h, "#0d1439", "#1a2354")
-               + (house(905, 838, 1.9) if lit else "")
-               + hill("M0 872C260 828 420 900 700 884S1190 812 1600 872", w, h, "#0a1030", "#161e49")
-               + (way("M936 850C930 876 990 884 970 906S850 926 866 950 900 980 880 998", 3, 11) if lit else "")
-               + hill("M0 946C330 898 620 958 900 940S1370 902 1600 938", w, h, "#080d27", "#11183e"))
+    return svg(w, h, sky(w, h, NIGHT)
+               + stars(120, w, 640, 7, 0) + (stars(0, w, 560, 12, 9) if lit else big((1196, 236), (1268, 62), (1440, 330), (1512, 86), (1330, 430))) + moon(1372, 150, 18)
+               + near("M0 770C210 700 380 724 560 758S930 820 1130 758 1450 700 1600 734", w, h, "#151142", "#0c0d33", "#3b2f78", "a")
+               + (house(905, 796, 1.9) if lit else house(1262, 727, .8) + house(1322, 720, .66, lit=1, kind=1) + house(1214, 740, .6, lit=1, kind=1))
+               + near("M0 846C260 802 420 874 700 858S1190 786 1600 846", w, h, "#110f3d", "#090b2b", "#2e2a6b", "b")
+               + (way("M936 808C930 834 990 842 970 864S850 884 866 908 900 938 880 956", 3, 11) if lit else way("M1272 732C1266 748 1310 754 1296 768S1232 782 1244 798", 2.2, 8, .8))
+               + near("M0 930C330 882 620 942 900 924S1370 886 1600 922", w, h, "#0d0e35", "#070923", "#282661", "c"))
+
+
+def land_small(lit=False):
+    """The same night for a phone, where words stand everywhere: stars at the right, where lines end, the three hills and, over the message box where the
+    words end, three houses with a light on. With nothing said yet there is the moon, and the house with its dotted way."""
+    w, h = 430, 932
+    return svg(w, h, sky(w, h, NIGHT)
+               + (f'<g transform="translate(0 96)">{stars(66, w, 540, 5, 0) + stars(0, w, 460, 4, 6)}</g>' if lit else
+                  f'<g transform="translate(270 0)" opacity=".85">{stars(30, 160, 760, 5, 0)}</g>')
+               + (moon(352, 250, 17) if lit else "")
+               + near("M0 690C70 654 128 664 190 682S330 700 430 664", w, h, "#151142", "#0c0d33", "#3b2f78" if lit else "#2a2159", "a")
+               + (house(292, 690, 1.75) if lit else "")
+               + near("M0 748C80 722 150 752 240 750S360 722 430 736", w, h, "#110f3d", "#090b2b", "#2e2a6b", "b")
+               + (way("M322 700C316 718 356 724 344 738S262 752 272 768 304 786 290 804", 2.6, 9) if lit else "")
+               + ("" if lit else house(356, 800, .95) + house(398, 800, .7, lit=1, kind=1) + house(316, 805, .6, lit=1, kind=1))
+               + near("M0 812C100 786 190 820 280 812S390 794 430 802", w, h, "#0d0e35", "#070923", "#282661", "c"))
 
 
 def menu():
@@ -97,14 +145,18 @@ def menu():
 
 
 def dusk():
-    """The foot of the menu on a phone: the same house on its hill, in the free room over the orb."""
+    """The foot of the open menu, at every width: the house on its hill, in the free room over the orb. Clear at the top, so the
+    list above it fades into it."""
     w, h = 304, 320
-    return svg(w, h, sky(w, h, ((0, "#0a1440"), (.2, "#121949"), (.4, "#262257"), (.52, "#523862"), (1, "#523862")))
-               + hill("M0 158C60 130 120 144 170 150S256 134 304 148", w, h, "#1d2155", "#31356f")
+    return svg(w, h, '<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0a1440" stop-opacity="0"/><stop offset=".2" stop-color="#161748"/>'
+               '<stop offset=".38" stop-color="#331f5a"/><stop offset=".52" stop-color="#5f3362"/></linearGradient></defs>'
+               f'<rect width="{w}" height="{h}" fill="url(#s)"/>'
+               + f'<g transform="translate(0 34)">{stars(30, w, 104, 9, 0)}</g>' + big((18, 100), (52, 132), (292, 84), (120, 138))
+               + hill("M0 158C60 130 120 144 170 150S256 134 304 148", w, h, "#1f1d55", "#413a80")
                + house(214, 158, 1.15)
-               + hill("M0 180C80 156 150 176 200 172S276 160 304 168", w, h, "#171c4e", "#282f6a")
+               + hill("M0 180C80 156 150 176 200 172S276 160 304 168", w, h, "#18184c", "#33306f")
                + way("M234 165C230 176 262 182 246 196S176 214 196 236 214 262 204 300", 2.2, 7)
-               + hill("M0 252C80 230 150 254 200 258S276 248 304 254", w, h, "#101645", "#1e2560")
+               + hill("M0 252C80 230 150 254 200 258S276 248 304 254", w, h, "#101341", "#25255f")
                + f'<path fill="#0b1137" d="M0 300C90 278 214 312 304 292V{h}H0z"/>')
 
 
@@ -149,10 +201,21 @@ def news_small():
 
 
 def foot():
-    """The foot of an ordinary page: two quiet hills, hardly lighter than the page."""
-    w, h = 1200, 190
-    return svg(w, h, hill("M0 72C190 8 330 40 520 60S840 92 1000 48 1140 20 1200 30", w, h, "#0a143c", "#141e50")
-               + hill("M0 126C230 84 420 136 640 126S1010 76 1200 116", w, h, "#0b1742", "#18235a"), "xMidYMax slice")
+    """The foot of an ordinary page: dusk over two hills and one lit house, in tones no lighter than the page."""
+    w, h = 1200, 260
+    dark("#1d0f40", "#260d3a")
+    return svg(w, h, '<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#081237" stop-opacity="0"/><stop offset=".3" stop-color="#1d0f40" stop-opacity=".8"/>'
+               '<stop offset=".62" stop-color="#260d3a"/></linearGradient></defs>' f'<rect width="{w}" height="{h}" fill="url(#s)"/>'
+               + stars(26, w, 120, 15, 0) + big((420, 74), (566, 96), (1010, 60), (872, 92), (262, 90))
+               + near("M0 142C190 78 330 110 520 130S840 162 1000 118 1140 90 1200 100", w, h, "#151142", "#0d0f38", "#3b2f78", "a")
+               + '<g opacity=".8">' + house(742, 151, 1.15) + "</g>" + way("M762 156C758 168 792 174 780 186S724 200 736 216", 2.2, 8)
+               + near("M0 196C230 154 420 206 640 196S1010 146 1200 186", w, h, "#110f3d", "#090c30", "#2e2a6b", "b"), "xMidYMax slice")
+
+
+def page():
+    """The top of an ordinary page: a few stars, right of where its title ends."""
+    w, h = 1200, 150
+    return svg(w, h, f'<g transform="translate(830 0)">{stars(26, 370, h, 31, 5)}</g>', "xMaxYMin slice")
 
 
 def rest():
@@ -163,7 +226,7 @@ def rest():
                + house(132, 103, 1.3) + way("M156 112C150 120 176 122 168 130", 2, 6), "xMidYMid meet")
 
 
-DRAWN = {"land": land, "menu": menu, "dusk": dusk, "head": head, "news": news, "news-small": news_small, "foot": foot, "rest": rest}
+DRAWN = {"land": land, "land-lit": lambda: land(True), "land-small": land_small, "land-small-lit": lambda: land_small(True), "page": page, "menu": menu, "dusk": dusk, "head": head, "news": news, "news-small": news_small, "foot": foot, "rest": rest}
 
 
 def css():

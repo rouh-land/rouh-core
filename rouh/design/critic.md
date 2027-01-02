@@ -72,6 +72,6 @@ You are looking at a screen in each state it can be in. Your only job is to take
 
 List every label, badge, word, icon, border, line of help and element that could go with the meaning still clear, in every state, and most of all where it repeats down a history. For each, say what it is, the state it is in, and why the screen is still clear without it.
 
-Three things are never on your list: the one picture or large number that carries the view (but on a screen people work in, one that stands between the title and what they came for is), its colour, and empty space. Nor is a screen's own name or its one way back. If there are two such pictures, one is.
+Four things are never on your list: a drawn part the screen had before this change (say it if it makes words hard to read, and nothing more), the one picture or large number that carries the view (but on a screen people work in, one that stands between the title and what they came for is), its colour, and empty space. Nor is a screen's own name or its one way back. If there are two such pictures, one is.
 
 Finish with one line: the number of things to remove.

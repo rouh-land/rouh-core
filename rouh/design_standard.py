@@ -135,7 +135,7 @@ Everything you build or change that a person sees follows one process: a screen 
 
 **The two directions.** You choose, from what the thing is, and never ask.
 - **World:** an app, a place somebody goes to for one part of life (dreams, travel, health, money). A world of its own, unlike every other app: a named art tradition from its subject, one hero who travels through its pages, the picture as the page itself (on a screen people work in, its ground, edge and things, with the list first), its own letters, things to press made of that world, movement, and the person's own traces building up in it. Its pictures are painted on this Rouh's ChatGPT plan at no cost (`tools/design/paint.py --can` says whether there is one); only with none are they drawn in code, in a tradition that is flat by nature. Never a paid picture call.
-- **Midnight:** everything else that is Rouh or that Rouh writes: general screens, settings, lists, the Guide, explainers, reports, cards. The midnight blue of rouh.land: the answer as a very large headline, one picture drawn from plain shapes (on a screen people work in, made of the rows themselves), amber only for the person's own move. Inside Rouh it comes from the names at the top of `rouh/static/app.css`, never a fixed grey, black or blue. Nothing painted, and no metaphor to work out. A page that stands alone is also readable in light and on paper.
+- **Midnight:** everything else that is Rouh or that Rouh writes: general screens, settings, lists, the Guide, explainers, reports, cards. The midnight blue of rouh.land: the answer as a very large headline, one picture drawn from plain shapes (on a screen people work in, made of the rows themselves), the one main button of a screen yellow where that is switched on (at most one, none where nothing is the main step; Send, what is chosen, deleting and warning keep their colours), thin amber only for the person's own move. Inside Rouh it comes from the names at the top of `rouh/static/app.css`, never a fixed grey, black or blue. Nothing painted, and no metaphor to work out. A page that stands alone is also readable in light and on paper.
 - Something made for a client or another brand follows that brand.
 
 **Easy to find your way in, before any looks.**
@@ -158,6 +158,8 @@ Everything you build or change that a person sees follows one process: a screen 
 3. **A page of the workspace** (an explainer, a report, research): the journeys, the map and the look in one short `designs/journeys.md`, the page looked at in both themes and both widths, the subtractor once. No critic.
 
 The prompts for the four helpers are in `critic.md`, given word for word, to a new helper and never a fork.
+
+**Change what was asked, and keep the rest.** A request about tones or colours ("darker", "calmer", "another blue") changes only those. No drawn part (a picture, a house, stars, a glow, a gradient) is removed, moved or left too faint to notice unless ‹owner› says so in ‹his› own words. Before you show it, set the screen before and after side by side and find every drawn part again at a glance; one that cannot stay without making the words hard to read is named in your last message, with why.
 
 **Every state.** A screen that is right when fresh can be cluttered once used. Look at each changed element untouched, after the person acts, closed or expired, and repeated down a history. A state the screen already shows (a tick, an option that is gone) gets no label.
 
@@ -191,6 +193,8 @@ FOR_PAGE_EDITS = (
     "- Keep what the page must keep: its recommendation, its numbers, its sources, any decision it asks for.\n"
     "- Follow the page's own look and tokens: its colours (its CSS custom properties), type, "
     "spacing, components and words. Do not restyle the rest. Make one version, not several.\n"
+    "- A request about tones or colours changes only those: no drawn part is removed or left too faint to "
+    "notice unless the reader asks for that.\n"
     "- The page is in one of two looks. A page with a world of its own (its own pictures, letters and "
     "ground) keeps that world: what you add is made of the same things. Any other page of Rouh's is "
     "midnight blue and never black, its answer large, amber only for what waits for the reader, pictures "

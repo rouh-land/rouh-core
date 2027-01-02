@@ -21,7 +21,7 @@
 .inc :focus-visible, .inc-cmp :focus-visible, .inc-toast :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .inc .ctl, .inc-cmp .ctl { width: auto; flex: 0 0 auto; padding: 0 14px; min-height: 36px; display: inline-flex; align-items: center; gap: 8px; }
 .inc .ctl.small { min-height: 30px; padding: 0 10px; font-size: 12.5px; }
-.inc-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 650; }
+.inc-primary { background: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); border-color: var(--main, var(--accent)); font-weight: 650; }
 .inc-primary:hover:not(:disabled) { filter: brightness(1.08); }
 .inc .ctl .inc-ic svg, .inc-cmp .ctl .inc-ic svg { color: currentColor; }
 .inc-primary .inc-ic, .inc-primary .inc-ic svg { color: var(--accent-ink); }

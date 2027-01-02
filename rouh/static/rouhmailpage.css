@@ -75,7 +75,7 @@
 .rmail-card .rmail-address { margin: 0; justify-content: space-between; flex-wrap: nowrap; }
 .rmail-card a.rmail-btn { text-decoration: none; }
 .rmail-card .ctl.rmail-btn { min-height: 44px; padding: 6px 16px; font-size: 13px; color: var(--text); border-color: var(--dimmer); flex: none; }
-.rmail-card .ctl.rmail-btn.primary { color: var(--accent-ink); border-color: var(--accent); }
+.rmail-card .ctl.rmail-btn.primary { color: var(--main-ink, var(--accent-ink)); border-color: var(--main, var(--accent)); }
 .rmail-fine { display: block; margin: 0; font-size: 13px; line-height: 1.5; color: var(--dim); overflow-wrap: anywhere; }
 .rmail-fine[hidden] { display: none; }
 .rmail-fine.warn { color: var(--warn); }

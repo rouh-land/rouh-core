@@ -22,4 +22,4 @@ One look for all of Rouh's general screens. The values live in `rouh/static/midn
 
 **The pictures** are made by `night.py`, from shapes. Nothing is painted and nothing is fetched.
 
-Yellow as a main button is only on Chats in the menu and only where `midnight_yellow` is on (`midnight.yellow`, `data-main="yellow"` on the page); amber `#ffb547` stays "your move".
+`--main` `#ffd04a` with `--main-ink` `#1d1402` is the one main button of a screen, set only where `midnight_yellow` is on (`midnight.yellow`, `data-main="yellow"` on the page); without it a main button is the accent. `mainButton` in `app/helpers.js` keeps it to at most one. Amber `#ffb547` stays "your move", thin and never a filled button.

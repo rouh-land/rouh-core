@@ -507,7 +507,7 @@ padding:4px 9px;cursor:pointer}
 .cp-def[aria-pressed="true"]{color:var(--bg);background:var(--copy);border-color:var(--copy)}
 .mgr input.cp-hex{width:10ch;font-family:var(--mono);font-size:12.5px;padding:4px 8px}
 .cp-why{flex-basis:100%;margin:0;font-size:12px;color:var(--cat-amber)}
-.cp-save{font-size:12px;font-weight:600;background:var(--primary);color:var(--on-fg);border:0;border-radius:7px;
+.cp-save{font-size:12px;font-weight:600;background:var(--main, var(--primary));color:var(--main-ink, var(--on-fg));border:0;border-radius:7px;
 padding:5px 12px;cursor:pointer}
 .cp-save:disabled{opacity:.35;cursor:default}
 .mgr-row .n{font-family:var(--mono);font-size:11px;color:var(--subtle);white-space:nowrap}
@@ -517,7 +517,7 @@ padding:5px 9px;cursor:pointer}
 .del[disabled]{opacity:.45;cursor:not-allowed}
 .mgr-add{margin-top:10px;border-top:1px dashed var(--border);padding-top:14px}
 .mgr-add .sw{visibility:hidden}
-.mgr-add .go{font-size:12.5px;background:var(--primary);color:var(--on-fg);border:0;border-radius:7px;padding:6px 12px;cursor:pointer}
+.mgr-add .go{font-size:12.5px;background:var(--main, var(--primary));color:var(--main-ink, var(--on-fg));border:0;border-radius:7px;padding:6px 12px;cursor:pointer}
 .mgr-add .go[disabled]{opacity:.4;cursor:not-allowed}
 .mgr-add .why{grid-column:2 / -1;margin:0;font-size:12px;color:var(--primary)}
 .mgr-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;
@@ -915,6 +915,8 @@ text-decoration:none;line-height:1.2}
 .ogs-btn:hover{border-color:var(--primary);color:var(--primary)}
 .ogs-btn.primary{background:var(--primary);border-color:var(--primary);color:var(--on-fg)}
 .ogs-btn.primary:hover{filter:brightness(1.08);color:var(--on-fg)}
+/* The one main button of a goal's page; the others there repeat down a list and stay blue. */
+.ogs-btn.primary.gp-goall{background:var(--main, var(--primary));border-color:var(--main, var(--primary));color:var(--main-ink, var(--on-fg))}
 .ogs-btn:disabled{opacity:.55;cursor:default}
 .ogs-said{font-size:13.5px;color:var(--muted)}
 .ogs-btn.small{font-size:12.5px;padding:5px 12px}

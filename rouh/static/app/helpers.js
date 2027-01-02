@@ -93,6 +93,41 @@ Object.keys(CQ_HERE).forEach(function (name) {
 });
 window.RouhCq = cqWatch;
 
+/* The one main button of a screen (‹owner›, 2 January 2027, task 259: the important or primary button is yellow). Each
+   main button draws with --main (midnight.css, part 3), so one alone on a screen is yellow with nothing done here. Where
+   several stand together at most one keeps it: the one in the window on top, then the one marked `data-main-btn`, then
+   the one of the form being filled in. Otherwise none is the main step, and all keep the blue (`data-not-main`).
+   It runs only where the yellow is on. */
+var MAIN_BTNS = '.primary, .ac-main, .ou-primary, .ct-save, .ab-yes, .pp-go, .ib-step-go, .pe-go, .aps-strong, .bx-primary, .dc-main, '
+  + '.dv-primary, .pair-bar-go, .hh-main, .hb2-cta, .inc-primary, .mc-primary, .nf-primary, .off-primary, '
+  + '.is-main, .pr-save, .rc-zip, .th-primary, .tr-primary, .wl-primary';
+/** @param {Element} e */
+function mainSeen(e) {
+  return !e.closest('[inert], [aria-hidden="true"]') && (e.checkVisibility ? e.checkVisibility({ visibilityProperty: true }) : e.getClientRects().length > 0);
+}
+function mainButton() {
+  // bounded: the main buttons of one screen, a handful
+  var all = Array.prototype.slice.call(document.querySelectorAll(MAIN_BTNS)).filter(mainSeen);
+  var over = all.filter(function (e) { return e.closest('dialog[open], [role="dialog"], [role="alertdialog"]'); });
+  var from = over.length ? over : all, form = document.activeElement && document.activeElement.closest('form');
+  var one = from.length === 1 ? from[0] : from.filter(function (e) { return e.hasAttribute('data-main-btn'); })[0]
+    || (form && from.filter(function (e) { return form.contains(e); })[0]) || null;
+  // The menu open over a screen has its own, Chats: one yellow button in sight, so the screen under it goes blue.
+  var chats = document.getElementById('generalRow');
+  if (!over.length && chats && chats.getClientRects().length && chats.getBoundingClientRect().right > 0 && mainSeen(chats)
+    && !document.documentElement.classList.contains('chats-list')) one = null;
+  all.forEach(function (e) { if (e.hasAttribute('data-not-main') !== (e !== one)) e.toggleAttribute('data-not-main', e !== one); });
+}
+if (document.documentElement.dataset.main === 'yellow' && window.MutationObserver) {
+  var mainDue = 0, mainSoon = function () {
+    if (mainDue) return;
+    mainDue = window.setTimeout(function () { mainDue = 0; mainButton(); }, 120);
+  };
+  new MutationObserver(mainSoon).observe(document.body, { childList: true, subtree: true, attributeFilter: ['hidden', 'class', 'open', 'inert'] });
+  document.addEventListener('focusin', mainSoon);
+  mainSoon();
+}
+
 /* A silo as a small chip: its colour as a dot and its name (rouh/silos.py). `c`
    is {key, name, colour}, the colour as #rrggbb; a page that lists a thing's
    label draws one per silo, in the account's order. */

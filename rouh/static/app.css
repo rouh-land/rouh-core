@@ -1051,7 +1051,7 @@ html:not(.panes-ready) #cardsEmpty { visibility: hidden; }
   background: var(--panel-2, var(--panel)); border: 1px solid var(--line);
 }
 .ou-back:hover, .ou-btn:hover, .ou-up:hover { border-color: var(--dim); }
-.ou-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.ou-primary { background: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); border-color: var(--main, var(--accent)); font-weight: 600; }
 .ou-primary:hover { border-color: var(--text); }
 .orb-usage-view button:focus-visible, .orb-usage-view a:focus-visible, .orb-usage-view input:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
@@ -2098,8 +2098,8 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
    way before the button on the right does, because a name can be any length
    and "New chat" cannot. */
 .head-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ctl.small.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
-.ctl.small.primary:hover { color: var(--bg); filter: brightness(1.08); }
+.ctl.small.primary { background: var(--main, var(--accent)); border-color: var(--main, var(--accent)); color: var(--main-ink, var(--bg)); font-weight: 600; }
+.ctl.small.primary:hover { color: var(--main-ink, var(--bg)); filter: brightness(1.08); }
 
 /* ---------- the sidebar ----------
 
@@ -3770,7 +3770,7 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 .share-said.good { color: var(--good); }
 .share-said.bad { color: var(--bad); }
 .share-foot .ctl.small { flex: 0 0 auto; height: 28px; display: inline-flex; align-items: center; gap: 6px; }
-.share-foot .ctl.small.primary svg { color: var(--bg); }
+.share-foot .ctl.small.primary svg { color: var(--main-ink, var(--bg)); }
 /* A disabled primary must not read as a live one. The accent at half opacity
    on black is still a blue button, and Copy link is disabled until the
    server has said what the link is, and Save while it saves. So it gives up
@@ -7576,7 +7576,7 @@ a.ct-file-name:focus-visible { outline: 2px solid var(--accent); outline-offset:
   appearance: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
   min-height: 34px; padding: 6px 14px; border-radius: var(--radius-s);
 }
-.ct-save { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+.ct-save { background: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); border: 1px solid var(--main, var(--accent)); }
 .ct-save:hover:not([disabled]) { filter: brightness(1.08); }
 .ct-cancel { background: transparent; color: var(--text); border: 1px solid var(--line); }
 .ct-cancel:hover:not([disabled]) { background: var(--panel-2); border-color: var(--dimmer); }
@@ -7630,7 +7630,7 @@ a.ct-file-name:focus-visible { outline: 2px solid var(--accent); outline-offset:
   appearance: none; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600;
   min-height: 38px; padding: 8px 16px; border-radius: var(--radius-s);
 }
-.ab-yes { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+.ab-yes { background: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); border: 1px solid var(--main, var(--accent)); }
 .ab-yes:hover:not([disabled]) { filter: brightness(1.08); }
 .ab-no { background: transparent; color: var(--text); border: 1px solid var(--line); }
 /* Approve and edit, on an ask that carries it (a guest's larger request, rouh/guest_requests.py). */
@@ -7694,7 +7694,7 @@ a.pp-name:hover { color: var(--accent); text-decoration: underline; }
   appearance: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
   min-height: 36px; padding: 7px 14px; border-radius: var(--radius-s); white-space: nowrap;
 }
-.pp-go { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+.pp-go { background: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); border: 1px solid var(--main, var(--accent)); }
 .pp-go:hover:not([disabled]) { filter: brightness(1.08); }
 .pp-go[disabled] { cursor: default; opacity: 0.5; }
 .pp-go.is-busy { opacity: 1; }
@@ -8145,8 +8145,8 @@ a.pf-co:hover { color: var(--accent); text-decoration: underline; }
   border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
 .ib-step-said { flex: 1 1 100%; min-width: 0; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
 .ib-step-go { display: inline-flex; align-items: center; min-height: 36px; text-decoration: none;
-  background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
-.ib-step .ib-step-go:hover:not([disabled]) { background: var(--accent); border-color: var(--accent); filter: brightness(1.08); }
+  background: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); border-color: var(--main, var(--accent)); font-weight: 600; }
+.ib-step .ib-step-go:hover:not([disabled]) { background: var(--main, var(--accent)); border-color: var(--main, var(--accent)); filter: brightness(1.08); }
 .ib-step-host { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .ib-step-go { min-height: 44px; } }
 /* Answer the invitation from the email (night 45): Yes, Maybe and No, the answer given marked. */
@@ -11572,8 +11572,8 @@ a.att-name:hover { text-decoration: underline; }
   appearance: none; cursor: pointer;
   height: 38px; padding: 0 16px;
   border-radius: var(--radius-s);
-  background: var(--accent); border: 1px solid var(--accent);
-  color: var(--accent-ink); font: inherit; font-size: 13.5px; font-weight: 600;
+  background: var(--main, var(--accent)); border: 1px solid var(--main, var(--accent));
+  color: var(--main-ink, var(--accent-ink)); font: inherit; font-size: 13.5px; font-weight: 600;
 }
 .pe-go:disabled { opacity: 0.6; cursor: progress; }
 @media (max-width: 640px) {

@@ -19,8 +19,8 @@ textarea.bx-in { resize: vertical; }
 .bx-content.is-masked { -webkit-text-security: disc; text-security: disc; }
 .bx-content { min-height: 48px; font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 13.5px; }
 
-.bx-primary.ctl { width: auto; background: var(--accent); border-color: var(--accent);
-  color: var(--accent-ink); font-weight: 650; justify-content: center; white-space: nowrap; }
+.bx-primary.ctl { width: auto; background: var(--main, var(--accent)); border-color: var(--main, var(--accent));
+  color: var(--main-ink, var(--accent-ink)); font-weight: 650; justify-content: center; white-space: nowrap; }
 .bx-primary.ctl:hover { filter: brightness(1.08); border-color: var(--accent); }
 .bx-primary.ctl:disabled { opacity: .55; filter: none; cursor: default; }
 .bx-view .ctl:not(.small):not(.bx-primary) { width: auto; }

@@ -72,7 +72,7 @@
 @keyframes mc-breathe { 50% { opacity: .55; } }
 .mc-btn.mc-strong { border-color: var(--accent); color: var(--accent); font-weight: 650; }
 .mc-btn.mc-danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
-.mc-btn.mc-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.mc-btn.mc-primary { background: var(--main, var(--accent)); border-color: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); font-weight: 650; }
 .mc-btn.mc-primary:hover:not(:disabled) { filter: brightness(1.08); }
 
 /* What a press in a box is doing, and what came of it. */

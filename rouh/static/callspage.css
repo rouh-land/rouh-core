@@ -44,7 +44,7 @@
 .pcl-btn:hover:not(:disabled) { border-color: var(--accent); }
 .pcl-btn:active:not(:disabled) { transform: translateY(1px); }
 .pcl-btn:disabled { opacity: .55; cursor: default; }
-.pcl-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.pcl-btn.primary { background: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); border-color: var(--main, var(--accent)); font-weight: 600; }
 .pcl-btn.quiet { background: transparent; }
 .pcl-btn.small { min-height: 32px; padding: 0 10px; font-size: 13px; }
 .pcl-btn:focus-visible, .pcl-row:focus-visible, .pcl-link:focus-visible, .pcl-scroll:focus-visible,

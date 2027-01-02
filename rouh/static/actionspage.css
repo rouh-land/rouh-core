@@ -34,8 +34,8 @@
 .ac-quiet:disabled, .ac-main:disabled { opacity: .55; cursor: default; }
 .ac-main {
   display: inline-flex; align-items: center; justify-content: center; min-height: 52px; min-width: 132px;
-  padding: 10px 22px; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent);
-  color: var(--accent-ink); font-size: 16.5px; font-weight: 700; transition: filter .15s ease, transform .1s ease;
+  padding: 10px 22px; border-radius: 12px; border: 1px solid var(--main, var(--accent)); background: var(--main, var(--accent));
+  color: var(--main-ink, var(--accent-ink)); font-size: 16.5px; font-weight: 700; transition: filter .15s ease, transform .1s ease;
 }
 .ac-main:hover:not(:disabled) { filter: brightness(1.07); }
 .ac-main:active:not(:disabled) { transform: translateY(1px); }

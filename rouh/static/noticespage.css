@@ -21,7 +21,7 @@
 .nf-verdict { color: var(--text); font-weight: 600; }
 .nf-primary { appearance: none; cursor: pointer; flex: 0 0 auto; white-space: nowrap;
   min-height: 32px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 650;
-  background: var(--accent); border: 1px solid var(--accent); color: var(--accent-ink); }
+  background: var(--main, var(--accent)); border: 1px solid var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); }
 .nf-primary:hover { filter: brightness(1.08); }
 .nf-primary[hidden] { display: none; }
 

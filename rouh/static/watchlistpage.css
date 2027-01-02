@@ -47,7 +47,7 @@
 .wl-view summary:focus-visible, .wl-in:focus-visible {
   outline: 2px solid var(--focus); outline-offset: 2px; }
 .wl-view .ctl:active, .wl-view button:active { transform: translateY(1px); }
-.wl-primary.ctl { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.wl-primary.ctl { background: var(--main, var(--accent)); border-color: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); font-weight: 650; }
 .wl-primary.ctl svg { color: var(--accent-ink); }
 .wl-primary.ctl:hover { filter: brightness(1.08); border-color: var(--accent); }
 .wl-ghost.ctl { background: transparent; text-decoration: none; }

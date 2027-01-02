@@ -28,3 +28,16 @@ The 17 words, labels and buttons stay: see above.
 ## Chats in yellow, asked and not decided, 2 January 2027
 
 ‹owner›: "the important buttons maybe need to be yellow? As primary buttons? Just asking", and then "For example - the chats button in the menu. This is the most important button." Built behind its own switch, `midnight_yellow`, off until they turn it on: yellow while another screen is open, the light blue of what is open on Chats. What waits stays a thin bar, an outline or a small mark in amber, never a filled button. The phone's bottom bar was drawn in yellow too and left blue: two filled buttons side by side hide which side is open.
+
+## The drawn parts back, and yellow decided, 2 January 2027
+
+‹owner›: "Yes, use the yellow buttons for when it is important or primary. Btw, you removed a lot of the graphics - the house in the bottom of the menu for example. I liked it and I never said remove it. Also there were stars and other stuff around. Bring those back. I just wanted everything to be darker tones."
+
+What had happened, seen side by side at four sizes with a full list in Active: nothing had been deleted, but the dusk, the hills and the stars behind a chat and at the foot of ordinary pages could no longer be told from the ground. And on a tablet, where the menu's house stood only above the list, a long list pushed it out.
+
+- The gradient came back in its hue, navy to violet to plum, at the darkness of that morning or under it. `dark` in `night.py` refuses a lighter tone.
+- Hills by a bright ridge, 40 stars behind words and 120 where nothing is said, stars with four points only where no words stand, the moon, the village and its dotted way.
+- A phone has a night drawn for it, with three lit houses on the hill over the message box.
+- The menu has its house at the foot whenever the list is long, at every width.
+- Ordinary pages have stars at the top and a lit house at the foot.
+- Tried and left: the moon at the foot of the menu (behind an icon), and two house scenes at once in a short menu.

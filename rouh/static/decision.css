@@ -234,7 +234,7 @@ a.dq-item-side-l:hover { text-decoration: underline; }
 }
 .dq-btn:hover:not(:disabled) { border-color: var(--dq-accent); }
 .dq-btn:disabled { opacity: .55; cursor: default; }
-.dq-btn.primary { background: var(--dq-accent); border-color: var(--dq-accent); color: var(--dq-ink); }
+.dq-btn.primary { background: var(--main, var(--dq-accent)); border-color: var(--main, var(--dq-accent)); color: var(--main-ink, var(--dq-ink)); }
 .dq-btn.danger { background: var(--dq-warn); border-color: var(--dq-warn); color: #1d1405; }
 .dq-btn.ghost { background: transparent; border-color: transparent; color: var(--dq-dim); }
 .dq-btn.ghost:hover:not(:disabled) { color: var(--dq-text); border-color: var(--dq-line); }

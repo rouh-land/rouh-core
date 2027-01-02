@@ -542,10 +542,10 @@ a.hb-raised.work:hover { text-decoration: underline; }
 .hb2-facts li.bad::before { content: "\00d7 "; font-weight: 700; }
 .hb2-verdict-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 4px; }
 .hb2-cta { width: auto; min-height: 44px; display: inline-flex; align-items: center; padding: 0 18px; text-decoration: none;
-  background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; font-size: 14px; }
+  background: var(--main, var(--accent)); border-color: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); font-weight: 650; font-size: 14px; }
 .hb2-cta:hover { filter: brightness(1.08); border-color: var(--accent); }
 .hb2-cta.quiet { background: var(--panel-2); border-color: var(--line); color: var(--text); }
-.hb2-head-acts .ctl.primary { color: var(--accent-ink); }
+.hb2-head-acts .ctl.primary { color: var(--main-ink, var(--accent-ink)); }
 
 .hb2-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .hb2-tile {

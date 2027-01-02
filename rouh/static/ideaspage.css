@@ -92,7 +92,7 @@
 .ide-btn:hover { border-color: var(--dim); }
 .ide-btn:active { transform: scale(0.97); }
 .ide-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.ide-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.ide-btn.primary { background: var(--main, var(--accent)); border-color: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); font-weight: 650; }
 .ide-btn.primary:hover { filter: brightness(1.08); }
 .ide-btn.quiet { border-color: transparent; background: transparent; color: var(--dim); }
 .ide-btn.quiet:hover { color: var(--text); background: var(--ide-row-hover); }

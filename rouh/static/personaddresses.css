@@ -54,7 +54,7 @@
   color: var(--accent); background: transparent; border: 1px solid var(--line);
 }
 .pa-btn:hover:not([disabled]) { border-color: var(--accent); }
-.pa-btn.is-main { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.pa-btn.is-main { color: var(--main-ink, var(--accent-ink)); background: var(--main, var(--accent)); border-color: var(--main, var(--accent)); }
 .pa-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pa-btn[disabled], .pa button[disabled] { cursor: default; opacity: 0.55; }
 .pa-empty { margin: 0; padding: 6px 0; font-size: 13px; color: var(--dimmer); }

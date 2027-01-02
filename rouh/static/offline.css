@@ -88,7 +88,7 @@ li.off-what-from { margin-top: 0; }
 .off-hint { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--dim); }
 .off-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
 .off-acts .ctl.small { width: auto; }
-.off-primary.ctl { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.off-primary.ctl { background: var(--main, var(--accent)); border-color: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); font-weight: 650; }
 .off-primary.ctl:hover { filter: brightness(1.08); border-color: var(--accent); }
 .off-primary.ctl:disabled { filter: none; opacity: 0.6; }
 .off-how summary { cursor: pointer; font-size: 13px; color: var(--accent); margin-top: 4px; }

@@ -322,7 +322,7 @@ a.bf-past-text:hover { text-decoration: underline; }
 .bf-btn:hover:not(:disabled) { border-color: var(--dim); }
 /* One that takes you somewhere is a link (`goLink`), drawn as the button. */
 a.bf-btn { display: inline-block; text-decoration: none; }
-.bf-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.bf-btn.primary { background: var(--main, var(--accent)); border-color: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); font-weight: 600; }
 .bf-btn:disabled { opacity: 0.5; cursor: default; }
 .bf-pick-steps {
   list-style: none; margin: 0 0 10px; padding: 0; display: flex; gap: 14px; flex-wrap: wrap;

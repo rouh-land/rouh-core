@@ -42,7 +42,7 @@
 /* The ones that take you somewhere are links (`goBtn`), drawn as the buttons beside them. */
 a.syn-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .syn-btn:disabled { opacity: 0.45; cursor: default; }
-.syn-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.syn-btn.primary { background: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); border-color: var(--main, var(--accent)); font-weight: 600; }
 .syn-btn.quiet { background: transparent; color: var(--dim); }
 .syn-btn.quiet:hover { color: var(--text); }
 .syn-btn.danger { border-color: rgba(255, 122, 112, 0.5); color: #ffb3ab; background: transparent; }

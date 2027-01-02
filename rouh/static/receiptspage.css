@@ -14,8 +14,8 @@
   min-height: 32px; padding: 4px 10px; border-radius: var(--radius-s); border: 1px solid var(--line);
   background: var(--panel-2); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600;
 }
-.rc-zip.ctl { width: auto; margin-left: auto; background: var(--accent); border-color: var(--accent);
-  color: var(--accent-ink); font-weight: 650; }
+.rc-zip.ctl { width: auto; margin-left: auto; background: var(--main, var(--accent)); border-color: var(--main, var(--accent));
+  color: var(--main-ink, var(--accent-ink)); font-weight: 650; }
 .rc-zip.ctl:hover { filter: brightness(1.08); border-color: var(--accent); }
 
 .rc-sum { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }

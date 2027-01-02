@@ -16,5 +16,5 @@ In the person's words. Each starts where it starts today and takes no more press
 ## Of the look
 - L1. In the first second it is one place: menu, chat, page and dialog are the same night.
 - L2. What can be pressed is told from what is only read without reading.
-- L3. Amber means: your move. Nothing else is amber but windows.
+- L3. Thin amber means: your move. The one filled yellow button is the main step of a screen (since 2 January 2027). Nothing else is amber but windows.
 - L4. No words are harder to read than before: 4.5 to 1 or better everywhere.

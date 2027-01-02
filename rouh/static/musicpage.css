@@ -33,7 +33,7 @@
 .msc-btn.icon.on::after { content: ""; position: absolute; bottom: 5px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px;
   border-radius: 50%; background: currentColor; }
 .msc-btn small { font-size: 10px; font-weight: 700; margin-left: -6px; }
-.msc-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.msc-btn.primary { background: var(--main, var(--accent)); border-color: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); font-weight: 600; }
 .msc-btn.primary:hover { filter: brightness(1.08); }
 .msc-btn.primary:disabled { background: var(--panel); border-color: var(--line); color: var(--dimmer); filter: none; }
 .msc-btn.play { width: 56px; min-height: 56px; padding: 0; }

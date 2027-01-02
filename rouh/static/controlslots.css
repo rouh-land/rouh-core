@@ -529,7 +529,7 @@
 .crr-box-error:empty { display: none; }
 .crr-box-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
 .crr-box-foot .ctl { width: auto; min-height: 44px; min-width: 88px; justify-content: center; }
-.crr-box-foot .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.crr-box-foot .primary { background: var(--main, var(--accent)); border-color: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); font-weight: 650; }
 
 .crr-toast {
   position: fixed; z-index: 90;

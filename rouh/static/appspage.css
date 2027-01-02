@@ -24,7 +24,7 @@
   background: var(--panel-2); }
 .aps-view .ctl.small::after { content: ""; position: absolute; inset: -4px 0; }
 .aps-view .run-head .ctl.small { min-height: 36px; }
-.ctl.aps-strong, .aps-view .ctl.small.aps-strong { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.ctl.aps-strong, .aps-view .ctl.small.aps-strong { background: var(--main, var(--accent)); border-color: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); font-weight: 650; }
 .ctl.aps-strong:hover { filter: brightness(1.08); border-color: var(--accent); color: var(--accent-ink); }
 .ctl.aps-strong svg { color: var(--accent-ink); }
 .aps-view .ctl.aps-quiet { background: transparent; border-color: transparent; color: var(--dim); }

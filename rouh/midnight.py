@@ -16,9 +16,11 @@ from functools import lru_cache
 from pathlib import Path
 
 NAME = "midnight_look"
-#: Chats, the main button, in yellow. Only asked about by the owner (2 January 2027: "For example - the chats button in the
-#: menu. This is the most important button."), so it is off until they turn it on.
+#: The main button of a screen in yellow, Chats in the menu among them (the owner, 2 January 2027: "Yes, use the yellow buttons
+#: for when it is important or primary"). Part of the look, with a switch of its own.
 YELLOW = "midnight_yellow"
+#: The same yellow for the pages that stand alone: what a main button draws with (midnight.css, part 3).
+MAIN = ":root { --main: #ffd04a; --main-ink: #1d1402; }\n"
 _STATIC = Path(__file__).resolve().parent / "static"
 
 
@@ -54,7 +56,7 @@ def _on(request) -> bool:
 
 
 def yellow(request) -> bool:
-    """Whether the main button, Chats, is yellow on this page: at midnight only, and only once a person turned it on."""
+    """Whether the main button of a screen is yellow on this page: at midnight only."""
     if not on(request):
         return False
     try:
@@ -63,7 +65,7 @@ def yellow(request) -> bool:
 
         me = who(request)
         org = getattr(me, "org_id", None) or None
-        switches.register(YELLOW, switches.CREATOR_OWN[YELLOW], org_id=org, on=False, why="off by itself: only asked about")
+        switches.register(YELLOW, switches.CREATOR_OWN[YELLOW], org_id=org)
         return switches.on_for(YELLOW, me)
     except Exception:  # noqa: BLE001 - a look is never worth a broken page
         return False
@@ -82,6 +84,8 @@ def head(request, signin: bool = False, both: bool = False, night: bool = False)
     names = (["midnight_night.css"] if signin or night else []) + ["midnight_signin.css" if signin else "midnight_pages.css"]
     try:
         css = "".join(_sheet(name, (_STATIC / name).stat().st_mtime_ns) for name in names)
+        if yellow(request):
+            css += MAIN
     except OSError:
         return ""
     if both:

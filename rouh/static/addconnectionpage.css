@@ -32,7 +32,7 @@
 .adc-page .ctl { display: inline-flex; align-items: center; justify-content: center; width: auto; height: auto; min-height: 44px;
   padding: 0 20px; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; }
 .adc-page .ctl:not(.primary) { color: var(--text); }
-.adc-page .ctl.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.adc-page .ctl.primary { background: var(--main, var(--accent)); border-color: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); }
 .adc-page .ctl.primary:hover { filter: brightness(1.08); }
 .adc-page .ctl:disabled { opacity: 0.45; cursor: not-allowed; }
 .adc-go { justify-self: start; }
