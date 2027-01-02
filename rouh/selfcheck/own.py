@@ -33,7 +33,7 @@ from .own_chats import (
     recall_and_save_apart, simple_chat_is_plain,
 )
 from .own_dreams import dream_page_talks_only_to_itself, a_dream_talk_says_only_what_it_can_show, dreams_in_memory_are_the_open_ones, dreams_are_only_ever_kept_sealed, a_shared_reading_is_a_copy_and_ends, the_way_back_needs_both_proofs
-from .own_notion import notion_import_is_kept_sealed, notion_link_goes_only_to_notion, notion_page_talks_only_to_itself, words_between_pages_keep_their_sender
+from .own_notion import notion_import_is_kept_sealed, notion_link_goes_only_to_notion, notion_page_talks_only_to_itself, notion_writes_one_thing_once, words_between_pages_keep_their_sender
 from .own_private import private_therapy_is_met_by_nothing_ordinary
 from .own_jobs import a_start_is_said_only_once_seen, a_stopped_job_is_never_done, codex_only_on_their_words, hand_over_at_once, tools_have_short_lines
 from .own_mail import (  # noqa: F401 - kept under their old names here
@@ -346,6 +346,9 @@ _own(notion_page_talks_only_to_itself, "the page of an import from Notion can ha
 
 _own(words_between_pages_keep_their_sender, "a page in a frame is heard in Safari too",
      "no script sends a message to another page as the last thing a function gives back, which Safari says came from the wrong page")
+
+_own(notion_writes_one_thing_once, "one thing in Notion is one row, and two of one name say what sets them apart",
+     "a page of an import stands twice, or is lost")
 
 _own(notion_link_goes_only_to_notion, "an export is fetched only from Notion",
      "a pasted link, and every redirect after it, is followed only over https on Notion's own addresses, and is never logged")

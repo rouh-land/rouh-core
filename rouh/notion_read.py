@@ -317,7 +317,7 @@ def _write(imp, own, tree: _Tree, got, into: dict[int, int]) -> None:
         if not own.exists():
             raise ni._Stopped
         imp.things.all().delete()
-        imp.items.exclude(thing=0, alone="", into=-1).update(thing=0, alone="", into=-1)
+        imp.items.exclude(thing=0, alone="", into=-1, twin=-1).update(thing=0, alone="", into=-1, twin=-1)
         made = NotionThing.objects.bulk_create([NotionThing(
             made_from=imp, n=t.root.id, pages=max(1, sum(p.kind in ("page", "row") for p in t.pages)), kind=t.kind, first=t.kind, sure=max(0, min(100, t.sure)), lock=t.private, how=t.how,
             said=_sealed(imp, tree.key, {"why": t.why, "lock": t.shut if t.private else "", "shut": t.private, "first": t.first if t.first not in (t.kind, "unknown", "area", "mixed") else "", "evidence": t.evidence, "seen": t.seen, **({"ask": t.ask} if t.ask else {})}))
@@ -328,7 +328,7 @@ def _write(imp, own, tree: _Tree, got, into: dict[int, int]) -> None:
             r.thing, r.alone = where.get(r.n, 0), w.hidden.get(r.n, "")
             r.into = into.get(r.n, r.into)
         NotionItem.objects.bulk_update(rows, ["thing", "into", "alone"], batch_size=500)
-        NotionImport.objects.filter(pk=imp.pk).update(arranged=False)   # some stand in another page now (`notion_tree.arrange`)
+        NotionImport.objects.filter(pk=imp.pk).update(arranged=False, tidy=0)   # some stand in another page now (`notion_tidy.arrange`)
         own.update(state="done", beat=time.time(), counts={k: int(v) for k, v in got.facts.items()})
 
 

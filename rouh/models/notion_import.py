@@ -34,6 +34,9 @@ class NotionImport(models.Model):
     plan = models.JSONField(default=dict, db_default={})
     #: Whether its pages have their place among those beside them (`notion_tree.arrange`).
     arranged = models.BooleanField(default=False, db_default=False)
+    #: Which way of arranging it has had (`notion_tidy.WAY`), and the upload this one brings icons for (`notion_icons.py`), or 0.
+    tidy = models.IntegerField(default=0, db_default=0)
+    icons_for = models.BigIntegerField(default=0, db_default=0)
     made_at = models.FloatField()
     ready_at = models.FloatField(default=0)
 
@@ -85,6 +88,12 @@ class NotionItem(models.Model):
     pos = models.IntegerField(default=-1, db_default=-1)
     full = models.BooleanField(default=False, db_default=False)
     icon = models.TextField(blank=True, default="", db_default="")
+    #: What the export wrote a second time: the page that only holds a table of its own name is that table (`n` of it), and
+    #: is not shown beside it. And what sets it apart from others of its name beside it, sealed.
+    twin = models.IntegerField(default=-1, db_default=-1)
+    line = models.TextField(blank=True, default="", db_default="")
+    #: Whether the picture over the page is kept (`notion_icons.py`).
+    cover = models.BooleanField(default=False, db_default=False)
     size = models.BigIntegerField(default=0)
     #: What was wrong with it: damaged, password, unknown, part, words, empty, missing, or "".
     problem = models.TextField(blank=True, default="")
@@ -226,13 +235,19 @@ class NotionThing(models.Model):
 
 
 class NotionMark(models.Model):
-    """What the owner of a Notion said a page becomes, with everything in it (`notion_tree.py`)."""
+    """What the owner of a Notion said of a page (`notion_tree.py`). What is not said is null."""
 
     id = models.BigAutoField(primary_key=True)
     made_from = models.ForeignKey(NotionImport, on_delete=models.CASCADE, related_name="marks")
     n = models.IntegerField()
-    #: A word of `notion_kinds.DESTS`, or `inside`: as it was read.
-    goes = models.TextField()
+    #: What it was to become while there were several kinds of that, until 2 January 2027. Nothing reads it any more.
+    goes = models.TextField(blank=True, default="", db_default="")
+    #: The app it belongs to with everything in it (0: none, it stays an item), whether it is archived, with everything in
+    #: it, whether it is a task, and whether it is suggested for a lock after the import.
+    app = models.BigIntegerField(null=True, default=None)
+    archived = models.BooleanField(null=True, default=None)
+    task = models.BooleanField(null=True, default=None)
+    later = models.BooleanField(null=True, default=None)
     #: What they wrote of it in their own words, sealed with the upload's key.
     note = models.TextField(blank=True, default="")
     made_at = models.FloatField()
@@ -240,6 +255,64 @@ class NotionMark(models.Model):
     class Meta:
         db_table = "notion_mark"
         constraints = [models.UniqueConstraint(fields=["made_from", "n"], name="notion_mark_once")]
+
+
+class NotionApp(models.Model):
+    """An app that is only planned: what several parts of a Notion could live in together (`notion_apps.py`)."""
+
+    id = models.BigAutoField(primary_key=True)
+    made_from = models.ForeignKey(NotionImport, on_delete=models.CASCADE, related_name="apps")
+    #: Its name, the line under it and the sentence it was defined with, sealed with the upload's key; its picture.
+    said = models.TextField()
+    art = models.TextField(blank=True, default="")
+    #: Whether its owner made it, and whether they took it away.
+    mine = models.BooleanField(default=False)
+    gone = models.BooleanField(default=False)
+    made_at = models.FloatField()
+
+    class Meta:
+        db_table = "notion_app"
+        indexes = [models.Index(fields=["made_from", "id"], name="notion_app_of")]
+
+
+class NotionHint(models.Model):
+    """What Rouh suggests of a page and its owner has not said: an app it fits, or that it is old (`notion_apps.py`)."""
+
+    id = models.BigAutoField(primary_key=True)
+    made_from = models.ForeignKey(NotionImport, on_delete=models.CASCADE, related_name="hints")
+    n = models.IntegerField()
+    app = models.BigIntegerField(default=0)
+    sure = models.IntegerField(default=0)
+    old = models.BooleanField(default=False)
+    #: Why, for each, sealed with the upload's key.
+    said = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "notion_hint"
+        constraints = [models.UniqueConstraint(fields=["made_from", "n"], name="notion_hint_once")]
+
+
+class NotionThought(models.Model):
+    """One time Claude looked over a whole Notion for its owner: for apps, for what fits one, or for what is old."""
+
+    id = models.BigAutoField(primary_key=True)
+    made_from = models.ForeignKey(NotionImport, on_delete=models.CASCADE, related_name="thoughts")
+    #: apps, fit or old; and the app it was for.
+    what = models.TextField()
+    app = models.BigIntegerField(default=0)
+    #: waiting, doing, done or failed.
+    state = models.TextField(default="waiting")
+    done = models.IntegerField(default=0)
+    total = models.IntegerField(default=0)
+    found = models.IntegerField(default=0)
+    error = models.TextField(blank=True, default="")
+    claim = models.TextField(blank=True, default="")
+    beat = models.FloatField(default=0)
+    made_at = models.FloatField()
+
+    class Meta:
+        db_table = "notion_thought"
+        indexes = [models.Index(fields=["made_from", "-id"], name="notion_thought_of"), models.Index(fields=["state", "beat"], name="notion_thought_at_work")]
 
 
 class NotionFix(models.Model):

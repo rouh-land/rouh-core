@@ -337,6 +337,8 @@ class Titles:
         if not found and page and len(title) >= 40:   # Notion cuts a long name short in the file's, not in the page
             found = [n for t, ns in self.by.items() if t.startswith(title) for n in ns]
         found = [n for n in found if (self.rows[n].kind in ni.PAGE_KINDS) == page]
+        # A table and the page that holds it have one name, and the link says by its ending which of them it means.
+        found = [n for n in found if (self.rows[n].kind == "database") == (ext.lower() == ".csv")] or found
         near = [n for n in found if item.n < n <= item.last] or [n for n in found if self.rows[n].up == item.up]
         return near[0] if near else found[0] if len(found) == 1 else None
 

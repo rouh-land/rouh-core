@@ -21,16 +21,15 @@ emoji a title begins with is shown as the icon it was meant to be, and a page ex
 Nobody's words are in an answer's address or a log, and every name is opened only to be shown to whose it is."""
 from __future__ import annotations
 
-import html
 import re
 import time
-from urllib.parse import unquote
 
 from . import notion_import as ni
 from . import notion_kinds as kinds
 from . import notion_plan as np
 from . import notion_read as nr
 from . import notion_store as store
+from . import notion_tidy
 
 #: The most of a tree that is sent at once; of more, the top, and the rest as it is opened. The most found by name.
 WHOLE, FOUND = 3000, 60
@@ -45,103 +44,7 @@ TOGETHER = 3
 NOTE = 2000
 _EMOJI = "\U0001F000-\U0001FAFF←-⇿⌀-⏿■-➿⬀-⯿"
 _ICON = re.compile(rf"^\s*((?:[\U0001F1E6-\U0001F1FF]{{2}}|[{_EMOJI}][️\U0001F3FB-\U0001F3FF]*(?:‍[{_EMOJI}][️\U0001F3FB-\U0001F3FF]*)*))\s*(?=\S)")
-_LINK = re.compile(r"\]\(<?([^)>]+?\.(?:md|csv|html))\)", re.I)
-_HTML_ICON = re.compile(r'class="[^"]*page-header-icon[^"]*"[^>]*>\s*<span class="icon"[^>]*>([^<]{1,16})</span>', re.S)
 WHY_ALONE = {"journal": "It reads like an entry of a diary.", "personal": "It reads like something only you should see.", "health": "It is about somebody's health.", "secrets": "It looks like a password or a code."}
-
-
-# ---- the order, and whether there is anything on a page ----
-
-def arrange(imp) -> None:
-    """Once for an upload: each page's place among those beside it, whether it has words, and its icon where there is one."""
-    from .models import NotionItem
-
-    tree = nr._Tree(imp)
-    all_ = np.Titles(imp, tree.kept)
-    if _rows_home(imp, tree, all_):
-        tree = nr._Tree(imp)
-    lists = list(imp.things.filter(kind="tasks"))   # bounded: the to-do lists of one Notion, a few
-    for x in lists:
-        x.live = _still_to_do(all_, [n for n in tree.under(x.n) if n in tree.kind])
-    imp.things.bulk_update(lists, ["live"])
-    rows = {n: all_.rows[n] for n in tree.kind if n in all_.rows}
-    beside = {r.up for r in all_.rows.values() if r.kind in ("image", "file")}
-    for n, r in rows.items():
-        r.pos, r.full, r.icon = -1, bool(tree.kids.get(n)) or n in beside, ""
-    for n, r in rows.items():
-        kids = tree.kids.get(n, [])
-        names: dict[str, list[int]] = {}
-        for k in kids:
-            names.setdefault(nr._bare(all_.titles[k]), []).append(k)
-        said: list[str] = []
-        if r.kind == "database":
-            table = all_.table(n, 20_000)
-            said = [nr._bare(line[0]) for line in table[1:] if line]
-            r.full = r.full or len(table) > 1
-        elif r.kind in ("page", "row"):
-            raw = all_.bytes_of(n, 64 * 1024).decode("utf-8", "ignore")
-            if icon := _HTML_ICON.search(raw):
-                r.icon = store.b64(store.shut(tree.key, f"{imp.uid} icon", html.unescape(icon[1]).strip().encode()))
-            text = all_.text(n)
-            said = [nr._bare(unquote(x).rsplit("/", 1)[-1]) for x in _LINK.findall(text)] if kids else []
-            own = [line for line in text.split("\n") if line.strip()]
-            r.full = r.full or any(not re.match(r"^[^:\n]{1,60}: ", line) for line in own) if r.kind == "row" else r.full or bool(own)
-        at = 0
-        for name in said:
-            if names.get(name):
-                rows[names[name].pop(0)].pos = at
-                at += 1
-    NotionItem.objects.bulk_update(rows.values(), ["pos", "full", "icon"], batch_size=500)
-    imp.arranged = True
-    imp.save(update_fields=["arranged"])
-
-
-def _rows_home(imp, tree, all_) -> bool:
-    """The rows of a table come as a folder beside it, with its name: back into the table, as they stand in Notion."""
-    from .models import NotionItem, NotionThing
-
-    moved, things = {}, {}
-    for kids in tree.kids.values():
-        tables: dict[str, list[int]] = {}
-        for k in kids:
-            if tree.kind[k] == "database":
-                tables.setdefault(nr._bare(all_.titles[k]), []).append(k)
-        for k in kids:
-            home = tables.get(nr._bare(all_.titles[k]), []) if tree.kind[k] == "folder" else []
-            if len(home) == 1:
-                moved.update({x: home[0] for x in tree.kids.get(k, [])} | {k: nr.NOT_SHOWN})
-                if tree.thing[k] and tree.thing[home[0]] and tree.thing[k] != tree.thing[home[0]]:
-                    things[tree.thing[k]] = tree.thing[home[0]]
-                elif tree.thing[k] and not tree.thing[home[0]]:
-                    NotionItem.objects.filter(made_from=imp, n=home[0]).update(thing=tree.thing[k])
-                    NotionThing.objects.filter(pk=tree.thing[k], n=k).update(n=home[0])
-    rows = list(NotionItem.objects.filter(made_from=imp, n__in=list(moved)).only("id", "n", "into"))   # bounded: the rows that go home, once for an upload
-    for r in rows:
-        r.into = moved[r.n]
-    NotionItem.objects.bulk_update(rows, ["into"], batch_size=500)
-    for was, now in things.items():
-        NotionItem.objects.filter(made_from=imp, thing=was).update(thing=now)
-        NotionThing.objects.filter(made_from=imp, pk=was).delete()
-    return bool(rows)
-
-
-def _still_to_do(all_, ns: list[int]) -> int:
-    """How many things on a list are not done: boxes with no tick, and rows whose state is not one of an end."""
-    from . import notion_doing as doing
-
-    left = 0
-    for n in ns:
-        r = all_.rows[n]
-        if r.kind == "database":
-            head, *rows = all_.table(n, 20_000) or [[]]
-            state = [i for i, name in enumerate(head) if doing.IS_STATE.match(name)]
-            left += sum(any(v and not doing.IS_OVER.match(v) for v in (row[i] for i in state if i < len(row))) and not any(doing.IS_OVER.match(row[i]) for i in state if i < len(row)) for row in rows)
-        elif r.kind in ("page", "row"):
-            props, body = doing._props(all_.text(n))
-            state = [v for k, v in props.items() if doing.IS_STATE.match(k) and v]
-            left += bool(state) and r.kind == "row" and not any(doing.IS_OVER.match(v) for v in state)
-            left += sum(x == " " and bool(words.strip()) for x, words in doing.BOX.findall(body))
-    return left
 
 
 class _All:
@@ -149,13 +52,15 @@ class _All:
 
     def __init__(self, imp):
         self.imp, self.tree = imp, nr._Tree(imp)
-        self.pos, self.full, self.icons = {}, set(), {}
-        for n, pos, full, icon in imp.items.filter(apart=False, kind__in=(*ni.PAGE_KINDS, "folder")).values_list("n", "pos", "full", "icon"):   # bounded: three small values of each page, as the tree itself
+        self.pos, self.full, self.icons, self.lines = {}, set(), {}, {}
+        for n, pos, full, icon, line in imp.items.filter(apart=False, kind__in=(*ni.PAGE_KINDS, "folder")).values_list("n", "pos", "full", "icon", "line"):   # bounded: four small values of each page, as the tree itself
             self.pos[n] = pos
             if full:
                 self.full.add(n)
             if icon:
                 self.icons[n] = icon
+            if line:
+                self.lines[n] = line
         self._lock()
         self.things = {x.pk: x for x in imp.things.all()}   # bounded: what the reading found, a few hundred
         self.marks = {m.n: m for m in imp.marks.all()}   # bounded: what its owner has said
@@ -287,7 +192,7 @@ class _All:
         """Each name, and the icon beside it: its own, or the emoji it begins with."""
         out = {}
         for n, said in self.tree.titles(x for x in some if x not in self.locked).items():
-            icon = store.unshut(self.tree.key, f"{self.imp.uid} icon", store.unb64(self.icons[n])).decode() if n in self.icons else ""
+            icon = notion_tidy.opened(self.imp, self.tree.key, "icon", self.icons.get(n, ""))
             if not icon and (got := _ICON.match(said)):
                 icon, said = got[1], said[got.end():]
             out[n] = (said.strip(), icon)
@@ -302,7 +207,7 @@ class _All:
                 continue
             row = {"n": n, "u": self.tree.up[n], "k": CODE[self.tree.kind[n]], "t": names.get(n, ("", ""))[0], "g": e["goes"], "c": len(self.order.get(n, []))}
             more = {"i": names.get(n, ("", ""))[1], "f": n in self.full, "o": e["from"] == n, "y": e["by"] == "you", "m": n in self.marks and self.marks[n].goes, "ok": e["mark"], "q": self.doubt(n),
-                    "d": e["apart"], "in": inside.get(n), "h": n in hit}
+                    "d": e["apart"], "in": inside.get(n), "h": n in hit, "b": notion_tidy.opened(self.imp, self.tree.key, f"line {n}", self.lines.get(n, ""))}
             out.append({**row, **{k: v for k, v in more.items() if v}})
         return out
 
@@ -361,8 +266,8 @@ def _read_of(imp, who) -> dict:
 
 
 def _all(imp) -> _All:
-    if not imp.arranged or imp.things.filter(kind="tasks", live=-1).exists():
-        arrange(imp)
+    if imp.tidy != notion_tidy.WAY:
+        notion_tidy.arrange(imp)
     return _All(imp)
 
 
@@ -449,6 +354,10 @@ def _why(imp, a: _All, n: int) -> dict:
     return out
 
 
+def _put(pic, words: str, to: int) -> str:
+    return f"![{words}](pic:{to})" if pic else f"[{words}](page:{to})"
+
+
 def page(who, uid, n: int) -> dict:
     """One open page: where it stands, what it becomes and why, and its words."""
     imp = nr._ready(who, uid)
@@ -461,10 +370,13 @@ def page(who, uid, n: int) -> dict:
     if r.kind == "database":
         out["table"] = all_.table(n)
         out["more"] = len(out["table"]) > np.ROWS
+        # The page that held this table in Notion: its words stand over it.
+        for p in imp.items.filter(twin=n, apart=False).order_by("n").values_list("n", flat=True)[:3]:
+            out["text"] = all_.linked(all_.rows[p], notion_tidy.own_words(all_.text(p))[:np.TEXT], _put)
     elif r.kind in ("page", "row"):
         text = all_.text(n)
         out["more"] = len(text) > np.TEXT
-        out["text"] = all_.linked(r, text[:np.TEXT], lambda pic, words, to: f"![{words}](pic:{to})" if pic else f"[{words}](page:{to})")
+        out["text"] = all_.linked(r, text[:np.TEXT], _put)
     return out
 
 
@@ -526,4 +438,4 @@ def undo(who, uid, number: int) -> dict:
     return _tree(imp)
 
 
-__all__ = ["arrange", "decide", "first", "look", "page", "preview", "tree", "undo", "why"]
+__all__ = ["decide", "first", "look", "page", "preview", "tree", "undo", "why"]

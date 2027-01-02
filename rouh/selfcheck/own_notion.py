@@ -78,6 +78,26 @@ def notion_link_goes_only_to_notion() -> None:
     expect(not re.search(r"\blog\.\w|logging|import httpx|print\(", text), "the link from Notion's email could be written in a log")
 
 
+def notion_writes_one_thing_once() -> None:
+    """A table that is a page comes out of Notion as two files, and its rows as a folder of another name: one row on the
+    page. Two things of one name stay two, and say what sets them apart. No page is lost by any of it."""
+    from types import SimpleNamespace
+
+    from rouh import notion_tidy as ti
+
+    kind = {0: "page", 1: "database", 2: "folder", 3: "page", 4: "page", 5: "page", 6: "database", 7: "folder", 8: "page", 9: "page"}
+    titles = {0: "People", 1: "People", 2: "People", 3: "Ann", 4: "People", 5: "Ben", 6: "Untitled Database", 7: "Untitled", 8: "Ferry", 9: "People"}
+    texts = {0: "[People](People%20" + "ab" * 16 + "_all.csv)\n\nCreated: May", 4: "[Ben](People/Ben%20" + "cd" * 16 + ".md)", 9: "A few words on how we met."}
+    tables = {1: [["Name"], ["Ann"]], 6: [["Name"], ["Ferry"], ["Bus"]]}
+    tree = SimpleNamespace(kind=kind, kids={-1: [0, 1, 2, 4, 6, 7, 9], 2: [3], 4: [5], 7: [8]})
+    all_ = SimpleNamespace(titles=titles, text=lambda n: texts.get(n, ""), table=lambda n, most: tables.get(n, []))
+    expect(ti.homes_of(tree, all_) == {2: 1, 7: 6}, "the rows of a table do not go back into it")
+    expect(ti.twins_of(tree, all_) == {0: 1}, "the page that only holds a table is shown beside it, or another page of its name is taken for it")
+    tree.kids[1] = [3]
+    expect([ti._differs(tree, all_, n) for n in (1, 4, 9)] == ["Table, 1 row", "1 page inside", "A few words on how we met."], "two things of one name do not say what sets them apart")
+    expect("Created: May" in ti.own_words(texts[0]) and "csv" not in ti.own_words(texts[0]), "the words of the page that held a table are lost")
+
+
 def _plan_of_an_import(me, uid: str, np, doing) -> None:
     """Choosing does nothing, only what was looked over starts, what is locked is in none of it, and Undo takes away what was made."""
     import time
