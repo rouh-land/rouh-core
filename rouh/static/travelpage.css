@@ -3,8 +3,12 @@
    red of the suitcase's own tag, for the one thing to press. Light in both of Rouh's themes, as the posters are.
    Widths are measured by cqWatch (`trv-max-*`). */
 
+/* Inside Rouh the page begins under the phone's clock already (`body`, app.css); a shared trip runs up to the glass and leaves
+   the clock's room itself. Left twice, it was an empty space at the top of every page here. */
+.trv-view { --clock: env(safe-area-inset-top, 0px); }
+.app .trv-view { --clock: 0px; }
 .trv-view {
-  --ink: #1b1530; --paper: #fff8e6; --red: #bd2318; --on-red: #fff4dc; --leather: #c9761a; --print: rgba(27, 21, 48, .2);
+  --ink: #1b1530; --paper: #fff8e6; --red: #bd2318; --on-red: #fff4dc; --leather: #c9761a; --print: rgba(27, 21, 48, .2); --pad: rgba(255, 248, 230, .8);
   --sky: #fff4dc; --ground: #f29a9a; --gap: 40px;
   --poster: "Travel Poster", Impact, "Arial Narrow", sans-serif; --words: "Travel Words", var(--sans, sans-serif);
   background: var(--ground); color: var(--ink); font-family: var(--words); color-scheme: light;
@@ -22,7 +26,7 @@
 #travelView > .run-head { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 #travelView > .run-head > .clear-back, #travelView .clear-where { display: none; }
 
-.trv-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scroll-padding: 20px 0 40px; }
+.trv-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scroll-padding: calc(16px + var(--clock)) 0 40px; }
 .trv-page { position: relative; padding-bottom: 56px; font-size: 17px; line-height: 1.4; font-weight: 480; }
 .trv-page > :not(.trv-poster) { position: relative; z-index: 1; margin-left: var(--gap); margin-right: var(--gap); }
 :where(.trv-view) :is(h2, h3, h4, p, ul, fieldset, legend) { margin: 0; padding: 0; border: 0; }
@@ -88,7 +92,7 @@
 [data-cq~="trv-max-720"] .city .trv-glow.two { left: 8%; top: 57%; width: 34%; }
 .own .trv-glow { display: none; }   /* a painted place has its lamps elsewhere */
 .trv-poster.high .trv-bar { position: absolute; z-index: 1; inset: 0 0 auto; }
-.trv-bar { position: relative; display: flex; justify-content: space-between; padding: calc(20px + env(safe-area-inset-top, 0px)) 20px 0 var(--gap); }
+.trv-bar { position: relative; display: flex; justify-content: space-between; padding: calc(20px + var(--clock)) 20px 0 var(--gap); }
 .trv-round { width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--paper); color: var(--ink); }
 .trv-round.plain { background: none; }
 .trv-words { position: relative; width: 40%; margin: auto 0; padding: 0 0 4% var(--gap); --high: 210px; }
@@ -109,7 +113,7 @@
 .trv-btn.quiet::before { background: none; }
 .trv-acts { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .trv-page > .trv-acts { margin-top: 28px; }
-.trv-page > .trv-menu { position: absolute; z-index: 3; top: calc(72px + env(safe-area-inset-top, 0px)); right: 20px; margin: 0; width: min(440px, calc(100% - 40px)); padding: 10px; border-radius: 14px; background: var(--paper); }
+.trv-page > .trv-menu { position: absolute; z-index: 3; top: calc(72px + var(--clock)); right: 20px; margin: 0; width: min(440px, calc(100% - 40px)); padding: 10px; border-radius: 14px; background: var(--paper); }
 .trv-menu:not(:has(form)) { width: auto !important; }
 .trv-menu :is(.trv-form input[type="text"], .trv-days > :not(.on, [aria-pressed="true"]), .trv-nights .trv-round) { background: #ece3d2; }
 .trv-menu .trv-days { grid-template-columns: repeat(4, 1fr); }
@@ -137,9 +141,9 @@
 .trv-pic > i { background: var(--s) var(--x) var(--y) / var(--z, 400% 300%) no-repeat; transition: transform .24s, opacity .24s; }
 .trv-thing .trv-pic::before, .trv-tag .trv-pic::before { background: var(--print); opacity: 0; -webkit-mask: var(--s) var(--x) var(--y) / var(--z, 400% 300%) no-repeat; mask: var(--s) var(--x) var(--y) / var(--z, 400% 300%) no-repeat; }
 .trv-group { padding-top: 32px; }
-.trv-things { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 22px 12px; grid-auto-flow: dense; margin-top: 20px; }
+.trv-things { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; grid-auto-flow: dense; margin-top: 18px; }
 .trv-things > li { min-width: 0; }
-.trv-thing { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; padding: 0; border: 0; background: none; text-align: center; }
+.trv-thing { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; padding: 14px 6px 12px; border: 0; border-radius: 14px; background: var(--pad); text-align: center; }
 .trv-name { margin-top: 6px; max-width: 100%; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; }
 .trv-name small { display: block; font-size: 14px; }
 .trv-n { min-width: 30px; height: 30px; padding: 2px 6px 0; display: inline-grid; place-items: center; border-radius: 15px; background: var(--paper); font: 900 25px/1 var(--poster); }
@@ -148,7 +152,6 @@
 :is(.trv-thing, .trv-tag)[aria-pressed="true"] .trv-pic::before { opacity: 1; }
 :is(.trv-thing, .trv-tag)[aria-pressed="true"] .trv-pic > i { opacity: 0; transform: translateY(14px) scale(.9); }
 :is(.trv-thing, .trv-tag)[aria-pressed="true"] .trv-pic > .trv-ico { opacity: 1; transform: none; }
-.trv-thing[aria-pressed="true"] .trv-n { background: none; }
 .trv-thing:active .trv-pic > i { transform: scale(.94); }
 .trv-pic.falls { position: absolute; z-index: 1; pointer-events: none; }
 .trv-pic.falls > :not(i) { display: none; }
@@ -167,10 +170,9 @@
 .trv-h { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; font: inherit; text-transform: inherit; text-align: left; line-height: inherit; }
 .trv-h > .trv-ico { width: 30px; height: 30px; stroke-width: 3; margin-top: -6px; }
 .trv-group.in + .trv-group.in { padding-top: 12px; }
-/* left out: only its print lies there */
-.trv-thing:is(.off, .away) .trv-pic > i { opacity: .45; }
+/* what is not needed: no pad under it */
+.trv-thing:is(.off, .away) .trv-pic > i { opacity: .5; }
 .trv-thing.off .trv-pic > .trv-ico { opacity: 1; transform: none; }
-.trv-left .trv-small { margin-top: 20px; }
 /* what is to do first: a sheet of paper under a brass clip */
 .trv-paper { max-width: 560px; margin-top: 52px; padding: 28px 20px 4px; background: var(--paper); border-radius: 3px; }
 .trv-page > .trv-paper { margin-top: 44px; }
@@ -198,7 +200,8 @@
 .trv-paper label { flex: 1 1 auto; display: flex; align-items: center; gap: 12px; min-height: 52px; }
 .trv-paper label > .trv-ico { width: 28px; height: 28px; }
 .trv-paper input { flex: 1 1 auto; min-width: 0; min-height: 48px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; font-size: 18px; font-weight: 600; }
-.trv-view .trv-paper input:focus-visible { outline: none; box-shadow: 0 3px 0 -1px var(--ink); }
+.trv-view .trv-paper input:focus-visible { outline: none; border-radius: 0; box-shadow: inset 0 -2px 0 var(--ink); }
+.trv-paper form { scroll-margin-bottom: 24px; }
 .trv-paper input::placeholder { color: inherit; opacity: .62; }
 /* another trip, by its sticker */
 .trv-stamps { --w: 98px; align-items: end; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 10px; margin-top: 18px; }
@@ -217,46 +220,28 @@
 .trv-like .trv-btn.quiet { text-decoration: underline; text-underline-offset: 4px; padding: 0 12px; }
 .trv-like .trv-btn:not(.quiet, .go)::before { background: var(--ink); }
 .trv-like .trv-btn:not(.quiet, .go) { color: var(--paper); }
-/* not needed this time: a small cross at a thing's corner, gone once the thing is in */
 .trv-things > li { position: relative; }
 .trv-things > .goes, .trv-group.goes { pointer-events: none; opacity: 0; transform: translateY(18px) scale(.86); transition: opacity .28s, transform .28s ease-in; }
 .trv-group.goes { transform: translateY(18px); }
 .trv-thing[aria-pressed="true"] + .trv-off { visibility: hidden; }
-.trv-group > h3:has(> .trv-round) { display: flex; align-items: center; justify-content: space-between; }
-.trv-group > h3 > .trv-round { margin: -14px -11px -8px 0; }
-.trv-things .trv-ico, .trv-group > h3 > .trv-round .trv-ico { flex: none; }
-.trv-view .trv-left > :is(.trv-switches, .trv-things, h3) + .trv-things { margin-top: 26px; }
-.trv-switch.off { padding-right: 12px; }
-.trv-switch.off .trv-pic { opacity: .5; }
-.trv-switch.off > span:not(.trv-pic) { text-align: left; line-height: 1.2; }
-.trv-switch.off > .trv-ico { margin-left: 4px; }
-.trv-body:not([data-cq~="trv-max-720"]) .trv-group > h3:has(> .trv-round) { justify-content: flex-start; gap: 4px; }
-:is(.trv-thing + .trv-off, .trv-thing.change .trv-off) { top: -21px; right: calc(50% - 69px); }   /* clear of the thing itself and of its neighbour: a thumb that packs does not take off */
-:is(.trv-thing + .trv-off, .trv-thing.change .trv-off) span { background: none; }
-:is(.trv-thing + .trv-off, .trv-thing.change .trv-off) .trv-ico { width: 17px; height: 17px; stroke-width: 2.8; opacity: .8; }
-/* changing the list */
-.trv-thing.change.in .trv-pic::before, .trv-thing.change.in .trv-pic > .trv-ico { opacity: 1; transform: none; }
-.trv-thing.change.in .trv-pic > i { opacity: 0; }
 .trv-off { position: absolute; top: -14px; right: calc(50% - 66px); width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; }
 .trv-off span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--paper); }
 .trv-off .trv-ico { width: 15px; height: 15px; stroke-width: 3.2; }
-.trv-more { display: flex; align-items: center; justify-content: center; margin-top: 2px; }
-.trv-more button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; }
-.trv-more .trv-n { background: none; min-width: 24px; padding: 2px 0 0; }
 .trv-add form { position: relative; display: flex; flex-direction: column; align-items: center; }
-.trv-add input { width: 92px; height: 92px; padding: 44px 0 0; border: 0; border-radius: 14px; background: rgba(255, 248, 230, .4); font: inherit; font-size: 16px; font-weight: 600; text-align: center; color: inherit; cursor: pointer; }
+.trv-add form { height: 100%; }
+.trv-add input { width: 100%; height: 100%; min-height: 120px; padding: 48px 0 0; border: 0; border-radius: 14px; background: var(--pad); font: inherit; font-size: 16px; font-weight: 600; text-align: center; color: inherit; cursor: pointer; }
 .trv-add input::placeholder { color: inherit; opacity: 1; }
-.trv-add .trv-ico { position: absolute; top: 20px; width: 28px; height: 28px; pointer-events: none; }
+.trv-add .trv-ico { position: absolute; top: calc(50% - 34px); width: 28px; height: 28px; pointer-events: none; }
 .trv-add:focus-within { grid-column: 1 / -1; }
-.trv-add:focus-within input { width: 100%; height: 56px; padding: 0 16px; text-align: left; background: var(--paper); cursor: text; }
+.trv-add:focus-within input { width: 100%; height: 56px; min-height: 0; padding: 0 16px; text-align: left; background: var(--paper); cursor: text; }
 .trv-add:focus-within input::placeholder { opacity: 0; }
 .trv-add:focus-within .trv-ico { display: none; }
 
 /* who is coming: everybody's bag stands in a row on the ground, as on a platform */
 .trv-bags { display: flex; flex-wrap: wrap; gap: 14px 12px; align-items: flex-start; }
 .trv-page > .trv-bags { margin-top: 20px; }
-.trv-bags > li { flex: 0 1 104px; min-width: 0; }
-.trv-bags > li > * { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 0; border: 0; background: none; text-align: center; line-height: 1.2; }
+.trv-bags :is(li, .trv-more-of) { flex: 0 1 104px; min-width: 0; }
+.trv-bags :is(li, .trv-more-of) > * { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 0; border: 0; background: none; text-align: center; line-height: 1.2; }
 .trv-bag { position: relative; display: block; flex: none; width: 92px; aspect-ratio: 1; background: var(--s) var(--x) var(--y) / 300% 200% no-repeat; }
 .trv-bag > img { position: absolute; right: -4px; top: -2px; width: 40%; aspect-ratio: 1; object-fit: cover; border: 3px solid var(--paper); border-radius: 50%; background: var(--paper); }
 .trv-bags b { max-width: 100%; margin-top: 2px; font-size: 17px; font-weight: 720; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -267,9 +252,9 @@
 .trv-more-of button > .trv-ico { width: 64px; height: 64px; margin: 14px; padding: 16px; border-radius: 14px; background: rgba(255, 248, 230, .5); }
 .trv-more-of button { padding-bottom: 18px !important; }
 .trv-body:not([data-cq~="trv-max-720"]) .trv-bags.five { gap: 14px 8px; max-width: 600px !important; }
-.trv-body:not([data-cq~="trv-max-720"]) .trv-bags.five > li { flex: 0 1 92px; }
+.trv-body:not([data-cq~="trv-max-720"]) .trv-bags.five li { flex: 0 1 92px; }
 .trv-more-of b > span { display: none; }
-.trv-bags.lone > li { flex: none; }
+.trv-bags.lone > .trv-more-of { flex: none; }
 .trv-bags.lone button { flex-direction: row; gap: 8px; min-height: 48px; padding: 0 16px 0 10px !important; border-radius: 10px; background: rgba(255, 248, 230, .5); }
 .trv-bags.lone button > .trv-ico { width: 24px; height: 24px; margin: 0; padding: 0; background: none; }
 .trv-bags.lone b { margin: 0; font-weight: 640; }
@@ -314,7 +299,6 @@
 .trv-things > .trv-one { display: flex; flex-direction: column; align-items: center; }
 .trv-one .trv-thing { height: auto; }
 .trv-one .trv-thing:disabled { cursor: default; }
-.trv-held { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 0; border: 0; background: none; text-align: center; }
 .trv-take { min-height: 44px; margin-top: 0; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 680; }
 .trv-take span { display: inline-block; white-space: nowrap; padding: 5px 11px 6px; border-radius: 8px; background: var(--red); color: var(--on-red); }
 .trv-take.mine span { color: inherit; padding-left: 0; padding-right: 0; background: none; box-shadow: none; font-weight: 560; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
@@ -334,35 +318,18 @@
 .trv-round[data-go] { position: relative; }
 .trv-round[data-go] > small { position: absolute; left: 52px; top: 50%; transform: translateY(-50%); max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 16px; font-weight: 680; }
 [data-cq~="trv-max-720"] .trv-bar > .trv-round[data-go] > small { left: 50%; top: 46px; transform: translateX(-50%); max-width: 68px; color: var(--sky); font-size: 13px; line-height: 1.2; }
-.trv-top > .trv-round[data-go] { width: auto; display: flex; align-items: center; gap: 2px; padding: 0 14px 0 9px; border-radius: 22px; }
-.trv-top > .trv-round[data-go] > small { position: static; transform: none; max-width: 38vw; }
-/* the way back and the name, once the poster has gone by */
-.trv-top { position: absolute; z-index: 3; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px 14px; background: var(--ground); border-bottom: 2px solid var(--ink); visibility: hidden; transform: translateY(-100%); transition: transform .18s, visibility 0s .18s; }
-.trv-top.on { visibility: visible; transform: none; transition: transform .18s; }
-.trv-top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-top: 3px; font: 900 30px/1 var(--poster); text-transform: uppercase; }
-.trv-page > .trv-bags { scroll-margin-top: 76px; }
 .trv-gap .trv-name { padding: 4px 0; }
 .trv-gap small { display: block; font-size: 15px; font-weight: 560; }
 .trv-gap small.go { width: max-content; margin-top: 4px; padding: 3px 10px 4px; border-radius: 7px; background: var(--red); color: var(--on-red); font-weight: 680; }
 .trv-gap .trv-tag:disabled { cursor: default; }
-.trv-page.whole > .trv-poster .trv-words h2 + p { font-size: 24px; font-weight: 700; line-height: 1.15; }
-.trv-body:not([data-cq~="trv-max-720"]) > .trv-page.whole { display: grid; grid-template-columns: 1fr 1fr; }
-.trv-body:not([data-cq~="trv-max-720"]) > .trv-page.whole > :not(.trv-group) { grid-column: 1 / -1; }
-.trv-body:not([data-cq~="trv-max-720"]) > .trv-page.whole > .trv-poster ~ .trv-group { padding-top: 24px; margin-top: 0; align-self: start; }
 [data-cq]:not([data-cq~="trv-max-720"]) .trv-scene { -webkit-mask: var(--edge) 0 0 / 20.2% 100% no-repeat, linear-gradient(90deg, #0000, #000 9%) 100% 0 / 88% 100% no-repeat; mask: var(--edge) 0 0 / 20.2% 100% no-repeat, linear-gradient(90deg, #0000, #000 9%) 100% 0 / 88% 100% no-repeat; }   /* the torn edge runs into the picture, with no straight line where it ends */
-.trv-view[data-ground="picnic"] { --ground: #98d7ca; }
-.picnic > .trv-scene { --cx: 66%; --cy: 46%; --rx: 36%; --ry: 80%; --px: 66%; --py: 0%; }
-.picnic .trv-moves { animation: trv-float 6s ease-in-out infinite alternate; }
-@keyframes trv-float { from { transform: translateY(-.5%) rotate(-.7deg); } to { transform: translateY(.9%) rotate(.7deg); } }
 
 /* the foot: the front of the open suitcase, and things go in behind its rim */
 #travelFoot { position: relative; z-index: 2; flex: none; }
-.trv-foot { display: flex; align-items: center; gap: 12px; min-height: 92px; padding: 24px var(--gap) max(10px, env(safe-area-inset-bottom, 0px)); background: var(--leather) var(--hide) 50% 0 / 100% 104px no-repeat; }
+.trv-foot { display: flex; align-items: center; gap: 12px; min-height: 96px; padding: 32px var(--gap) calc(12px + var(--sa-b, env(safe-area-inset-bottom, 0px))); background: var(--leather) var(--hide) 50% 0 / 100% max(104px, 100%) no-repeat; }
 .trv-foot .trv-count { margin: 0 auto 0 0; font-size: 18px; font-weight: 640; white-space: nowrap; }
 .trv-count b { margin-right: 5px; font: 900 46px/.8 var(--poster); vertical-align: -5px; text-transform: uppercase; }
 .trv-count b.many { font-size: 32px !important; letter-spacing: -.01em; }
-.trv-foot .pen { background: none; padding: 0 12px; }
-.trv-foot .pen::before { background: none; }
 
 /* the last check: tags on the door */
 .trv-door { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 24px; }
@@ -525,7 +492,7 @@ h3 + .trv-panel { margin-top: 20px; }
 [data-cq~="trv-max-720"] .trv-poster.trips:not(.high) { aspect-ratio: 390 / 520; }
 [data-cq~="trv-max-720"] .trv-poster:is(.hills, .sun, .new, .trips) { --sky: var(--ink); }   /* the light skies */
 :where([data-cq~="trv-max-720"]) .trv-scene { width: 100%; aspect-ratio: 3 / 4; -webkit-mask: none; mask: none; }
-:where([data-cq~="trv-max-720"]) .trv-bar { padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 0; }
+:where([data-cq~="trv-max-720"]) .trv-bar { padding: calc(12px + var(--clock)) 14px 0; }
 :where([data-cq~="trv-max-720"]) .trv-words { width: auto; margin: 0; padding: 8px 20px 0; --high: 100px; }
 :where([data-cq~="trv-max-720"]) .trv-words p { font-size: 17px; margin-top: 0; }
 :where([data-cq~="trv-max-720"]) .trv-words h2 + p { margin-top: 6px; }
@@ -535,28 +502,28 @@ h3 + .trv-panel { margin-top: 20px; }
 [data-cq~="trv-max-720"] > .trv-page > .trv-poster.trips + * { margin-top: -23%; }
 [data-cq~="trv-max-720"] > .trv-page > .trv-poster.list + * { margin-top: -11%; }
 :where([data-cq~="trv-max-720"]) .trv-poster.high { aspect-ratio: 390 / 500; }
-:where([data-cq~="trv-max-720"]) .trv-poster.high .trv-words { padding-top: calc(22px + env(safe-area-inset-top, 0px)); }
+:where([data-cq~="trv-max-720"]) .trv-poster.high .trv-words { padding-top: calc(22px + var(--clock)); }
 :where([data-cq~="trv-max-720"]) .trv-poster.high p { max-width: calc(100% - 54px); }
 /* a page with a way back: its title stands beside the arrow, and the picture is as much lower */
 [data-cq~="trv-max-720"] .trv-poster:not(.high) { aspect-ratio: 390 / 440; }
 [data-cq~="trv-max-720"] .trv-poster:not(.high) .trv-bar { position: absolute; z-index: 1; inset: 0 auto auto 0; }
-[data-cq~="trv-max-720"] .trv-poster:not(.high) .trv-words { padding: calc(14px + env(safe-area-inset-top, 0px)) 20px 0 70px; --high: 78px; }
+[data-cq~="trv-max-720"] .trv-poster:not(.high) .trv-words { padding: calc(14px + var(--clock)) 20px 0 76px; --high: 78px; }
 [data-cq~="trv-max-720"] .trv-poster:is(.both, .low) { aspect-ratio: 390 / 486; }
 [data-cq~="trv-max-720"] .trv-poster.both .trv-bar { inset: 0 0 auto; }
 [data-cq~="trv-max-720"] .trv-poster.both .trv-words { padding-right: 68px; }
-[data-cq~="trv-max-720"] > .trv-page > .trv-poster + .trv-switches.row, [data-cq~="trv-max-720"] .trv-page > .trv-switches.row { flex-wrap: nowrap; margin-right: 0; margin-left: 0; padding: 0 var(--gap); overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding: 0 var(--gap); }
+[data-cq~="trv-max-720"] > .trv-page > .trv-poster + .trv-switches.row, [data-cq~="trv-max-720"] .trv-page > .trv-switches.row, [data-cq~="trv-max-720"] .trv-list > .trv-switches.row { flex-wrap: nowrap; margin-right: 0; margin-left: 0; padding: 0 var(--gap); overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding: 0 var(--gap); }
 [data-cq~="trv-max-720"] .trv-switches.row > * { flex: none; }
 [data-cq~="trv-max-720"] .trv-switches.row > .more { position: sticky; right: calc(-1 * var(--gap)); margin-right: calc(-1 * var(--gap)); padding: 0 16px 0 12px; border-radius: 0; background: var(--ground); box-shadow: -10px 0 12px var(--ground); }
-[data-cq~="trv-max-720"] > .begun > .trv-poster + * { margin-top: -26%; }
+[data-cq~="trv-max-720"] > .begun > .trv-poster + * { margin-top: -17%; }
 [data-cq~="trv-max-720"] .begun .trv-group h3 { font-size: 32px; }
-[data-cq~="trv-max-720"] .begun > .trv-small { margin-top: 7px; }
+[data-cq~="trv-max-720"] .begun .trv-small { margin-top: 7px; }
 [data-cq~="trv-max-720"] .begun > .trv-small + .trv-group { padding-top: 13px; }
 [data-cq~="trv-max-720"] .begun .trv-things { margin-top: 18px; }
 [data-cq~="trv-max-720"] .trv-poster.hills:not(.high) { aspect-ratio: 390 / 480; }
 [data-cq~="trv-max-720"] .trv-poster.home:not(.high) { aspect-ratio: 390 / 450; }
 [data-cq~="trv-max-720"] .trv-poster.new { aspect-ratio: 390 / 450; }
 [data-cq~="trv-max-720"] > .trv-page > .trv-poster.new + .trv-form { margin-top: -29%; }   /* what it is for is in sight without a slide */
-:where([data-cq~="trv-max-720"]) .trv-things { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 8px; }
+:where([data-cq~="trv-max-720"]) .trv-things { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 :where([data-cq~="trv-max-720"]) .trv-door { grid-template-columns: 1fr 1fr; gap: 8px; }
 :where([data-cq~="trv-max-720"]) .trv-tag { gap: 6px; min-height: 64px; padding: 4px 8px 4px 24px; }
 :where([data-cq~="trv-max-720"]) .trv-tag .trv-pic { width: 52px; }
@@ -571,24 +538,24 @@ h3 + .trv-panel { margin-top: 20px; }
 [data-cq~="trv-max-720"] .trv-nights output { min-width: 54px; font-size: 54px; }
 [data-cq~="trv-max-720"] .trv-page > .trv-form { gap: 20px; }
 :where([data-cq~="trv-max-720"]) .trv-days { grid-template-columns: repeat(4, 1fr); }
-[data-cq~="trv-max-720"] .trv-menu:not(:has(form)) { top: calc(64px + env(safe-area-inset-top, 0px)); right: 14px; }
+[data-cq~="trv-max-720"] .trv-menu:not(:has(form)) { top: calc(64px + var(--clock)); right: 14px; }
 [data-cq~="trv-max-720"] .trv-bags { gap: 12px 4px; }
-[data-cq~="trv-max-720"] .trv-bags > li { flex: 1 0 auto; width: max-content; min-width: 66px; max-width: 106px; }
-[data-cq~="trv-max-720"] .trv-bags:not(.full) > li { flex-basis: 0; }
-[data-cq~="trv-max-720"] .trv-bags.full > li { flex-grow: 0; min-width: 78px; }
+[data-cq~="trv-max-720"] .trv-bags :is(li, .trv-more-of) { flex: 1 0 auto; width: max-content; min-width: 66px; max-width: 106px; }
+[data-cq~="trv-max-720"] .trv-bags:not(.full) :is(li, .trv-more-of) { flex-basis: 0; }
+[data-cq~="trv-max-720"] .trv-bags.full :is(li, .trv-more-of) { flex-grow: 0; min-width: 78px; }
 [data-cq~="trv-max-720"] .trv-bags.five { flex-wrap: wrap; gap: 12px 0; }
-[data-cq~="trv-max-720"] .trv-bags.five > li { flex: 1 1 18%; max-width: 20%; min-width: 0; }
+[data-cq~="trv-max-720"] .trv-bags.five li { flex: 1 1 18%; max-width: 20%; min-width: 0; }
 [data-cq~="trv-max-720"] .trv-bags b { font-size: 16px; }
 [data-cq~="trv-max-720"] .trv-bags:is(.full, .four, .five) b { font-size: 15px; }
 [data-cq~="trv-max-720"] .trv-bags.full.even > .trv-more-of { display: none; }   /* the menu in the corner has it, and a line of its own says nothing */
-[data-cq~="trv-max-720"] .trv-bags.lone > li { flex: none; max-width: none; }
+[data-cq~="trv-max-720"] .trv-bags.lone > .trv-more-of { flex: none; max-width: none; }
 [data-cq~="trv-max-720"] .trv-bags .trv-bag { width: 66px; }
 [data-cq~="trv-max-720"] .trv-more-of:not(.lone *) button > .trv-ico { width: 48px; height: 48px; padding: 12px; margin: 9px; }
 [data-cq~="trv-max-720"] .begun .trv-bags .trv-bag { width: 62px; }
 [data-cq~="trv-max-720"] > .packing > .trv-poster:not(.high) { aspect-ratio: 390 / 458; }
 [data-cq~="trv-max-720"] > .packing > .trv-poster + .trv-bags { margin-top: -22.5%; }
-[data-cq~="trv-max-720"] .packing > .trv-switches, [data-cq~="trv-max-720"] .trv-page.packing > .trv-switches.row { margin-top: 8px; }
-[data-cq~="trv-max-720"] .packing > .trv-switches + .trv-group { padding-top: 22px; }
+[data-cq~="trv-max-720"] .packing > .trv-switches, [data-cq~="trv-max-720"] .packing > .trv-list > .trv-switches.row { margin-top: 12px; }
+[data-cq~="trv-max-720"] .packing > .trv-list > .trv-switches + .trv-group { padding-top: 16px; }
 [data-cq~="trv-max-720"] .packing .trv-things { margin-top: 12px; }
 [data-cq~="trv-max-720"] .trv-scene { --bx: 50%; --by: 75.5%; --bw: 52%; }
 [data-cq~="trv-max-720"] .sun > .trv-scene { --bx: 54%; --by: 75%; --bw: 50%; }
@@ -604,14 +571,11 @@ h3 + .trv-panel { margin-top: 20px; }
 [data-cq~="trv-max-720"] .trv-door:has(> .trv-gap) .trv-tag { min-height: 53px; }
 [data-cq~="trv-max-720"] .trv-door:has(> .trv-gap) .trv-pic { width: 46px; }
 [data-cq~="trv-max-720"] .trv-gap .trv-pic { width: 44px; }
-[data-cq~="trv-max-720"] .picnic > .trv-scene { --cx: 49%; --cy: 63%; --rx: 50%; --ry: 46%; --px: 49%; --py: 30%; }
-[data-cq~="trv-max-720"] .trv-poster.picnic { margin-bottom: 12px; }
 @media (max-width: 760px) {
   .trv-view { --gap: 20px; }
   .trv-btn.wide { flex: 1 1 auto; }
   .trv-foot { padding-left: 96px; gap: 4px; }   /* Rouh's own round button stands at the left */
   .trv-foot .trv-btn.paper, .trv-foot .trv-btn.go { padding: 0 15px; }
-  .trv-foot .pen { min-width: 44px; padding: 0 6px; }
   .trv-foot .trv-count { font-size: 17px; }
   .trv-count b { margin-right: 3px; font-size: 42px; }
 }
@@ -619,22 +583,159 @@ h3 + .trv-panel { margin-top: 20px; }
 /* Rouh's round button has a place of its own in the foot, and nothing else of its stands over the page. */
 @media (max-width: 760px) {
   html:has(#travelView:not([hidden])) :is(#orbCost, .help-spot-orb) { display: none !important; }
-  html:has(#travelView:not([hidden])) { --fold-air: calc(var(--bbar-h) + 7px - env(safe-area-inset-bottom, 0px)); }
+  html:has(#travelView:not([hidden])) { --fold-air: calc(var(--bbar-h) + 7px - var(--sa-b, env(safe-area-inset-bottom, 0px))); }
 }
 @media (max-width: 899px) {
   html.kb-up:has(#travelView:not([hidden])) :is(#orbLayer, #sidebarToggle) { opacity: 0 !important; pointer-events: none !important; }
 }
 @media (max-width: 378px) {
-  .trv-foot { padding: 24px 10px max(10px, env(safe-area-inset-bottom, 0px)) 88px; gap: 2px; }
+  .trv-foot { padding-left: 88px; padding-right: 10px; gap: 2px; }
   .trv-foot .trv-count { font-size: 15px; }
   .trv-count b { margin-right: 3px; font-size: 34px; vertical-align: -3px; }
-  .trv-foot .pen { min-width: 44px; padding: 0 4px; }
   .trv-foot .trv-btn.paper, .trv-foot .trv-btn.go { padding: 0 12px; font-size: 16px; }
 }
 @media (max-width: 350px) {
   #travelView .trv-door { grid-template-columns: 1fr; }
   .trv-days small { font-size: 12px; }
   .trv-foot .trv-btn.paper, .trv-foot .trv-btn.go { padding: 0 8px; }
-  .trv-foot .pen { padding: 0; }
 }
-[data-cq~="trv-max-720"] .trv-group > h3 > [data-nogroup] { transform: translateY(-7px); }   /* clear of the cross of the thing under it */
+
+/* a thing's pad: its cross at one corner, and its number, or what else there is to do with it, at the other */
+.trv-item, .trv-one { position: relative; }
+.trv-item > .trv-off, .trv-one > .trv-off { top: 0; right: 0; }
+.trv-item > .trv-off .trv-ico, .trv-one > .trv-off .trv-ico { width: 16px; height: 16px; margin: -12px -12px 0 0; stroke-width: 2.8; opacity: .72; }
+.trv-thing[aria-pressed="true"] { background: rgba(255, 248, 230, .26); }
+.trv-more { position: absolute; top: 0; left: 0; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; }
+.trv-more.trv-many { top: 66px; left: auto; right: 0; }
+.trv-more > .trv-ico { width: 20px; height: 20px; opacity: .72; margin: -12px 0 0 -10px; }
+.trv-more > .trv-n { min-width: 32px; }
+.trv-more[aria-expanded="true"] > .trv-n { background: var(--ink); color: var(--paper); }
+.trv-item.open > .trv-thing, .trv-one.open > .trv-thing { box-shadow: 0 0 0 3px var(--ink); }
+.trv-thing[aria-pressed="true"] ~ .trv-more > .trv-n { background: none; }
+.trv-thing.look.in .trv-pic::before, .trv-thing.look.in .trv-pic > .trv-ico { opacity: 1; transform: none; }
+.trv-thing.look.in .trv-pic > i { opacity: 0; }
+.trv-one .trv-thing { min-height: 143px; flex: none; }
+.trv-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; max-width: none; padding: 8px 6px 8px 16px; background: var(--paper); }
+.trv-strip > b { flex: 1 1 auto; min-width: 0; font-size: 17px; line-height: 1.2; overflow-wrap: anywhere; }
+.trv-strip .trv-btn { min-height: 44px; padding: 0 14px; }
+.trv-strip .trv-btn::before { background: #ece3d2; }
+.trv-step { display: flex; align-items: center; }
+.trv-step button { width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: #ece3d2; }
+.trv-step output { min-width: 52px; padding-top: 4px; text-align: center; font: 900 36px/1 var(--poster); }
+/* what is not needed this time, behind the eye of its category */
+.trv-page .trv-group > h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
+.trv-body:not([data-cq~="trv-max-720"]) .trv-group > h3:has(> .trv-eye) { justify-content: flex-start; }
+.trv-eye { flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; margin: -6px 0 -4px; padding: 0 12px; border: 0; border-radius: 22px; background: var(--pad); font: 900 24px/1 var(--poster); }
+.trv-eye b { padding-top: 3px; }
+.trv-eye .trv-ico { width: 25px; height: 25px; stroke-width: 2.2; }
+.trv-eye[aria-expanded="true"] { background: var(--ink); color: var(--paper); }
+.trv-spare { width: fit-content; max-width: 100%; margin-top: 10px; padding: 12px 12px 10px; border: 2px dashed rgba(27, 21, 48, .5); border-radius: 16px; }
+.trv-spare > p { font-size: 16px; line-height: 1.3; font-weight: 560; }
+.trv-page .trv-spare > .trv-things { margin-top: 6px; }
+.trv-spare .trv-thing { background: none; }
+/* whose list is open: the bags are the tabs of the trip */
+.trv-bags > ul { display: contents; }
+[data-cq~="trv-max-720"] > .trv-page > .trv-poster + .trv-bags.many { margin-top: -9%; }
+[data-cq~="trv-max-720"] > .begun > .trv-poster + .trv-bags.many { margin-top: -12%; }
+[data-cq~="trv-max-720"] .trv-page .trv-bags.many { column-gap: 5px; }
+[data-cq~="trv-max-720"] .trv-bags.five:is(.many) li { flex: 1 1 0; min-width: calc(20% - 4px); max-width: calc(20% - 4px); }
+.trv-page > .trv-bags { scroll-margin-top: calc(12px + var(--clock)); }
+.trv-bags [role="tab"] { min-height: 100%; padding: 8px 4px 9px; border-radius: 14px; background: var(--pad); }
+.trv-bags [role="tab"][aria-selected="true"] { background: var(--ink); color: var(--paper); }
+.trv-bags [role="tab"] small { line-height: 1.2; }
+.trv-list > * { position: relative; }
+.trv-list > .trv-small { margin-top: 12px; }
+.trv-list > .trv-slip { max-width: 560px; margin-top: 16px; padding: 18px 20px 20px; border-radius: 12px; background: var(--paper); }
+.trv-list > .trv-slip > p:first-child { margin-top: 0; }
+.trv-list > .trv-paper { margin-top: 44px; }
+.trv-list > .trv-paper.shut { margin-top: 16px; padding: 0 16px; }
+.trv-list > .trv-like { display: flex; align-items: center; gap: 18px; max-width: 560px; margin-top: 20px; padding: 16px; border-radius: 12px; background: var(--paper); --w: 116px; }
+.trv-list > .trv-in + * { margin-top: 0; }
+/* the to-do list: folded with the arrow, changed with the pen */
+.trv-page .trv-paper h3 { display: flex; align-items: center; gap: 2px; }
+.trv-paper h3 > .trv-h { flex: 1 1 auto; width: auto; min-width: 0; }
+.trv-paper h3 > .trv-round { margin-right: -10px; }
+.trv-paper h3 > .trv-round .trv-ico { width: 21px; height: 21px; }
+.trv-paper h3 > .trv-btn { min-height: 44px; margin-right: -4px; padding: 0 14px; font: 680 16px/1 var(--words); text-transform: none; }
+.trv-paper h3 > .trv-btn::before { background: #ece3d2; }
+.trv-view .trv-paper [data-retodo] { min-height: 50px; }
+.trv-view .trv-paper [data-retodo]:focus-visible { outline: none; box-shadow: inset 0 -3px 0 -1px var(--ink); }
+.trv-paper li:has([data-retodo]) .trv-round { margin-right: -10px; }
+/* the menu's one thing to tick */
+/* the first page: the master list hangs on its picture, and the one ticket lies in the middle of the leather */
+:where([data-cq~="trv-max-720"]) .trv-poster.trips.high .trv-words { padding-top: calc(64px + var(--clock)); }
+[data-cq~="trv-max-720"] .trv-poster.trips .trv-bar { padding-top: calc(8px + var(--clock)); }
+.trv-poster.trips .trv-bar .trv-btn { min-height: 46px; padding: 0 18px; font-size: 17px; color: var(--ink); }
+.trv-foot { align-items: center; }
+[data-cq~="trv-max-720"] .trv-bags.five [role="tab"] { padding-left: 1px; padding-right: 1px; }
+[data-cq~="trv-max-720"] .trv-bags.five :is(b, small) { overflow-wrap: normal; letter-spacing: -.015em; }
+[data-cq~="trv-max-720"] .trv-bags.five small:not(.says) { white-space: nowrap; }
+.trv-body:not([data-cq~="trv-max-720"]) .trv-bags.five { max-width: 644px !important; }
+.trv-body:not([data-cq~="trv-max-720"]) .trv-poster + .trv-bags.many { margin-top: calc(117px - 14.8%); }
+.trv-list { min-height: 78vh; min-height: 78dvh; }   /* a short list under another tab does not pull the page down */
+.trv-paper h3 > .trv-h:has(+ .trv-btn) > .trv-ico { display: none; }
+.trv-view .trv-paper [data-retodo] { padding-left: 12px; border-radius: 8px; background: rgba(27, 21, 48, .055); }
+.trv-paper li:has([data-retodo]) { border-color: transparent; }
+.trv-count { display: flex; align-items: center; gap: 7px; min-width: 0; line-height: 1.15; text-align: left; }
+.trv-count b { margin-right: 0; vertical-align: 0; }
+.trv-count span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.trv-foot .trv-count { flex: 1 1 auto; }
+[data-cq~="trv-max-720"] .trv-bags.five b { font-size: 14px; letter-spacing: -.02em; }
+/* under a phone's clock the words begin lower, and the picture with them: its sky goes on above it, seen the other way up */
+[data-cq~="trv-max-720"] .trv-poster { --down: calc(var(--clock) * .75); box-sizing: content-box; padding-bottom: var(--down); }
+[data-cq~="trv-max-720"] .trv-poster.trips { --down: calc(var(--clock) * .5); }
+[data-cq~="trv-max-720"] .trv-scene { overflow: visible; }
+[data-cq~="trv-max-720"] .trv-scene::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 64px; background: var(--img) 50% 0 / 100% auto no-repeat; transform: scaleY(-1); }
+[data-cq~="trv-max-720"] .packing > .trv-poster .trv-words { --high: 62px; }
+[data-cq~="trv-max-720"] .packing > .trv-poster .trv-words p { margin-top: 2px; }
+[data-cq~="trv-max-720"] > .packing > .trv-poster + .trv-bags.many { margin-top: -18%; }
+[data-cq~="trv-max-720"] .trv-list > .trv-switches.row { margin-left: calc(-1 * var(--gap)); margin-right: calc(-1 * var(--gap)); }
+.trv-strip:has(.trv-step):has(.trv-btn) > b { flex: 1 1 calc(100% - 70px); }
+.trv-strip:has(.trv-step):has(.trv-btn) > .trv-round { order: 1; }
+.trv-strip:has(.trv-step):has(.trv-btn) > :is(.trv-step, .trv-btn) { order: 2; margin-bottom: 4px; }
+.trv-paper li:has([data-retodo]) { margin-top: 6px; }
+/* the page of a shared trip has no way back beside its name, so its words stand lower */
+.trv-view:not(.canvas-layer) .trv-body[data-cq~="trv-max-720"] .trv-poster { --down: calc(var(--clock) * .75 + 16px); }
+/* While it is packed, the things are what is wanted in sight: the wide picture as a low band under the name, its sky going on
+   above it in the one colour of its own corner, and smaller bags. */
+[data-cq~="trv-max-720"] > .packing > .trv-poster:not(.high) { --down: 0px; aspect-ratio: 16 / 9; padding: calc(70px + var(--clock)) 0 0; }
+[data-cq~="trv-max-720"] > .packing > .trv-poster > :is(.trv-bar, .trv-words) { position: absolute; top: 0; left: 0; right: 0; }
+[data-cq~="trv-max-720"] > .packing > .trv-poster > .trv-bar { z-index: 2; }
+[data-cq~="trv-max-720"] > .packing > .trv-poster > .trv-words { z-index: 1; }
+[data-cq~="trv-max-720"] > .packing > .trv-poster > .trv-scene { z-index: 0; aspect-ratio: 16 / 9; }
+[data-cq~="trv-max-720"] > .packing > .trv-poster > .trv-scene::before { z-index: 1; bottom: calc(100% - 26px); height: 216px; background: var(--img) 34% 1.5% / 6000% auto; transform: none; -webkit-mask: linear-gradient(#000 calc(100% - 26px), #0000); mask: linear-gradient(#000 calc(100% - 26px), #0000); }
+[data-cq~="trv-max-720"] > .packing > .snow > .trv-scene { --cx: 67%; --cy: 42%; --rx: 36%; --ry: 50%; --px: 71%; --py: 5%; --bx: 65.5%; --by: 67%; --bw: 33%; }
+[data-cq~="trv-max-720"] > .packing > .sun > .trv-scene { --cx: 80%; --cy: 12%; --rx: 36%; --ry: 24%; --px: 88%; --py: 85%; --bx: 65%; --by: 75%; --bw: 40%; }
+[data-cq~="trv-max-720"] > .packing > .city > .trv-scene { --cx: 62.5%; --cy: 62%; --rx: 19%; --ry: 29%; --px: 62%; --py: 83%; --bx: 62%; --by: 87%; --bw: 37%; }
+[data-cq~="trv-max-720"] > .packing > .hills > .trv-scene { --cx: 62%; --cy: 56%; --rx: 21%; --ry: 28%; --px: 62%; --py: 78%; --bx: 62%; --by: 80%; --bw: 44%; }
+[data-cq~="trv-max-720"] > .packing > .trv-poster + .trv-bags.many { margin-top: -6px; }
+[data-cq~="trv-max-720"] > .packing > .trv-poster.sun + .trv-bags.many { margin-top: 8px; }
+[data-cq~="trv-max-720"] > .packing > .trv-bags .trv-bag { width: 48px; }
+[data-cq~="trv-max-720"] .packing .trv-switches.row .trv-switch { min-height: 46px; padding-top: 0; padding-bottom: 0; }
+.trv-bags.many { align-items: stretch; }
+/* What was just done is said on the leather, never over the things. Rouh's round button keeps its place. */
+.trv-toast { bottom: calc(16px + var(--sa-b, env(safe-area-inset-bottom, 0px))); }
+@media (max-width: 760px) {
+  .trv-toast { left: 16px; right: 16px; width: auto; max-width: none; min-height: 60px; padding: 6px 16px; transform: none; bottom: calc(9px + var(--sa-b, env(safe-area-inset-bottom, 0px))); }
+  .canvas-layer .trv-toast { left: 86px; right: 10px; }
+}
+/* Inside Rouh there is no clock over the picture and less under it: the first trip whole, the door's tags on one screen, a ticket's button in sight. */
+.canvas-layer [data-cq~="trv-max-720"] > .trv-page:not(.packing) > .trv-poster + .trv-bags.many { margin-top: -13%; }
+.canvas-layer [data-cq~="trv-max-720"] .trv-poster.trips.high { aspect-ratio: 390 / 468; }
+.canvas-layer [data-cq~="trv-max-720"] #travelTrips .trv-card:has(em) { min-height: 180px; }
+.canvas-layer [data-cq~="trv-max-720"] .trv-door { gap: 6px; }
+.canvas-layer [data-cq~="trv-max-720"] .trv-door .trv-tag { min-height: 55px; }
+.canvas-layer [data-cq~="trv-max-720"] .trv-door .trv-pic { width: 46px; }
+.canvas-layer [data-cq~="trv-max-720"] .trv-tell > textarea { min-height: 96px; }
+.trv-card.sun > * { color: #14264a; }
+.list .trv-round small { color: var(--ink); }
+.trv-todo[data-done="false"] > .trv-box { width: 9px; height: 9px; margin: 0 10px; border: 0; border-radius: 50%; background: currentColor; }   /* to read, not to press */
+/* Whether the others may read one's own list: one line under the tabs, always there once somebody else packs too. */
+.trv-seen { display: flex; align-items: center; gap: 12px; width: fit-content; min-height: 44px; margin: 6px 0 2px; font-weight: 600; cursor: pointer; }
+.trv-seen > input { position: relative; flex: none; width: 48px; height: 28px; margin: 0; border: 2px solid var(--ink); border-radius: 14px; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; transition: background .15s; }
+.trv-seen > input::before { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); transition: transform .15s; }
+.trv-seen > input:checked { background: var(--ink); }
+.trv-seen > input:checked::before { background: var(--paper); transform: translateX(20px); }
+.trv-seen > input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+[data-cq~="trv-max-720"] .packing > .trv-list > .trv-seen { margin: 4px 0 -6px; }
+[data-cq~="trv-max-720"] .trv-list > .trv-seen + .trv-switches.row { margin-top: 6px; }

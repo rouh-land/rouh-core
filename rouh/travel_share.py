@@ -14,10 +14,14 @@ them, is on the keeper's row, and `half` is the only way another person sees any
 
 - where and when it is, and its weather and poster;
 - the things one of is enough for (`common`): who takes each, and who packed it;
-- what is to be done before;
-- the children and pets that come along, and what is packed for them;
+- what all of them have to do before it (`party["todo"]`), which is nobody's own;
+- the children and pets that come along, what is packed for them, and what is to do for them;
 - everybody's name and picture, and how much each has left: `learns` is the one place that says what of a suitcase the
   others are told, and it is the number alone, until somebody lets the others look at their own list (`is_open`).
+
+**What somebody has to do is as private as what they pack** (‹owner›, 2 January 2027: "My todo list, her todo list and common
+todo list"). It is on their own row, `half` never has it, and `told_todo` gives it only to the others on the trip, and only
+while `is_open`.
 
 Nothing else of the keeper's is in it: no other trip, no list of theirs, nothing of a contact but the name and the face.
 
@@ -41,10 +45,15 @@ log = logging.getLogger("rouh.travel")
 PREFIX, OWNER, VIA = "_trip/", "owner", "rouh:"
 #: The most things for everybody on one trip, and how many taken off it wait for their Undo.
 COMMON, BACK = 200, 20
-TODO = ("todo", "todo_add", "todo_out")
+#: What is done to the to-do list of all of them. On the page each is `all_` before it, for the plain ones are of one's own
+#: list; to the keeper's side it goes without, as it did when a trip had one list alone, so an older Rouh still takes it.
+TODO = travel.ERRANDS
+ALL_TODO = {f"all_{act}": act for act in TODO}
+#: The heading what is to do stands under, in the list told to another Rouh (`travel_link._listed`).
+ERRANDS_NAME = "To do"
 SHARED = ("common_add", "common_out", "common_back", "common_pack", "common_take")
 #: What somebody the trip is shared with may do for a child or a pet; what is remembered for the next trip is the keeper's.
-FOR_THEM = ("pack", "count", "out", "group", "add", "again", "repack")
+FOR_THEM = ("pack", "count", "out", "group", "add", "again", "repack", *TODO)
 ENDED = "This trip is not shared with you any more."
 
 
@@ -120,6 +129,13 @@ def told_list(who, row) -> list[dict]:
         raise Refused("They keep their list to themselves.")
     return [{**{k: g[k] for k in TOLD_GROUP if k in g}, "items": [{k: i[k] for k in TOLD_THING if k in i} for i in g["items"]]}
             for g in travel.one(who, row.id)["groups"] if g["items"]]
+
+
+def told_todo(row) -> list[dict]:
+    """What somebody has to do before the trip, to whoever may look at their list and to nobody else."""
+    if not is_open(row):
+        raise Refused("They keep their list to themselves.")
+    return travel.errands(row.todo)
 
 
 def let(who, number: int, on: bool) -> None:
@@ -205,7 +221,7 @@ def half(row, me: str) -> dict:
             "poster": {"at": int((row.art or {}).get("at") or 0), "have": sorted((row.art or {}).get("have") or [])} if travel_posters.address(row) else None,
             "common": [{"id": c["id"], "words": c["words"], **_face(c, own_things), "in": bool(c.get("in")), "by": c.get("by") or "", "by_name": called.get(c.get("by"), ""),
                         "in_by": c.get("in_by") or "", "in_name": called.get(c.get("in_by"), ""), "mine": c.get("from") == me, "group": c.get("group") or "", "was": was.get(c["id"], "")} for c in common],
-            "todo": [{"id": d["id"], "words": d["words"], "done": bool(d.get("done"))} for d in row.todo]}
+            "todo": travel.errands(party.get("todo"))}   # of all of them; never `row.todo`, which is the keeper's own
 
 
 def _can(share) -> bool:
@@ -323,13 +339,13 @@ def change_half(keeper, number: int, me: str, op: dict) -> None:
     with transaction.atomic():
         row = _trip(keeper, number, change=True)
         if act in TODO:
-            travel._todo(row, act, item, op)
+            row.party = {**(row.party or {}), "todo": travel.errand((row.party or {}).get("todo"), act, item, op)}
         elif act in SHARED:
             said = (row.party or {}).get("names") or {}
             _common(row, me, act, item, op, lambda key: _name_of_account(row.user_id) if key == OWNER else said.get(key) or "Somebody else")
         else:
             raise Refused("That is not something a trip can do.")
-        row.save(update_fields=["todo", "common", "party"])
+        row.save(update_fields=["common", "party"])
 
 
 def with_them(keeper, number: int, goer_id: int, op: dict | None = None, quiet: bool = False) -> dict:
@@ -348,7 +364,7 @@ def with_them(keeper, number: int, goer_id: int, op: dict | None = None, quiet: 
     else:
         got = travel.change(who, theirs.id, op)
     photo = travel_people.faces(keeper, [goer.contact_id]).get(goer.contact_id, "")
-    return {k: v for k, v in got.items() if k not in ("like", "copies", "learned", "poster", "todo")} | {
+    return {k: v for k, v in got.items() if k not in ("like", "copies", "learned", "poster")} | {
         "main": row.id, "goer": {"id": goer.id, "key": f"g{goer.id}", "name": goer.name, "kind": goer.kind, "photo": photo}}
 
 
@@ -393,7 +409,7 @@ def see(row, key: str) -> dict:
 
     keeper, photo = Own(row.org_id, row.user_id), ""
     if key == OWNER:
-        name, groups = _name_of_account(row.user_id), told_list(keeper, row)
+        name, groups, todo = _name_of_account(row.user_id), told_list(keeper, row), told_todo(row)
     else:
         share = next((s for s in _shares(row) if key_of(row.id, s.email) == key), None)
         if share is None:
@@ -403,12 +419,12 @@ def see(row, key: str) -> dict:
             told = ((row.party or {}).get("told") or {}).get(key) or {}
             if told.get("open") is not True or not isinstance(told.get("list"), list):
                 raise Refused("They keep their list to themselves.")
-            groups = told["list"]
+            groups, todo = [g for g in told["list"] if "todo" not in g], next((g["todo"] for g in told["list"] if "todo" in g), [])
         else:
             t = TravelTrip.objects.filter(share=share.token, peer="", state=OPEN).first()
             if t is None:
                 raise Refused("They have not opened the trip yet.")
-            groups = told_list(Own(t.org_id, t.user_id), t)
+            groups, todo = told_list(Own(t.org_id, t.user_id), t), told_todo(t)
             groups = [{**g, "pic": _plain(g.get("pic")), "items": [{**i, "pic": _plain(i.get("pic"))} for i in g["items"]]} for g in groups]
     # What they bring for everybody is on it too, or the number under their bag would not be the number of things here.
     present, own_things = _here(row), _things(keeper)
@@ -419,7 +435,7 @@ def see(row, key: str) -> dict:
     photo = travel_people.faces(keeper, [contact]).get(contact, "") if contact else ""
     return {"id": row.id, "main": row.id, "place": row.place, "scene": row.scene, "see": True,
             "goer": {"id": 0, "key": key, "name": name, "kind": "person", "photo": photo},
-            "groups": groups, "switches": [], "door": [], "out": [], "out_groups": []}
+            "groups": groups, "todo": todo, "switches": [], "door": [], "out": [], "out_groups": []}
 
 
 def _plain(pic):
@@ -591,11 +607,9 @@ def arrive(who, token: str, peer: str, said: dict):
 
 def part(who, row) -> None:
     """The share is over. What they packed stays theirs, as a trip of their own; an untouched one goes."""
-    kept = bool(row.packed or row.extra or row.kept or row.used_at)
-    if kept and not row.todo:
-        row.todo = [{"id": str(d["id"]), "words": str(d["words"]), "done": int(time.time()) if d.get("done") else 0} for d in (row.snap or {}).get("todo") or []][:travel.TODO]
+    kept = bool(row.packed or row.extra or row.kept or row.used_at or row.todo)
     row.share, row.peer, row.snap, row.state = "", "", {}, row.state if kept else DISMISSED
-    row.save(update_fields=["share", "peer", "snap", "state", "todo"])
+    row.save(update_fields=["share", "peer", "snap", "state"])
 
 
 def moved(row) -> None:
@@ -654,5 +668,5 @@ def told(m: Member, said, listed=None) -> None:
         row.save(update_fields=["party"])
 
 
-__all__ = ["Ended", "Member", "Own", "address_of", "allow", "is_open", "leaving", "let", "say_left", "see", "told_list", "answer", "arrive", "change_half", "half", "is_trip", "key_of", "learns", "member_of", "moved", "name",
+__all__ = ["Ended", "Member", "Own", "address_of", "allow", "is_open", "leaving", "let", "say_left", "see", "told_list", "told_todo", "answer", "arrive", "change_half", "half", "is_trip", "key_of", "learns", "member_of", "moved", "name",
            "number_of", "part", "rel_of", "take", "told", "with_them"]

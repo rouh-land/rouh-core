@@ -317,10 +317,10 @@
   },
   "tv-with-bag": {
    "at": [
-    "#travelView [data-go*=\"/with/\"]:not([data-go$=\"/with/all\"])"
+    "#travelView .trv-bags [role=\"tab\"][data-go*=\"/with/\"]:not([data-go$=\"/with/all\"])"
    ],
-   "name": "Their bag",
-   "say": "Opens the packing list of this child, pet or person you pack for. Everybody the trip is shared with can pack it too.",
+   "name": "Their list",
+   "say": "Shows the packing list and the to-do list of this child, pet or person you pack for. Everybody the trip is shared with can pack it too.",
    "guide": [
     "travel"
    ],
@@ -328,23 +328,7 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Opens the packing list of this child, pet or person you pack for. Everybody the trip is shared with can pack it too."
-   }
-  },
-  "tv-with-who": {
-   "at": [
-    "#travelView [data-who]"
-   ],
-   "name": "Somebody on the trip",
-   "say": "Who they are on this trip, and how much they have left. Press to copy their link, to see their list if they let you, or to take them off the trip. On your own bag, press to let the others look at your list.",
-   "guide": [
-    "travel"
-   ],
-   "area": "pages",
-   "where": "on the Travel page",
-   "own_name": true,
-   "first": {
-    "say": "Who they are on this trip, and how much they have left. Press to copy their link, to see their list if they let you, or to take them off the trip. On your own bag, press to let the others look at your list."
+    "say": "Shows the packing list and the to-do list of this child, pet or person you pack for. Everybody the trip is shared with can pack it too."
    }
   },
   "tv-with-whofield": {
@@ -414,14 +398,14 @@
     "#travelView form[data-share] [type=\"submit\"]"
    ],
    "name": "Share the trip",
-   "say": "Shares this one trip: who is coming, what is for everyone, what is to do, and the bags you pack for others. Your own list and your other trips stay yours.",
+   "say": "Shares this one trip: who is coming, what is for everyone, and the bags you pack for others. Your own list, what you have to do and your other trips stay yours.",
    "guide": [
     "travel"
    ],
    "area": "pages",
    "where": "on the Travel page",
    "first": {
-    "say": "Shares this one trip: who is coming, what is for everyone, what is to do, and the bags you pack for others. Your own list and your other trips stay yours."
+    "say": "Shares this one trip: who is coming, what is for everyone, and the bags you pack for others. Your own list, what you have to do and your other trips stay yours."
    }
   },
   "tv-with-packfor": {
@@ -444,14 +428,14 @@
     "#travelView [data-allow]"
    ],
    "name": "Can change what you share",
-   "say": "Ticked, they can tick and add things for everyone, what is to do, and the bags of children and pets. Without it they only see those, and pack their own.",
+   "say": "Ticked, they can tick and add things for everyone, in the packing and in what is to do, and pack the bags of children and pets. Without it they only see those, and pack their own.",
    "guide": [
     "travel"
    ],
    "area": "pages",
    "where": "on the Travel page",
    "first": {
-    "say": "Ticked, they can tick and add things for everyone, what is to do, and the bags of children and pets. Without it they only see those, and pack their own."
+    "say": "Ticked, they can tick and add things for everyone, in the packing and in what is to do, and pack the bags of children and pets. Without it they only see those, and pack their own."
    }
   },
   "tv-with-link": {
@@ -546,22 +530,6 @@
     "say": "Says that you bring this one, so that two of you do not. Press it again to leave it to somebody else."
    }
   },
-  "tv-with-held": {
-   "at": [
-    "#travelView [data-held]"
-   ],
-   "name": "One for everyone, or only mine",
-   "say": "Press it while you edit to move this thing: to the list for everyone, when one is enough for all of you, or back to the list only you can see.",
-   "guide": [
-    "travel"
-   ],
-   "area": "pages",
-   "where": "on the Travel page",
-   "own_name": true,
-   "first": {
-    "say": "Press it while you edit to move this thing: to the list for everyone, when one is enough for all of you, or back to the list only you can see."
-   }
-  },
   "tv-with-move": {
    "at": [
     "#travelView [data-everyone]",
@@ -597,47 +565,62 @@
   },
   "tv-with-everyone": {
    "at": [
-    "#travelView [data-go$=\"/with/all\"]"
+    "#travelView .trv-bags [role=\"tab\"][data-go$=\"/with/all\"]"
    ],
-   "name": "For everyone",
-   "say": "Opens everything one of is enough for, in its categories: who brings what, and what nobody brings yet. The same things stand in the categories of your own list.",
+   "name": "Everyone",
+   "say": "Shows everything one of is enough for, in its categories: who brings what, and what nobody brings yet. What all of you have to do before the trip is there too.",
    "guide": [
     "travel"
    ],
    "area": "pages",
    "where": "on the Travel page",
    "first": {
-    "say": "Opens everything one of is enough for, in its categories: who brings what, and what nobody brings yet. The same things stand in the categories of your own list."
+    "say": "Shows everything one of is enough for, in its categories: who brings what, and what nobody brings yet. What all of you have to do before the trip is there too."
    }
   },
   "tv-with-open": {
    "at": [
     "#travelView [data-open]"
    ],
-   "name": "Let the others look at it",
-   "say": "Off until you tick it, on this trip only. Ticked, the others can read your list and never change it. They do not see your master list or your other trips.",
+   "name": "Others can see my list",
+   "say": "Off until you turn it on, on this trip only. On, the others can read your list and what you have to do, and never change them. They do not see your master list or your other trips.",
    "guide": [
     "travel"
    ],
    "area": "pages",
    "where": "on the Travel page",
    "first": {
-    "say": "Off until you tick it, on this trip only. Ticked, the others can read your list and never change it. They do not see your master list or your other trips."
+    "say": "Off until you turn it on, on this trip only. On, the others can read your list and what you have to do, and never change them. They do not see your master list or your other trips."
    }
   },
   "tv-with-see": {
    "at": [
-    "#travelView [data-go*=\"/see/\"]"
+    "#travelView .trv-bags [role=\"tab\"][data-go*=\"/see/\"]"
    ],
-   "name": "See the list",
-   "say": "Opens their list for this trip, for you to read. It is there because they let the others look, and it closes when they stop.",
+   "name": "Somebody who packs for themselves",
+   "say": "Shows how much they have left. If they let you look, their list and what they have to do are here to read, and only they can change them. Whoever made the trip can take them off it here.",
    "guide": [
     "travel"
    ],
    "area": "pages",
    "where": "on the Travel page",
    "first": {
-    "say": "Opens their list for this trip, for you to read. It is there because they let the others look, and it closes when they stop."
+    "say": "Shows how much they have left. If they let you look, their list and what they have to do are here to read, and only they can change them. Whoever made the trip can take them off it here."
+   }
+  },
+  "tv-with-you": {
+   "at": [
+    "#travelView .trv-bags [role=\"tab\"]:not([data-go*=\"/\"])"
+   ],
+   "name": "Your list",
+   "say": "Shows your own packing list and what you have to do before the trip. The others see only how much you have left, unless you let them look.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Shows your own packing list and what you have to do before the trip. The others see only how much you have left, unless you let them look."
    }
   },
   "tv-dots": {
@@ -645,14 +628,14 @@
     "#travelView .trv-round.dots"
    ],
    "name": "More for this trip",
-   "say": "Copy the list of an earlier trip, change where or when you go, take everything out of the suitcase, open your master list, or say that you are not going.",
+   "say": "For the list that is open: take everything out of the suitcase, copy an earlier trip, or let the others see it. For the trip: who is coming, where and when you go, or that you are not going.",
    "guide": [
     "travel"
    ],
    "area": "pages",
    "where": "on the Travel page",
    "first": {
-    "say": "Copy the list of an earlier trip, change where or when you go, take everything out of the suitcase, open your master list, or say that you are not going."
+    "say": "For the list that is open: take everything out of the suitcase, copy an earlier trip, or let the others see it. For the trip: who is coming, where and when you go, or that you are not going."
    }
   },
   "tv-days": {
@@ -700,21 +683,6 @@
     "say": "Takes this trip away and does not bring it back from your calendar. The calendar itself is not touched. Undo brings the trip back."
    }
   },
-  "tv-change": {
-   "at": [
-    "#travelView [data-act=\"change\"]"
-   ],
-   "name": "Change what is on the list",
-   "say": "Shows plus and minus on the numbers, and a cross on what is packed and on what is to do as well. Press again when you are done.",
-   "guide": [
-    "travel"
-   ],
-   "area": "pages",
-   "where": "on the Travel page",
-   "first": {
-    "say": "Shows plus and minus on the numbers, and a cross on what is packed and on what is to do as well. Press again when you are done."
-   }
-  },
   "tv-less": {
    "at": [
     "#travelView [data-less]"
@@ -752,7 +720,7 @@
     "#travelView [data-out]"
    ],
    "name": "Not needed for this trip",
-   "say": "Takes this off this trip only, because you do not need it this time. It waits under Not needed this time, at the end of the list, one press from being back. Your master list stays as it is.",
+   "say": "Takes this off this trip only, because you do not need it this time. The eye beside the name of its category shows it again, one press from being back. Your master list stays as it is.",
    "guide": [
     "travel"
    ],
@@ -760,15 +728,15 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Takes this off this trip only, because you do not need it this time. It waits under Not needed this time, at the end of the list, one press from being back. Your master list stays as it is."
+    "say": "Takes this off this trip only, because you do not need it this time. The eye beside the name of its category shows it again, one press from being back. Your master list stays as it is."
    }
   },
-  "tv-nogroup": {
+  "tv-spare": {
    "at": [
-    "#travelView [data-nogroup]"
+    "#travelView [data-spare]"
    ],
-   "name": "Group not needed for this trip",
-   "say": "Takes this group off this trip only. What is in the suitcase already stays. The rest waits under Not needed this time, at the end of the list, one press from being back.",
+   "name": "What you do not need",
+   "say": "Shows what of this category you do not need on this trip, or hides it again. Press a thing there to take it after all. The number is how many there are.",
    "guide": [
     "travel"
    ],
@@ -776,7 +744,23 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Takes this group off this trip only. What is in the suitcase already stays. The rest waits under Not needed this time, at the end of the list, one press from being back."
+    "say": "Shows what of this category you do not need on this trip, or hides it again. Press a thing there to take it after all. The number is how many there are."
+   }
+  },
+  "tv-thing-more": {
+   "at": [
+    "#travelView [data-more]"
+   ],
+   "name": "More for this thing",
+   "say": "Opens a strip under this thing. There you take more or fewer of it, or put it on the list for everyone when one is enough for all of you.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Opens a strip under this thing. There you take more or fewer of it, or put it on the list for everyone when one is enough for all of you."
    }
   },
   "tv-in": {
@@ -784,7 +768,7 @@
     "#travelView [data-in]"
    ],
    "name": "Needed after all",
-   "say": "Takes this after all, back in its group. If it was there because you never used it last time, it comes up on every trip again.",
+   "say": "Takes this after all, back in its category. If it was there because you never used it last time, it comes up on every trip again.",
    "guide": [
     "travel"
    ],
@@ -792,23 +776,7 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Takes this after all, back in its group. If it was there because you never used it last time, it comes up on every trip again."
-   }
-  },
-  "tv-yesgroup": {
-   "at": [
-    "#travelView [data-yesgroup]"
-   ],
-   "name": "Group needed after all",
-   "say": "Brings this whole group back on this trip, with what was packed of it still packed.",
-   "guide": [
-    "travel"
-   ],
-   "area": "pages",
-   "where": "on the Travel page",
-   "own_name": true,
-   "first": {
-    "say": "Brings this whole group back on this trip, with what was packed of it still packed."
+    "say": "Takes this after all, back in its category. If it was there because you never used it last time, it comes up on every trip again."
    }
   },
   "tv-todo": {
@@ -816,7 +784,7 @@
     "#travelView [data-todo]"
    ],
    "name": "To do before you go",
-   "say": "Ticks this off as done before the trip. Press it again to take the tick away. To take it off the list, press Edit first.",
+   "say": "Ticks this off as done before the trip. Press it again to take the tick away. To change or delete it, press the pen beside the name of the list.",
    "guide": [
     "travel"
    ],
@@ -824,15 +792,15 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Ticks this off as done before the trip. Press it again to take the tick away. To take it off the list, press Edit first."
+    "say": "Ticks this off as done before the trip. Press it again to take the tick away. To change or delete it, press the pen beside the name of the list."
    }
   },
   "tv-untodo": {
    "at": [
     "#travelView [data-untodo]"
    ],
-   "name": "Take off",
-   "say": "Takes this off the list of what is to do before the trip, whether it is done or not. Undo puts it back where it was.",
+   "name": "Delete",
+   "say": "Deletes this from what is to do before the trip, whether it is done or not. Undo puts it back where it was.",
    "guide": [
     "travel"
    ],
@@ -840,7 +808,7 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Takes this off the list of what is to do before the trip, whether it is done or not. Undo puts it back where it was."
+    "say": "Deletes this from what is to do before the trip, whether it is done or not. Undo puts it back where it was."
    }
   },
   "tv-todo-add": {
@@ -848,14 +816,14 @@
     "#travelView [data-todos] input"
    ],
    "name": "Add something to do",
-   "say": "Write one thing to do before this trip, such as buying boots, and press Enter. Write the next one straight after.",
+   "say": "Write one thing to do before this trip, such as buying boots, and press Enter. It goes on the list that is open: yours, somebody's you pack for, or the one for everyone.",
    "guide": [
     "travel"
    ],
    "area": "pages",
    "where": "on the Travel page",
    "first": {
-    "say": "Write one thing to do before this trip, such as buying boots, and press Enter. Write the next one straight after."
+    "say": "Write one thing to do before this trip, such as buying boots, and press Enter. It goes on the list that is open: yours, somebody's you pack for, or the one for everyone."
    }
   },
   "tv-todo-fold": {
@@ -872,6 +840,36 @@
    "own_name": true,
    "first": {
     "say": "Opens what is to do before this trip, or folds it to one line while you pack. The number is how many are left."
+   }
+  },
+  "tv-todo-change": {
+   "at": [
+    "#travelView [data-act=\"redo\"]"
+   ],
+   "name": "Change or delete what is to do",
+   "say": "Turns every line of this to-do list into a field, with a cross to delete it. Press Done to go back to ticking.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Turns every line of this to-do list into a field, with a cross to delete it. Press Done to go back to ticking."
+   }
+  },
+  "tv-todo-words": {
+   "at": [
+    "#travelView [data-retodo]"
+   ],
+   "name": "The words of it",
+   "say": "Write what is to do in other words. It is saved when you press Enter or leave the field.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Write what is to do in other words. It is saved when you press Enter or leave the field."
    }
   },
   "tv-trips": {
@@ -1063,7 +1061,7 @@
   },
   "tv-told-todo": {
    "at": [
-    "#travelView .trv-errand"
+    "#travelView .trv-errand:not([data-retodo])"
    ],
    "name": "To do before you go",
    "say": "One thing to do before the trip, as Rouh read it or as you write it. Change the words here, or press Enter for the next one.",

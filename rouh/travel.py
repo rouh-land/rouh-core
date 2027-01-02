@@ -15,7 +15,13 @@ take". So the list is two things:
 
 ‹owner›, the same evening: "there is a list of travels, and they stay there ... Next time I'm going to a similar or the
 same place, I can copy that". So `trips` is every trip, `copy_of` gives one the list of another with the numbers for its
-own nights, and `similar` is the one worth offering. Each trip also has one to-do list, which is never copied.
+own nights, and `similar` is the one worth offering. Each trip also has a to-do list, which is never copied.
+
+‹owner›, 2 January 2027: "The todo list should come with every list. My todo list, her todo list and common todo list". So
+what is to do is on the same row as the packing list it goes with (`TravelTrip.todo`) and is as private as that list, and
+what all of them have to do is beside what one of is enough for (`party["todo"]`, `rouh/travel_share.py`).
+
+What is not needed on a trip stays in the category it is in (`seen`, `out`), one press from being packed again.
 
 After a trip that was packed for there is one question: what was missed, and what was never used (`done`). What was missed goes on
 the whole list, what was never used is left out of the next suitcase until it is put back, and a number the person
@@ -210,7 +216,7 @@ def seen(who, row, whole, today: date) -> dict:
                 "in": item["id"] in packed, **travel_things.face(item, g, own)}
 
     def aside_(item: dict, g: dict) -> dict:
-        return {"id": item["id"], "words": item["words"], "why": "" if item["id"] in off else "unused", **travel_things.face(item, g, own)}
+        return {"id": item["id"], "words": item["words"], "group": g["id"], "why": "" if item["id"] in off else "unused", **travel_things.face(item, g, own)}
 
     def added(item: dict, g: dict) -> dict:
         return {"id": item["id"], "words": item["words"], "b": False, "n": 0, "in": item["id"] in packed, "extra": True,
@@ -218,7 +224,11 @@ def seen(who, row, whole, today: date) -> dict:
 
     shown, door, out, out_groups = [], [], [], []
     for g in groups:
-        if _gone(g, off):   # the whole of it is not needed this time, with what only this trip has in it
+        if _gone(g, off) and g["when"] != SWITCH:   # all of it is not needed this time: its name stays, and what is in it is a press away
+            shown.append({"id": g["id"], "name": g["name"], "pic": travel_pics.of_group(g), "items": []})
+            out += [aside_(i, g) for i in g["items"]] + [aside_(x, g) for x in row.extra if x.get("group") == g["id"]]
+            continue
+        if _gone(g, off):   # switched off, and there again with its switch
             held = [i for i in g["items"] if i["id"] not in off and not i.get("unused")] + [x for x in row.extra if x.get("group") == g["id"] and x["id"] not in off]
             out_groups.append({"id": g["id"], "name": g["name"], "pic": travel_pics.of_group(g), "many": len(held)})
             continue
@@ -240,7 +250,7 @@ def seen(who, row, whole, today: date) -> dict:
         shown.append({"id": g["id"], "name": g["name"], "pic": travel_pics.of_group(g), "items": items})
     # Something only this trip has, whose group is gone or off since, is still on it.
     placed = {i["id"] for g in shown for i in g["items"]}
-    apart = {g["id"] for g in out_groups}
+    apart = {g["id"] for g in groups if _gone(g, off)}
     lost = [x for x in row.extra if x["id"] not in placed and x["id"] not in off and x.get("group") not in apart]
     if lost and shown:
         shown[0]["items"] += [added(x, shown[0]) for x in lost]
@@ -249,11 +259,16 @@ def seen(who, row, whole, today: date) -> dict:
     weather = {k: row.weather.get(k) for k in ("low", "high", "sky", "kind")} if row.weather.get("low") is not None else None
     return {**light(row, today), "away": (row.start - today).days, "nights": n,
             "weather": weather, "from": row.source, "choosing": choosing(row),
-            "todo": [{"id": d["id"], "words": d["words"], "done": bool(d.get("done"))} for d in row.todo],
+            "todo": errands(row.todo),
             "like": similar(who, row, today), "copies": rows(who).exclude(id=row.id).exclude(state=DISMISSED).exists(),
             "switches": [{"id": g["id"], "name": g["name"], "on": g["id"] in on, "pic": travel_pics.of_group(g)} for g in groups if g["when"] == SWITCH],
             "groups": shown, "door": door,
             "door_name": next((g["name"] for g in groups if g["when"] == DOOR), ""), "out": out, "out_groups": out_groups, "learned": _learned(row, whole.groups, own)}
+
+
+def errands(todos) -> list[dict]:
+    """What is to do, as a page reads it."""
+    return [{"id": d["id"], "words": d["words"], "done": bool(d.get("done"))} for d in todos or []]
 
 
 def _learned(row, groups: list[dict], own: dict) -> dict | None:
@@ -290,11 +305,11 @@ def line(row, whole, today: date) -> dict:
     bag = _bag(row, groups_of(row, whole))
     took = sum(1 for i in bag if i in row.packed)
     # What they bring for everybody counts as on the trip's own page; of a trip somebody shares, as it was last heard.
-    said = row.snap if row.share else {"common": row.common, "todo": row.todo}
+    said = row.snap if row.share else {"common": row.common, "todo": (row.party or {}).get("todo")}
     me = next((p.get("key") for p in said.get("people") or [] if p.get("you")), "") if row.share else "owner"
     held = [c for c in said.get("common") or [] if me and c.get("by") == me]
     return {**light(row, today), "nights": nights(row), "away": (row.start - today).days, "left": len(bag) - took + sum(not c.get("in") for c in held),
-            "took": took + sum(bool(c.get("in")) for c in held), "todo": sum(1 for d in said.get("todo") or [] if not d.get("done"))}
+            "took": took + sum(bool(c.get("in")) for c in held), "todo": sum(1 for d in [*row.todo, *(said.get("todo") or [])] if not d.get("done"))}   # their own, and what all of them have to do
 
 
 def trips(who, skip: int = 0) -> dict:
@@ -405,7 +420,7 @@ def begin(who, place, start, n, like=0, *, on=None, todo=None, facts=None) -> in
         row.on, row.chose = [g for g in dict.fromkeys(map(str, on)) if g in have], True
     for words in (todo if isinstance(todo, list) else [])[:TODO]:
         if str(words or "").strip():
-            _todo(row, "todo_add", "", {"words": words})
+            row.todo = errand(row.todo, "todo_add", "", {"words": words})
     row.save()
     if like:
         try:
@@ -450,10 +465,12 @@ def change(who, number: int, op: dict) -> dict:
         elif act == "count":
             row.counts[item] = max(1, min(99, int(op.get("n") or 1)))
         elif act == "out":
+            if not op.get("on") and row.state != DONE:
+                _only(row, mine, item)
             row.off = [i for i in row.off if i != item] + ([item] if op.get("on") else [])
             row.packed.pop(item, None)
             if _extra(row, item):
-                pass   # only this trip has it, and it waits at the end of this trip's list like the rest
+                pass   # only this trip has it, and it waits in its category like the rest
             elif not op.get("on") and row.state != DONE:
                 _find(mine, item)[1]["unused"] = False
             elif not op.get("on"):
@@ -518,8 +535,8 @@ def change(who, number: int, op: dict) -> dict:
             row.before = {}
         elif act == "unlike":
             row.like = -1
-        elif act in ("todo", "todo_add", "todo_out"):
-            _todo(row, act, item, op)
+        elif act in ERRANDS:
+            row.todo = errand(row.todo, act, item, op)
         elif act in ("dismiss", "undismiss"):
             row.state = DISMISSED if act == "dismiss" else OPEN
         elif act == "done":
@@ -532,18 +549,42 @@ def change(who, number: int, op: dict) -> dict:
     return {**seen(who, row, whole, today_of(who)), **extra}
 
 
-def _todo(row, act: str, item: str, op: dict) -> None:
-    """One change of what is to be done before the trip. The page gives each its id, so one sent twice is there once."""
-    found = next((d for d in row.todo if d["id"] == item), None)
+#: What can be done to a to-do list, whoever it belongs to.
+ERRANDS = ("todo", "todo_add", "todo_edit", "todo_out")
+
+
+def errand(todos, act: str, item: str, op: dict) -> list[dict]:
+    """A to-do list after one change. The page gives each line its id, so one sent twice is there once."""
+    todos = [dict(d) for d in todos or []]
+    found = next((d for d in todos if d["id"] == item), None)
     if act == "todo_out":
-        row.todo = [d for d in row.todo if d["id"] != item]
-    elif act == "todo" and found:
+        return [d for d in todos if d["id"] != item]
+    if act == "todo" and found:
         found["done"] = int(time.time()) if op.get("on") else 0
+    elif act == "todo_edit" and found:
+        found["words"] = _words(op.get("words"), 160)
     elif act == "todo_add" and not found:
-        if len(row.todo) >= TODO:
+        if len(todos) >= TODO:
             raise Refused("That is as much as one list can hold.")
-        at = op.get("at") if isinstance(op.get("at"), int) else len(row.todo)   # one put back stands where it stood
-        row.todo.insert(max(0, at), {"id": item[:40] or _new(), "words": _words(op.get("words"), 160), "done": int(time.time()) if op.get("on") else 0})
+        at = op.get("at") if isinstance(op.get("at"), int) else len(todos)   # one put back stands where it stood
+        todos.insert(max(0, at), {"id": item[:40] or _new(), "words": _words(op.get("words"), 160), "done": int(time.time()) if op.get("on") else 0})
+    return todos
+
+
+def _only(row, groups: list[dict], item: str) -> None:
+    """One thing of a group that is not needed at all is needed again: the group is back with that alone, and the rest of it
+    stays not needed."""
+    at = next((g["id"] for g in groups if any(i["id"] == item for i in g["items"])), None) \
+        or next((x.get("group") for x in row.extra if x["id"] == item), None)
+    g = next((g for g in groups if g["id"] == at), None)
+    if g is None or not _gone(g, set(row.off)):
+        return
+    rest = [i["id"] for i in g["items"] if not i.get("unused")] + [x["id"] for x in row.extra if x.get("group") == at]
+    row.off = list(dict.fromkeys([i for i in row.off if i != at] + [i for i in rest if i != item]))
+    for i in rest:   # packed before all of it was taken off: what is not needed is in no suitcase
+        row.packed.pop(i, None)
+    if g["when"] == SWITCH and at not in row.on:
+        row.on = [*row.on, at]
 
 
 def _extra(row, item: str) -> bool:
@@ -763,4 +804,4 @@ def _restore(groups: list[dict], gone: dict, room) -> None:
         group["items"].insert(at, _clean(gone["item"]))
 
 
-__all__ = ["Refused", "begin", "change", "change_list", "get", "listed", "one", "seen", "the_list", "trips"]
+__all__ = ["ERRANDS", "Refused", "begin", "change", "change_list", "errand", "errands", "get", "listed", "one", "seen", "the_list", "trips"]

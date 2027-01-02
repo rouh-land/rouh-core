@@ -28,3 +28,9 @@ MUST: alone (one quiet line), together (four bags, nothing packed), togetherhalf
 SHOULD: six people, a name of 20 letters, somebody who has not opened it, view only, their Rouh off, all packed, moving a thing to everyone in Edit, nobody found.
 
 MUST, since the same night: common (the page For everyone), commonnone (nothing on it yet), togetherhalf and everyone with things for everyone inside the categories, yourlist and yourlistopen (the say over one's own list, off and on), person with See the list, see (somebody's list, to read), doorgap (the last check with something nobody brings), dropped (somebody is not coming any more, and what they were to bring).
+
+## The fifth round, 2 January 2027
+
+MUST: trips (the ticket at the top, the one in the middle of the leather), together, withchild, everyone, see, personwait (each tab selected), redo and redoall (a to-do list being changed), left and leftopen (the eye, closed and open; a whole category not needed), more and movedone (the strip under a thing, its number and For everyone), togetherhalf and packed (begun, and folded), allin.
+
+SHOULD: six on a trip (two rows of tabs), a name of 20 letters, one's list shown to the others (yourlistopen), a category of which all is not needed once it is folded, 390 and 430 wide with the phone's clock over the picture, 1440.

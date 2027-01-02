@@ -136,3 +136,28 @@ The owner's words, numbered after the twenty-one above:
 **What was decided:** both, as one set of things seen in two places. While somebody packs, a thing for everyone stands in its category, where they would otherwise pack their own. To plan together there is one page, For everyone, with the same categories. What nobody brings stands first and strong; what somebody else brings is faint, has their name and is not counted in what is left. Nothing of it is there while one packs alone.
 
 **The picture of it:** a wicker hamper with a checked cloth, the last of the bags in the row.
+
+## The fifth round, 2 January 2027, after using it with somebody invited
+
+The owner's words, numbered after the twenty-eight above:
+
+29. "This space on top is pointless, the master list needs to be somewhere on top, the new trip needs to be vertically centered."
+30. "that purple box that appears when I scroll down should not appear. It gives me the title only and it is not worth it." And of a trip: "Again, that top section that appears when I scroll is pointless, remove it."
+31. "the items used to have pads with a light color, bring those back."
+32. "Remove the x on the category."
+33. "that edit button is pointless. Things should be happening on screen where you are."
+34. "If I press an x on an item, it disappears because you don't need to bring it for this trip. The category has a toggle with some icon that when you press you see the items not needed for this trip, so you can change your mind and make them necessary again and add them as something you need to pack."
+35. "The padding above the buttons for different lists is missing".
+36. "when I press those buttons list changes, but there is no indication on the buttons which is active. Essentially those buttons are like a tab navigation and you obviously need to know which one is selected."
+37. "The todo list should come with every list. My todo list, her todo list and common todo list."
+38. "The todo list could have an edit button too right, that allows me to delete or modify new items. That would be in addition to folding it".
+
+**What changes:** nothing follows the page as it is scrolled; the bags are the tabs of one page; each list has its own to-do list; there is no way of editing to go into; what is not needed stays in its category, behind an eye. The pictures, letters, grounds and tickets stay.
+
+**This replaces:** 21's half-visible end of the list, the cross of a group, Edit, the page of a child or pet with its own picture, and the picnic of For everyone. The poster of a trip is one, whichever list is under it: tabs that change the picture would not be tabs.
+
+**Must keep:** everything Edit alone could do: a number is changed on the number; a thing goes to everyone's list, or back to one's own, from its own corner; what is for everyone is taken off with its cross; a to-do is changed with the pen. A list and its to-dos are seen by nobody else until whoever packs it allows it.
+
+**New words:** Your to-do, Everyone's to-do, Not needed this time, Only for me.
+
+39. Of the box that opened under one's own bag, with a cross: "If I close it I have no way of bringing it back in". So it is no box: one line with a switch under the tabs of one's own list, always there once somebody else packs too, off until it is turned on.

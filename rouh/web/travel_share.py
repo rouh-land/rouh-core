@@ -62,8 +62,9 @@ async def page(who, number: int, base: str, op: dict | None = None) -> dict:
             more = await asyncio.to_thread(_keepers, who, row, act, op)
         return await asyncio.to_thread(_keeper_page, who, number, more)
     try:
-        if op is not None and (act in travel_share.TODO or act in travel_share.SHARED):
-            half = (await theirs(who, row, "POST", "", await asyncio.to_thread(_placed, who, row, op))).get("half")
+        if op is not None and (act in travel_share.ALL_TODO or act in travel_share.SHARED):
+            sent = {**op, "act": travel_share.ALL_TODO[act]} if act in travel_share.ALL_TODO else await asyncio.to_thread(_placed, who, row, op)
+            half = (await theirs(who, row, "POST", "", sent)).get("half")
         elif act in ("everyone", "alone"):
             first = await asyncio.to_thread(_for_everyone, who, row, op)
             half = (await theirs(who, row, "POST", "", first)).get("half")
@@ -103,8 +104,8 @@ async def page(who, number: int, base: str, op: dict | None = None) -> dict:
             now = travel_share.learns(row, travel.the_list(who))
             held = [c for c in said.get("common") or [] if c.get("by") == mine["key"]]
             said = {**said, "people": [{**p, "left": now["left"] + sum(not c["in"] for c in held), "took": now["took"] + sum(c["in"] for c in held), "open": bool(now.get("open"))} if p is mine else p for p in said["people"]]}
-        return {**got, **{k: v for k, v in more.items() if k in ("was", "added", "missed")}, "todo": said.get("todo") or [], "mine": False, "offline": offline,
-                "party": {k: travel_share.based(said.get(k), base) for k in ("people", "common")} | {"owner": said.get("owner") or "", "shared": True, "can": bool(said.get("can"))}}
+        return {**got, **{k: v for k, v in more.items() if k in ("was", "added", "missed")}, "mine": False, "offline": offline,
+                "party": {k: travel_share.based(said.get(k), base) for k in ("people", "common", "todo")} | {"owner": said.get("owner") or "", "shared": True, "can": bool(said.get("can"))}}
     got = await asyncio.to_thread(put_together)
     if got.get("poster"):
         got["poster"] = {k: v.replace(f"/api/travel/{number}/", f"{base}/", 1) for k, v in got["poster"].items()}
@@ -159,6 +160,9 @@ def _keepers(who, row, act: str, op: dict) -> dict:
     if act in travel_share.SHARED:
         travel_share.change_half(who, row.id, travel_share.OWNER, _placed(who, row, op))
         return {}
+    if act in travel_share.ALL_TODO:
+        travel_share.change_half(who, row.id, travel_share.OWNER, {**op, "act": travel_share.ALL_TODO[act]})
+        return {}
     if act == "open":
         travel_share.let(who, row.id, op.get("on") is True)
         return {}
@@ -185,7 +189,7 @@ def _keeper_page(who, number: int, more: dict) -> dict:
         if p.get("token") and not p.get("rouh"):   # the link is what they open, where no Rouh of theirs holds it
             p["link"] = _link(f"/shared/{p['token']}")
     return {**travel.one(who, number), **{k: v for k, v in more.items() if k in ("was", "added", "missed")}, "mine": True, "offline": "",
-            "party": {k: said[k] for k in ("people", "common", "owner", "shared")} | {"can": True}}
+            "party": {k: said[k] for k in ("people", "common", "todo", "owner", "shared")} | {"can": True}}
 
 
 # --- one address of a trip, for its own account and for a share's page -------------------------------

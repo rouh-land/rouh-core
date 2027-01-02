@@ -3105,19 +3105,19 @@
       {
        "title": "Pack",
        "text": [
-        "Press a trip to open its list, and press each thing as it goes in the suitcase: its print stays where it lay. The groups at the top switch on and off. Type at the end of a group to add something for this trip only: a brush shows while its picture is being painted, in about half a minute. Press Edit to take more or fewer of something. Press Last check as you leave: passport, wallet, heating off."
+        "Press a trip to open its list, and press each thing as it goes in the suitcase: its print stays where it lay. The groups at the top switch on and off. Press Add at the end of a category to take something on this trip only: a brush shows while its picture is being painted, in about half a minute. Press the number on a thing to take more or fewer of it. Press Last check as you leave: passport, wallet, heating off."
        ]
       },
       {
        "title": "Not needed this time",
        "text": [
-        "Press the small cross in the corner of a thing, or beside the name of a group, when you do not need it on this trip. It moves to the end of the list, under Not needed this time, and no longer counts as left to pack. Press it there to have it back. Your master list and your other trips stay as they are."
+        "Press the small cross in the corner of a thing when you do not need it on this trip. It is gone from the list and no longer counts as left to pack. An eye then stands beside the name of its category, with how many things there you do not need: press it to see them, and press one to take it after all. Your master list and your other trips stay as they are."
        ]
       },
       {
        "title": "To do before you go",
        "text": [
-        "Each trip has one list of things to do, such as Buy boots. Write on it, and press each when it is done. Once you start packing it folds to one line, and a press opens it."
+        "Each packing list has a to-do list of its own, such as Buy boots: yours, one for each child or pet, and one for everyone. Write on it, and press each thing when it is done. The pen beside its name lets you change or delete what is there, and the arrow folds it to one line."
        ]
       },
       {
@@ -3129,19 +3129,19 @@
       {
        "title": "Going together",
        "text": [
-        "Open a trip, press Add who is coming, and type a name from your contacts. Somebody with an email address gets the trip shared with them and packs from a list only they can see. A child or a pet gets a bag that any of you can pack, and it starts with what they took last time. Nobody is told anything until you press Share the trip."
+        "Open a trip, press Add who is coming, and type a name from your contacts. Each person's bag then stands in a row under the picture. Press one to see that list, and the dark one is the list you are on. Somebody with an email address gets the trip shared with them and packs from a list only they can see. A child or a pet gets a bag that any of you can pack, and it starts with what they took last time. Nobody is told anything until you press Share the trip."
        ]
       },
       {
        "title": "One is enough for everyone",
        "text": [
-        "Once somebody else is on the trip, one of a thing can be enough for all of you. Press Everyone beside the bags and write it there, or press Edit and move a thing off your own list. It then stands in the same category on everybody's list, and in Everyone with all the others. Press I'll bring it, and the others see that you do. Once somebody packs it, it is packed for all of you. What nobody brings is asked about again at the last check."
+        "Once somebody else is on the trip, one of a thing can be enough for all of you. Press Everyone beside the bags and write it there, or press the dots in the corner of a thing on your own list, then For everyone. It then stands in the same category on everybody's list, and in Everyone with all the others. Press I'll bring it, and the others see that you do. Once somebody packs it, it is packed for all of you. What nobody brings is asked about again at the last check."
        ]
       },
       {
        "title": "Let the others see your list",
        "text": [
-        "Your own list stays yours, and the others only see how much is left. If you want them to read it, press your own bag and tick Let the others look at it. They can look and never change it, and you can stop at any time."
+        "Your own list stays yours, and the others only see how much is left. What you have to do is as private as that. If you want them to read both, turn on Others can see my list, under the bags on your own list. They can look and never change anything, and you can stop at any time."
        ]
       },
       {

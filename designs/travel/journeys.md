@@ -122,3 +122,42 @@ These replace where 5 and 9 start and how 4 takes a thing off.
 29. **"We are at the door. What did nobody take?"**
    Starts: Last check. Answer: Nobody brings, under what is checked there.
    Target: in sight without a press; 1 press to take it.
+
+## The fifth round, 2 January 2027
+
+These replace how 4, 16, 17, 19, 20, 27 and 28 are done; what they ask stays.
+
+30. **"Whose list is this?"** (most frequent of these)
+   Starts: a trip, on a phone. Answer: the one bag that is dark. Action: press another; the picture and the row stay where they are.
+   Target: 0 presses, 1 s; 1 press to any other list, and 1 back.
+
+31. **"We don't need the scarf."**
+   Starts: packing. Action: the cross in the corner of its pad.
+   Target: 1 press; it is gone at once, from this trip alone, with Undo.
+
+32. **"Actually, take the scarf."**
+   Starts: the same category. Answer: the eye says how many are not needed. Action: press it, press the scarf.
+   Target: 2 presses, without leaving the category; also when all of a category is not needed.
+
+33. **"Three pairs, not two."**
+   Starts: packing. Action: press the number, then plus.
+   Target: 2 presses, and the list does not go away.
+
+34. **"One charger is enough for all of us."**
+   Starts: one's own list. Action: the corner of the charger, For everyone.
+   Target: 2 presses, and 2 to have it back.
+
+35. **"I have to buy boots. We have to book the lessons. She has to renew the insurance."**
+   Starts: the trip. Answer: each tab has its own to-do list. Action: type it in the one it belongs to.
+   Target: 1 press from any list to another's; hers is seen only while she lets the others look.
+
+36. **"It was the red boots. And the helmet is bought."**
+   Starts: the to-do list. Action: the pen; change the words, or press the cross; Done.
+   Target: 2 presses to be typing, 2 to delete, with Undo.
+
+37. **"What is on the master list?"**
+   Starts: Travel. Target: 1 press, at the top right.
+
+38. **"She asks what I have packed. Can she see it?"**
+   Starts: one's own list. Answer: the line under the tabs, Others can see my list. Action: its switch.
+   Target: in sight without scrolling, 1 press; the same place, every time, to stop it.

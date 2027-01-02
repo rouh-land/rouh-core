@@ -186,7 +186,7 @@ def clean(h) -> dict:
             "owner": _text(h.get("owner"), 40) or "Somebody", "shared": True, "can": bool(h.get("can")), "people": people,
             "common": [{"id": _id(c.get("id")), "words": _text(c.get("words"), 120), "pic": _pic(c.get("pic")), "in": bool(c.get("in")),
                         "mine": c.get("mine") is True, "group": _text(c.get("group"), 60), "was": _text(c.get("was"), 40), **{k: _text(c.get(k), 40) for k in ("by", "by_name", "in_by", "in_name")}} for c in _each(h.get("common"), travel_share.COMMON)],
-            "todo": [{"id": _id(d.get("id")), "words": _text(d.get("words"), 160), "done": bool(d.get("done"))} for d in _each(h.get("todo"), travel.TODO)]}
+            "todo": _errands(h.get("todo"))}
 
 
 def _count_at(value) -> int:
@@ -194,9 +194,22 @@ def _count_at(value) -> int:
 
 
 def _listed(value) -> list[dict]:
-    """The list somebody lets the others look at, as their Rouh says it. A picture of their own stays with them."""
-    return [{"name": _text(g.get("name"), 60), "items": [{"words": _text(i.get("words"), 120), "pic": travel_share._plain(_pic(i.get("pic"))), "n": _count(i.get("n")), "in": bool(i.get("in"))}
+    """The list somebody lets the others look at, as their Rouh says it, with what they have to do as one more group (`_told`).
+    A picture of their own stays with them."""
+    return [{"name": travel_share.ERRANDS_NAME, "todo": _errands(g["todo"])} if isinstance(g.get("todo"), list) else {"name": _text(g.get("name"), 60), "items": [{"words": _text(i.get("words"), 120), "pic": travel_share._plain(_pic(i.get("pic"))), "n": _count(i.get("n")), "in": bool(i.get("in"))}
                                                         for i in _each(g.get("items"), travel.THINGS)]} for g in _each(value, travel.GROUPS)]
+
+
+def _errands(value) -> list[dict]:
+    """What is to do, as another Rouh says it."""
+    return [{"id": _id(d.get("id")), "words": _text(d.get("words"), 160), "done": bool(d.get("done"))} for d in _each(value, travel.TODO)]
+
+
+def _told(who, row) -> list[dict]:
+    """One's own list for the keeper's Rouh, while the others may look at it. What is to do goes as a group of it, which a
+    Rouh from before each list had its own shows as one."""
+    todo = travel_share.told_todo(row)
+    return travel_share.told_list(who, row) + ([{"name": travel_share.ERRANDS_NAME, "todo": todo, "items": [{"words": d["words"], "pic": travel_pics.PLAIN, "n": 0, "in": d["done"]} for d in todo]}] if todo else [])
 
 
 def _clean_one(got) -> dict:
@@ -205,7 +218,7 @@ def _clean_one(got) -> dict:
 
     def things(value) -> list[dict]:
         return [{"id": _id(i.get("id")), "words": _text(i.get("words"), 120), "pic": _pic(i.get("pic")), "n": _count(i.get("n")), "in": bool(i.get("in")),
-                 **({"extra": True} if i.get("extra") else {}), **({"why": _text(i.get("why"), 10)} if "why" in i else {})} for i in _each(value, travel.THINGS)]
+                 **({"extra": True} if i.get("extra") else {}), **({"why": _text(i.get("why"), 10), "group": _id(i.get("group"))} if "why" in i else {})} for i in _each(value, travel.THINGS)]
 
     def groups(value) -> list[dict]:
         return [{"id": _id(g.get("id")), "name": _text(g.get("name"), 60), "pic": _pic(g.get("pic")), **({"on": bool(g["on"])} if "on" in g else {}),
@@ -215,7 +228,7 @@ def _clean_one(got) -> dict:
     photo = g.get("photo") if isinstance(g.get("photo"), str) and travel_share._ADDRESS.match(g["photo"]) else ""
     return {**{k: _text(got.get(k), 120) for k in ("place", "when", "start", "scene", "state", "door_name")}, "id": _count(got.get("id")), "nights": _count(got.get("nights")),
             "away": got.get("away") if isinstance(got.get("away"), int) else 0, "weather": None, "choosing": False, "main": 0,
-            "switches": groups(got.get("switches")), "groups": groups(got.get("groups")), "door": [], "out": things(got.get("out")), "out_groups": groups(got.get("out_groups")),
+            "switches": groups(got.get("switches")), "groups": groups(got.get("groups")), "door": [], "out": things(got.get("out")), "out_groups": groups(got.get("out_groups")), "todo": _errands(got.get("todo")),
             **({"added": _id(got["added"])} if got.get("added") else {}), **({"was": [_id(x) for x in got["was"]][:travel.THINGS]} if isinstance(got.get("was"), list) else {}),
             "goer": {"id": _count(g.get("id")), "key": _id(g.get("key")), "name": _text(g.get("name"), 40), "kind": g.get("kind") if g.get("kind") in ("child", "pet") else "person", "photo": photo}}
 
@@ -228,7 +241,7 @@ async def call(who, row, method: str, rest: str, op: dict | None = None) -> dict
     def before():
         mine = travel_share.learns(row, travel.the_list(who))
         if mine.get("open") and (rest == "tell" or row.id in _OWED):
-            mine["list"] = travel_share.told_list(who, row)
+            mine["list"] = _told(who, row)
         return _peer(str(who.org_id), row.peer), mine
 
     peer, mine = await asyncio.to_thread(before)

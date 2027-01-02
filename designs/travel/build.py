@@ -13,7 +13,7 @@ js = read(f"{HERE}/a-poster/page.js", f"{ROOT}/rouh/static/travelpage.js")
 css = read(f"{HERE}/a-poster/page.css", f"{ROOT}/rouh/static/travelpage.css")
 def data(name, kind="image/webp"):
     return f"data:{kind};base64," + base64.b64encode(open(next(p for p in (f"{HERE}/a-poster/art/{name}", f"{ROOT}/rouh/static/travelart/{name}") if os.path.exists(p)), "rb").read()).decode()
-SCENES = ("snow", "sun", "city", "hills", "door", "home", "new", "list", "trips", "picnic")
+SCENES = ("snow", "sun", "city", "hills", "door", "home", "new", "list", "trips")
 art = {**{n: data(n + ".webp") for n in SCENES}, **{n + "Tall": data(n + "-tall.webp") for n in SCENES},
        "case": data("case.webp"), "bags": data("bags.webp"), "hamper": data("hamper.webp"), "labels": data("labels.webp"), "things": "|".join(data(f"things-{k}.webp") for k in range(1, 16))}
 
@@ -48,7 +48,7 @@ page = f"""<!doctype html>
 </style></head><body>
 <article id="travelView" class="layer trv-view" aria-label="Travel" style="--hide: url({data("leather.webp")}); --edge: url({data("brush.webp")}); --tool: url({data("paintbrush.webp")}); --wash: url({data("wash.webp")}); --clip: url({data("clip.webp")})">
 <div id="travelBody" class="trv-body"></div><p class="trv-away" id="travelAway" role="status" hidden>No connection. What you press is kept here and saved when it is back.</p>
-<div id="travelTop" class="trv-top"></div><div id="travelFoot"></div><div class="trv-toast" id="travelToast" role="status" hidden></div><span class="orb" aria-hidden="true"></span></article>
+<div id="travelFoot"></div><div class="trv-toast" id="travelToast" role="status" hidden></div><span class="orb" aria-hidden="true"></span></article>
 <script>
 var UMB = {travel_pics.known('umbrella')}, RUN = {travel_pics.known('running kit')}, PARCEL = {travel_pics.PLAIN}, ART = {json.dumps(art)}, GROUPS = {json.dumps(groups)};
 for (var k in ART) document.getElementById('travelBody').dataset[k] = ART[k];
@@ -63,7 +63,7 @@ function trip(t) {{
   var out_ = Object.assign({{}}, t, {{ switches: gs.filter(function (g) {{ return g.when === 'switch'; }}).map(function (g) {{ return {{ id: g.id, name: g.name, pic: g.pic, on: t.on.indexOf(g.name) >= 0 }}; }}),
     groups: used.slice().sort(function (a, b) {{ return (b.when === 'switch') - (a.when === 'switch'); }}).map(function (g) {{ return {{ id: g.id, name: g.name, pic: g.pic, items: pick(g).concat(t.adds.filter(function (a) {{ return a.group === g.id; }})) }}; }}).filter(function (g) {{ return t.nog.indexOf(g.id) < 0; }}),
     out_groups: gs.filter(function (g) {{ return t.nog.indexOf(g.id) >= 0; }}).map(function (g) {{ return {{ id: g.id, name: g.name, pic: g.pic, many: g.items.length }}; }}),
-    door: pick(gs[gs.length - 1]), door_name: gs[gs.length - 1].name, out: all.filter(function (i) {{ return (t.hid || []).indexOf(i.id) < 0 && t.outs.indexOf(i.id) >= 0 || i.unused && t.on.indexOf('Ski') >= 0; }}).map(function (i) {{ return {{ id: i.id, words: i.words, pic: i.pic, why: i.unused ? 'unused' : '' }}; }}) }});
+    door: pick(gs[gs.length - 1]), door_name: gs[gs.length - 1].name, out: all.filter(function (i) {{ return gs[gs.length - 1].items.indexOf(i) < 0 && ((t.hid || []).indexOf(i.id) < 0 && t.outs.indexOf(i.id) >= 0 || i.unused && t.on.indexOf('Ski') >= 0); }}).map(function (i) {{ return {{ id: i.id, words: i.words, pic: i.pic, why: i.unused ? 'unused' : '', n: i.n, group: (gs.find(function (g) {{ return g.items.indexOf(i) >= 0; }}) || {{}}).id }}; }}) }});
   out_.mine = t.mine !== false;
   out_.party = party(t, out_);
   return out_;
@@ -72,13 +72,13 @@ window.RouhTravelHost = {{ guest: location.hash === '#guest', go: function (v) {
 /* Somebody in a photograph, made up. */
 function face(skin, hair, shirt) {{ return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><rect width="60" height="60" fill="#9db8c4"/><path d="M6 60c0-14 10-20 24-20s24 6 24 20z" fill="' + shirt + '"/><path d="M15 30c-2-16 6-24 15-24s17 8 15 24l-3 6H18z" fill="' + hair + '"/><ellipse cx="30" cy="28" rx="11" ry="13" fill="' + skin + '"/><path d="M18 24c4-2 8-6 10-9 4 5 9 7 14 8-1-9-6-13-12-13s-12 5-12 14z" fill="' + hair + '"/></svg>'); }}
 var ALL = {{}}, KIDS = {{}};
-function pack_for(id, name, kind, photo, things) {{ KIDS[id] = {{ id: 900 + id, main: 1, mine: true, goer: {{ id: id, key: 'g' + id, name: name, kind: kind, photo: photo }}, packed: {{}}, outs: [], groups: things.map(function (g, n) {{ return {{ id: 'k' + id + n, name: g[0], pic: 0, items: g[1].map(function (w, k) {{ return {{ id: 'k' + id + n + '-' + k, words: w[0], pic: w[1], n: w[2] || 0, in: false }}; }}) }}; }}) }}; }}
-function kid(id) {{ var k = KIDS[id], m = T[1]; return Object.assign({{}}, k, {{ place: m.place, when: m.when, start: m.start, away: m.away, nights: m.nights, scene: m.scene, state: 'ahead', switches: id === 1 ? [{{ id: 'gski', name: 'Skiing', pic: GROUPS[5].pic, on: true }}, {{ id: 'gs', name: 'Swimming', pic: GROUPS[7].pic, on: false }}] : [], door: [], door_name: '', out: k.outs, out_groups: [], choosing: false, weather: null, groups: copy(k.groups) }}); }}
+function pack_for(id, name, kind, photo, things) {{ KIDS[id] = {{ id: 900 + id, main: 1, mine: true, goer: {{ id: id, key: 'g' + id, name: name, kind: kind, photo: photo }}, packed: {{}}, outs: [], todo: [], groups: things.map(function (g, n) {{ return {{ id: 'k' + id + n, name: g[0], pic: 0, items: g[1].map(function (w, k) {{ return {{ id: 'k' + id + n + '-' + k, words: w[0], pic: w[1], n: w[2] || 0, in: false }}; }}) }}; }}) }}; }}
+function kid(id) {{ var k = KIDS[id], m = T[1]; return Object.assign({{}}, k, {{ place: m.place, when: m.when, start: m.start, away: m.away, nights: m.nights, scene: m.scene, state: 'ahead', switches: id === 1 ? [{{ id: 'gski', name: 'Skiing', pic: GROUPS[5].pic, on: true }}, {{ id: 'gs', name: 'Swimming', pic: GROUPS[7].pic, on: false }}] : [], door: [], door_name: '', out: k.outs, todo: k.todo, out_groups: [], choosing: false, weather: null, groups: copy(k.groups) }}); }}
 function left_of(items) {{ var out = items.filter(function (i) {{ return !i.in; }}).length; return {{ left: out, took: items.length - out }}; }}
 function party(t, w) {{
-  if (!ALL[t.id]) return {{ people: [{{ key: 'owner', name: 'Alex', kind: 'person', you: true, owner: true, left: 1, took: 0 }}], common: [], shared: false, can: true }};
+  if (!ALL[t.id]) return {{ people: [{{ key: 'owner', name: 'Alex', kind: 'person', you: true, owner: true, left: 1, took: 0 }}], common: [], todo: [], shared: false, can: true }};
   var c = ALL[t.id].common, me = w.groups.reduce(function (a, g) {{ return a.concat(g.items); }}, []), named = function (k) {{ var p = ALL[t.id].people.find(function (x) {{ return x.key === k; }}); return p ? p.name : ''; }};
-  return {{ shared: ALL[t.id].people.some(function (p) {{ return p.kind === 'person' && !p.owner; }}), can: true, common: c.map(function (i) {{ return Object.assign({{}}, i, {{ by_name: named(i.by), in_name: named(i.in_by) }}); }}),
+  return {{ shared: ALL[t.id].people.some(function (p) {{ return p.kind === 'person' && !p.owner; }}), can: true, todo: ALL[t.id].todo || [], common: c.map(function (i) {{ return Object.assign({{}}, i, {{ by_name: named(i.by), in_name: named(i.in_by) }}); }}),
     people: ALL[t.id].people.map(function (p) {{ var own = p.you ? left_of(me) : p.goer ? left_of([].concat.apply([], KIDS[p.goer].groups.map(function (g) {{ return g.items; }}))) : p.left === undefined ? null : {{ left: p.left, took: p.took }}; if (own) c.forEach(function (i) {{ if (i.by === p.key) own[i.in ? 'took' : 'left']++; }}); return Object.assign({{}}, p, own || {{}}); }}) }};
 }}
 var mode = location.hash.slice(1) || 'first', T = {{}}, H = {{ reading: false, calendar: 'on' }}, view = '';
@@ -94,7 +94,7 @@ T[3].todo = [{{ id: 't3', words: 'Ask Mira to water the plants', done: true }}];
 T[2].like = {{ id: 6, place: 'Copenhagen', when: 'Fri 20 to Fri 27 March 2026', start: '2026-03-20', scene: 'city', nights: 7 }};
 var first = [].concat.apply([], GROUPS.filter(function (g) {{ return g.when === 'always' || g.name === 'Winter' || g.name === 'Ski'; }}).map(function (g) {{ return g.items; }}));
 function pack(n) {{ first.slice(0, n).forEach(function (i, k) {{ if (k % 7 !== 5 || n > 90) main.packed[i.id] = true; }}); main.away = 1; if (n > 30) main.todo.forEach(function (d) {{ d.done = true; }}); else main.todo[0].done = true; main.weather = {{ low: -7, high: 0, sky: 'snow', kind: 'forecast' }}; }}
-if (/half|change|off|menu/.test(mode)) pack(24);
+if (/half|off|menu/.test(mode)) pack(24);
 if (/packed|door|gone/.test(mode)) pack(99);
 if (/door|gone/.test(mode)) {{ main.away = 0; view = '1/door'; }}
 if (mode === 'gone') GROUPS[12].items.forEach(function (i) {{ main.packed[i.id] = true; }});
@@ -104,11 +104,11 @@ if (/lone/.test(mode)) {{ delete T[3]; delete T[4]; delete T[5]; delete T[6]; }}
 if (mode === 'ask') {{ T[3].state = 'back'; T[3].learned = null; }}
 if (mode === 'long') {{ main.place = 'San Cristóbal de las Casas'; main.scene = 'hills'; main.on = ['Summer']; main.weather = {{ low: 9, high: 22, sky: 'rain', kind: 'usual' }}; main.adds = [{{ id: 'x1', group: 'gclothes', words: 'The long waterproof coat with the hood that comes off, and its bag', pic: 18, n: 0, extra: true }}]; }}
 if (mode === 'one') {{ main.weather = {{ low: 1, high: 5, sky: 'rain', kind: 'forecast' }}; main.place = 'Hamburg'; main.scene = 'city'; main.nights = 1; main.away = 1; main.on = ['Work']; main.when = 'Mon 8 to Tue 9 February'; }}
-if (mode === 'left') {{ pack(24); GROUPS[0].items.slice(8, 11).forEach(function (i) {{ main.outs.push(i.id); }}); main.nog = ['gpapers', 'gwinter']; main.on = ['Ski']; }}
+if (/^left/.test(mode)) {{ pack(24); GROUPS[0].items.slice(8, 11).forEach(function (i) {{ main.outs.push(i.id); }}); GROUPS[3].items.forEach(function (i) {{ main.outs.push(i.id); }}); main.on = ['Ski']; }}
 if (mode === 'sun') {{ main.place = 'Naxos'; main.scene = 'sun'; main.on = ['Summer', 'Beach']; main.weather = {{ low: 24, high: 31, sky: 'sun', kind: 'usual' }}; }}
 if (mode === 'choosing') {{ main.choosing = true; main.on = []; main.weather = null; }}
 if (mode === 'none' || mode === 'alone') {{ T = {{ 3: T[3] }}; if (mode === 'alone') {{ T = {{}}; H.calendar = 'off'; }} }}
-if (/^(packing|first|half|change|menu|off|packed|left|long|one|sun|choosing|notodo|wet)$/.test(mode)) view = '1';
+if (/^(packing|first|half|redo|more|menu|off|packed|left|leftopen|long|one|sun|choosing|notodo|wet)$/.test(mode)) view = '1';
 if (mode === 'past' || mode === 'tripsmany') view = 'past';
 if (/^(tell|told|reads|new|newlike|check|missing|twin|unread)$/.test(mode)) view = 'new';
 if (mode === 'tripsnone') T = {{}};
@@ -116,7 +116,7 @@ if (mode === 'tripsmany') for (var q = 0; q < 52; q++) put(make(20 + q, ['Oslo',
 if (mode === 'like' || mode === 'copied') view = '2';
 if (mode === 'pick') view = '1';
 if (mode === 'notodo') main.todo = [];
-var US = /^(together|togetherhalf|everyone|withdog|withchild|withpacked|add|found|typed|nobody|person|personwait|member|guest|six|movedone|allin|away|common|commonnone|commonhalf|yourlist|yourlistopen|see|dropped|doorgap)$/;
+var US = /^(together|togetherhalf|everyone|withdog|withchild|withpacked|add|found|typed|nobody|person|personwait|member|guest|six|movedone|allin|away|common|commonnone|commonhalf|yourlist|yourlistopen|see|dropped|doorgap|redoall)$/;
 if (US.test(mode)) {{
   view = '1';
   GROUPS.splice(11, 1);
@@ -125,16 +125,19 @@ if (US.test(mode)) {{
   var ANA = {{ key: 'ana', name: 'Ana', kind: 'person', photo: face('#e8b48e', '#5a2b18', '#b4452f'), left: 41, took: 0, joined: true, token: 't1', email: 'ana@novak.example', can: true, rouh: '', mailed: true }};
   ALL[1] = {{ people: [{{ key: 'owner', name: 'Alex', kind: 'person', owner: true, you: true, photo: face('#dfa27c', '#2a1a14', '#2f5d8a') }}, ANA, {{ key: 'g1', name: 'Max', kind: 'child', goer: 1, photo: '' }}, {{ key: 'g2', name: 'Biscuit', kind: 'pet', goer: 2, photo: '' }}],
     common: [{{ id: 'c1', words: 'Sunscreen', pic: {travel_pics.known('sun cream')}, in: false, by: '', group: 'Bathroom' }}, {{ id: 'c2', words: 'First aid kit', pic: {travel_pics.known('first aid kit')}, in: false, by: 'ana', group: 'Medicine' }}, {{ id: 'c3', words: 'Hair dryer', pic: {travel_pics.known('hair dryer')}, in: true, by: 'ana', in_by: 'ana', group: 'Bathroom' }}, {{ id: 'c5', words: 'Speaker', pic: {travel_pics.known('speaker')}, in: false, by: '', group: 'Electronics' }}, {{ id: 'c4', words: 'Playing cards', pic: {travel_pics.known('playing cards')}, in: false, by: 'owner', mine: true }}] }};
+  KIDS[1].todo = [{{ id: 'k1', words: 'Ask school for the Friday off', done: false }}, {{ id: 'k2', words: 'Try on the ski suit', done: true }}];
+  ALL[1].todo = [{{ id: 'e1', words: 'Book the ski lessons', done: false }}, {{ id: 'e2', words: 'Pay the rest of the chalet', done: false }}, {{ id: 'e3', words: 'Choose who drives first', done: true }}];
   if (/half|everyone|withpacked|allin|see/.test(mode)) {{ pack(mode === 'allin' ? 99 : 24); main.away = 1; ANA.left = mode === 'allin' ? 0 : 17; ANA.took = 24; KIDS[2].groups[0].items.slice(0, mode === 'togetherhalf' ? 9 : 4).forEach(function (i) {{ i.in = true; }}); }}
   if (mode === 'withpacked') KIDS[1].groups.forEach(function (g, n) {{ g.items.forEach(function (i, k) {{ i.in = n < 2 && k < 3; }}); }});
   if (mode === 'guest') {{ main.mine = false; ALL[1].people[0].you = false; ALL[1].people[0].left = 62; ALL[1].people[0].took = 9; ANA.you = true; }}
   if (mode === 'allin') {{ [1, 2].forEach(function (k) {{ KIDS[k].groups.forEach(function (g) {{ g.items.forEach(function (i) {{ i.in = true; }}); }}); }}); ALL[1].common.forEach(function (c) {{ c.in = true; c.in_by = c.by || 'owner'; }}); }}
   if (/person/.test(mode)) {{ if (mode === 'personwait') {{ delete ANA.left; ANA.joined = false; ANA.link = 'https://alex.example/shared/t1'; ANA.mailed = false; }} }}
-  if (/^common/.test(mode)) view = '1/with/all';
+  if (/^common|^everyone$|^redoall$/.test(mode)) view = '1/with/all';
+  if (mode === 'commonnone') ALL[1].todo = [];
   if (mode === 'commonnone') ALL[1].common = [];
   if (/person|see/.test(mode)) {{ ANA.left = trip(main).groups.reduce(function (n, g) {{ return n + g.items.filter(function (i) {{ return !i.in; }}).length; }}, 0); }}
-  if (mode === 'see') {{ view = '1/see/ana'; ANA.open = true; }}
-  if (mode === 'person') ANA.open = true;
+  if (/^(see|person|personwait)$/.test(mode)) view = '1/see/ana';
+  if (mode === 'see') ANA.open = true;
   if (mode === 'yourlistopen') ALL[1].people[0].open = true;
   if (mode === 'dropped') {{ ALL[1].common[1].by = ''; ALL[1].common[1].was = 'Ben'; }}
   if (mode === 'doorgap') {{ pack(99); main.away = 0; view = '1/door'; }}
@@ -152,6 +155,15 @@ var fake = 100, RINGS = {json.dumps("data:image/webp;base64," + base64.b64encode
 function line(t) {{ var w = trip(t), b = [].concat.apply([], w.groups.map(function (g) {{ return g.items; }})); return {{ id: t.id, place: t.place, when: t.when, start: t.start, scene: t.scene, state: t.state, nights: t.nights, away: t.away, left: b.filter(function (i) {{ return !i.in; }}).length, took: b.filter(function (i) {{ return i.in; }}).length, todo: t.todo.filter(function (d) {{ return !d.done; }}).length }}; }}
 function every(from) {{ var all = Object.keys(T).map(function (k) {{ return T[k]; }}), over = all.filter(function (t) {{ return t.state === 'done'; }}); return {{ ahead: all.filter(function (t) {{ return t.state === 'ahead'; }}).sort(function (a, b) {{ return a.start < b.start ? -1 : 1; }}).map(line), ask: all.filter(function (t) {{ return t.state === 'back'; }}).map(line)[0] || null, past: over.slice(from, from + 40).map(line), total: over.length, calendar: H.calendar, reading: H.reading }}; }}
 var READ = 0;
+function errand(list, act, op) {{
+  list = copy(list || []);
+  var d = list.find(function (x) {{ return x.id === op.item; }});
+  if (act === 'todo' && d) d.done = op.on;
+  if (act === 'todo_edit' && d) d.words = op.words;
+  if (act === 'todo_out') return list.filter(function (x) {{ return x !== d; }});
+  if (act === 'todo_add' && !d) list.splice(op.at === undefined ? list.length : op.at, 0, {{ id: op.item, words: op.words, done: !!op.on }});
+  return list;
+}}
 function span(s, n) {{ var d = new Date(s + 'T12:00'), e = new Date(s + 'T12:00'); e.setDate(e.getDate() + n); var f = function (x, m) {{ return x.toLocaleDateString('en-GB', m ? {{ weekday: 'short', day: 'numeric', month: 'long' }} : {{ weekday: 'short', day: 'numeric' }}).replace(',', ''); }}; return f(d, d.getMonth() !== e.getMonth()) + ' to ' + f(e, true); }}
 window.fetch = function (path, o) {{
   var p = path.replace('/api/travel', '').slice(1), op = o && o.body ? JSON.parse(o.body) : null, out;
@@ -179,10 +191,13 @@ window.fetch = function (path, o) {{
     var q = decodeURIComponent((/q=(.*)$/.exec(p) || ['', ''])[1]).toLowerCase(), on = (ALL[1] || {{ people: [] }}).people.map(function (x) {{ return x.name; }});
     out = {{ contacts: true, people: PEOPLE.filter(function (x) {{ return q ? (x.name + ' ' + x.about + ' ' + x.emails.join(' ')).toLowerCase().indexOf(q) >= 0 : /child|pet/.test(x.kind); }}).map(function (x) {{ return Object.assign({{ rouh: '', on: on.indexOf(x.call) >= 0 }}, x); }}) }};
   }}
-  else if (/\\/see\\//.test(p)) {{ var se = trip(main); out = {{ id: 1, main: 1, place: main.place, scene: main.scene, see: true, goer: {{ id: 0, key: 'ana', name: 'Ana', kind: 'person', photo: ANA.photo }}, groups: se.groups, door: [], out: [], out_groups: [], switches: [] }}; }}
+  else if (/\\/see\\//.test(p)) {{ var se = trip(main); out = {{ id: 1, main: 1, place: main.place, scene: main.scene, see: true, goer: {{ id: 0, key: 'ana', name: 'Ana', kind: 'person', photo: ANA.photo }}, groups: se.groups, door: [], out: [], out_groups: [], switches: [], todo: [{{ id: 'a1', words: 'Renew the travel insurance', done: false }}, {{ id: 'a2', words: 'Collect the skis from the repair shop', done: true }}] }}; }}
   else if (/^\\d+\\/with/.test(p)) {{
     var k = KIDS[Number(p.split('/')[2])], rows_ = [].concat.apply([], k.groups.map(function (g) {{ return g.items; }}));
     if (op) rows_.forEach(function (i) {{ if (i.id === op.item && op.act === 'pack') i.in = op.on; if (i.id === op.item && op.act === 'count') i.n = op.n; }});
+    if (op && /^todo/.test(op.act)) k.todo = errand(k.todo, op.act, op);
+    if (op && op.act === 'out' && op.on) k.groups.forEach(function (g) {{ g.items = g.items.filter(function (i) {{ if (i.id !== op.item) return true; k.outs.push(Object.assign({{}}, i, {{ why: '', group: g.id }})); return false; }}); }});
+    if (op && op.act === 'out' && !op.on) k.outs = k.outs.filter(function (i) {{ if (i.id !== op.item) return true; k.groups.find(function (g) {{ return g.id === i.group; }}).items.push(i); return false; }});
     if (op && op.act === 'add') k.groups.forEach(function (g) {{ if (g.id === op.group) g.items.push({{ id: 'x' + ++fake, words: op.words, pic: PARCEL, n: 0, in: false }}); }});
     out = kid(k.goer.id); out.added = 'x' + fake;
   }}
@@ -212,11 +227,10 @@ window.fetch = function (path, o) {{
       if (op.act === 'pack') t.packed[op.item] = op.on;
       if (op.act === 'group' && op.items) {{ t.outs = t.outs.filter(function (x) {{ return op.items.indexOf(x) < 0; }}).concat(op.on ? [] : op.items); }}
       else if (op.act === 'group') {{ var nm = GROUPS.find(function (g) {{ return g.id === op.group; }}).name; t.on = t.on.filter(function (x) {{ return x !== nm; }}).concat(op.on ? [nm] : []); t.nog = t.nog.filter(function (x) {{ return x !== op.group; }}).concat(op.on ? [] : [op.group]); }}
-      if (op.act === 'out') {{ t.outs = t.outs.filter(function (x) {{ return x !== op.item; }}).concat(op.on ? [op.item] : []); GROUPS.forEach(function (g) {{ g.items.forEach(function (i) {{ if (i.id === op.item && !op.on) i.unused = false; }}); }}); }}
+      if (op.act === 'out') {{ t.nog = t.nog.filter(function (g) {{ return GROUPS.find(function (x) {{ return x.id === g; }}).when === 'switch'; }}); t.outs = t.outs.filter(function (x) {{ return x !== op.item; }}).concat(op.on ? [op.item] : []); GROUPS.forEach(function (g) {{ g.items.forEach(function (i) {{ if (i.id === op.item && !op.on) i.unused = false; }}); }}); }}
       if (op.act === 'add') t.adds.push({{ id: 'x' + ++fake, group: op.group, words: op.words, pic: PARCEL, n: 0, extra: true, making: true, born: Date.now() }});
-      if (op.act === 'todo') t.todo.forEach(function (d) {{ if (d.id === op.item) d.done = op.on; }});
-      if (op.act === 'todo_add') t.todo.push({{ id: op.item, words: op.words, done: !!op.on }});
-      if (op.act === 'todo_out') t.todo = t.todo.filter(function (d) {{ return d.id !== op.item; }});
+      if (/^todo/.test(op.act)) t.todo = errand(t.todo, op.act, op);
+      if (/^all_todo/.test(op.act)) ALL[t.id].todo = errand(ALL[t.id].todo, op.act.slice(4), op);
       if (op.act === 'copy') {{ t.had = {{ on: t.on, like: t.like, packed: t.packed }}; t.on = T[op.from].on; t.like = null; t.packed = {{}}; }}
       if (op.act === 'uncopy') Object.assign(t, t.had);
       if (op.act === 'unlike') t.like = null;
@@ -241,7 +255,9 @@ try {{ localStorage.removeItem('rouh-travel-unsaved'); }} catch (e) {{ /* none *
 window.RouhTravel.shown(view);
 var click = function (q) {{ var b = document.querySelector(q); if (b) b.click(); }};
 setTimeout(function () {{
-  if (mode === 'change') click('[data-act="change"]');
+  if (mode === 'redo' || mode === 'redoall') click('[data-act="redo"]');
+  if (mode === 'more') click('[data-more="i1"]');
+  if (mode === 'leftopen') document.querySelectorAll('[data-spare]').forEach(function (b) {{ b.click(); }});
   if (mode === 'pick') click('[data-act="copy"]') || (click('[data-act="menu"]'), click('.trv-menu [data-act="copy"]'));
   if (mode === 'copied') click('[data-copy]');
   var write = function (words) {{ var x = document.getElementById('travelText'); x.value = words; x.dispatchEvent(new Event('input', {{ bubbles: true }})); }}, WORDS = 'Your booking is confirmed.\\nHotel Aurora, Lisbon\\nCheck-in Fri 12 March 2027, check-out Mon 15 March 2027, 1 room, 2 guests\\n\\nTwo days of work and a day at the beach. Buy sun cream, and book the train from the airport.';
@@ -250,10 +266,9 @@ setTimeout(function () {{
     c.toBlob(function (b) {{ var d = new DataTransfer(); d.items.add(new File([b], 'boarding.png', {{ type: 'image/png' }})); var i = document.getElementById('travelPhoto'); i.files = d.files; i.dispatchEvent(new Event('change', {{ bubbles: true }})); if (mode === 'reads') setTimeout(function () {{ click('[form="travelTell"]'); }}, 250); }}); }}
   if (/^(check|missing|twin|unread|newlike)$/.test(mode)) click('[form="travelTell"]');
   if (mode === 'newlike') setTimeout(function () {{ click('[data-like]:not([data-like="0"])'); }}, 2000);
-  if (mode === 'person' || mode === 'personwait') click('[data-who="ana"]');
-  if (/^yourlist/.test(mode)) click('[data-who="owner"]');
+  if (/^yourlist/.test(mode)) click('[data-act="menu"]');
   if (/^(add|found|typed|nobody|lone_add)$/.test(mode)) {{ click('[data-act="add"]'); var type_ = {{ found: 'ben', typed: 'ola@berg.example', nobody: 'zzz' }}[mode]; if (type_) {{ var w0 = document.getElementById('travelWho'); w0.value = type_; w0.dispatchEvent(new Event('input', {{ bubbles: true }})); setTimeout(function () {{ click('[data-add][aria-expanded="false"]'); }}, 1100); }} }}
-  if (mode === 'movedone') click('[data-act="change"]'), click('[data-held="' + (document.querySelectorAll('[data-held]')[3] || {{ dataset: {{}} }}).dataset.held + '"]');
+  if (mode === 'movedone') click('[data-more="i2"]');
   if (mode === 'menu') click('[data-act="menu"]');
   if (mode === 'off') click('[data-pack][aria-pressed="false"]');
   if (mode === 'edit') click('[data-edit]');

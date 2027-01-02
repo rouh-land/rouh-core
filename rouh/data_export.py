@@ -356,7 +356,7 @@ def settings_of(user_id: str, org_id: str) -> dict:
         called = {str(g.id): g.name for g in TravelGoer.objects.filter(user_id=str(user_id), org_id=str(org_id))[:200]}
         mine["travel"] = {"list": packing.groups, "note": packing.note, "trips": [
             {"for": called.get(t.goer, "me"), "place": t.place, "start": t.start.isoformat(), "end": t.end.isoformat(), "list": t.kept, "only on this trip": t.extra,
-             "packed": list(t.packed), "to do": t.todo, "for everybody": t.common}
+             "packed": list(t.packed), "to do": t.todo, "to do for everybody": (t.party or {}).get("todo") or [], "for everybody": t.common}
             for t in TravelTrip.objects.filter(user_id=str(user_id), org_id=str(org_id)).order_by("start")[:1000]],
             "who comes along": [{"name": called[x.goer], "list": x.groups} for x in TravelList.objects.filter(
                 user_id=str(user_id), org_id=str(org_id), goer__in=list(called))[:200]]}

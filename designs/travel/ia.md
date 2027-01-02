@@ -62,3 +62,22 @@ Names stay as they were: Edit, Last check (the group's own name), Left out, Your
 - Whoever a trip is shared with has Leave this trip in the corner in place of Remove, and no days to change.
 
 **The map.** Home is Your trips (`/travel`): it opens first and has no way back. One trip is the second level, and its way back is Your trips. Somebody's bag, For everyone, somebody's list and Last check are parts of that trip, each one press from it and one press back to it; they are pages and not sheets because each is a whole list, packed by somebody with a phone in one hand. For somebody who came by a link the trip is home, for there is nothing of theirs behind it.
+
+## Since the fifth round, 2 January 2027 (this replaces what is said above of Edit, Not needed and the pages of a trip)
+
+| Page | Poster | Then | Foot |
+| --- | --- | --- | --- |
+| `/travel` | the station, Your trips; Master list on a ticket at its top right, which leaves with it | as before | New trip |
+| `/travel/<n>` | the trip, with the way back to Your trips and the corner button | the bags as tabs, one's own selected; what the trip is for; one's own to-do list; the categories | how much is left, Last check |
+| `/travel/<n>/with/<who>` | the same | the same row, theirs selected; their to-do list; their categories | the same, of them |
+| `/travel/<n>/with/all` | the same | the same row, Everyone selected; everyone's to-do list; what is for everyone by category | what nobody brings |
+| `/travel/<n>/see/<who>` | the same | the same row, theirs selected; for whoever made the trip what can be changed about them; while they let the others look, their to-do list and their list, to read | how much is left for them |
+
+- **The map.** Home is Your trips: it opens first, for what people come for is a trip. One trip is the second level, and its way back is Your trips from every tab, for a tab is not a place further in. Last check is the one page inside a trip, and its way back is the trip.
+- Nothing stays at the top as the page is scrolled: the phone's own clock is all that is there.
+- Alone on a trip there is no row, and the page is the list.
+- A thing has three presses: itself (it is in), its cross (not needed this time), and its corner (its number at the bottom right, or three dots at the top left while several are on the trip), which opens a strip under it with what else there is.
+- A category has one, and only when it has something to show: the eye, with how many of it are not needed.
+- The corner menu begins with what is about the list that is open, then what is about the trip.
+
+- Under the tabs of one's own list, once somebody else packs too: one line, Others can see my list, with a switch. It is not in the corner menu as well.

@@ -83,7 +83,8 @@ class TravelTrip(models.Model):
     common = models.JSONField(default=list, blank=True, db_default=[])
     #: The groups of the person's own list that somebody on the trip has as theirs (the dog's), so nothing is there twice.
     lent = models.JSONField(default=list, blank=True, db_default=[])
-    #: The people it is shared with: {"names", "cards": {address: contact}, "told": {address: {"left", "took", "at"}}}.
+    #: The people it is shared with: {"names", "cards": {address: contact}, "told": {address: {"left", "took", "at"}}, "todo": what
+    #: all of them have to do before it, as `todo` is for whoever packs from this row}.
     party = models.JSONField(default=dict, blank=True, db_default={})
 
     class Meta:

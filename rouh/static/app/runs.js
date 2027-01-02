@@ -17894,6 +17894,7 @@ function travelOpen(view) {
   }
   TRAVEL.open = true;
   showLayer('travelView');
+  ORBX.dirty = true; ORBX.settle = performance.now() + 1500;   // the round menu button stands in Travel's foot, whenever its styles have arrived
   if (window.RouhTravel) window.RouhTravel.shown(TRAVEL.view);
   travelMark();
   if (!narrow()) $('travelView').focus({ preventScroll: true });

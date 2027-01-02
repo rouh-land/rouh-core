@@ -35,7 +35,7 @@
       "sends the words of a thing the person adds, when none of its own pictures is of it, with one of its own pictures and the name of its group, to ChatGPT on the person's own plan, for a picture of that thing; never to a paid service unless they pick one on the Models page",
       "looks a trip's place up on OpenStreetMap and asks Open-Meteo for its forecast",
       "tells the person twice a trip at the most: the list is ready, and the one question after it",
-      "shares one trip with the people the person names, by a link only they can open or straight into their own Rouh: who is coming and how much each has left, what is for everyone, what is to do, and the lists of whoever does not pack for themselves; never their own list unless they let the others look at it, never their master list, another trip, or a contact beyond a name and a picture",
+      "shares one trip with the people the person names, by a link only they can open or straight into their own Rouh: who is coming and how much each has left, what is for everyone, what all of them have to do, and the lists and to-dos of whoever does not pack for themselves; never their own list or what they have to do unless they let the others look at it, never their master list, another trip, or a contact beyond a name and a picture",
       "writes to somebody a trip is shared with only when the person presses Share the trip with the letter ticked",
       "reads the person's contacts and pets to find who is coming, by the letters they type"
     ],

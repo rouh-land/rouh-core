@@ -52,7 +52,7 @@ A thing's picture is known by its words, or chosen once by a small model for wor
 - **Tabs** (`.trv-tabs`): two halves of one ticket, ink on the one that is open. Each keeps its own place in the list. At the foot, Master list on paper and New trip in red.
 - **A new trip** is the sheet of paper under the brass clip: one field that grows, 20,000 letters, and up to four pictures, made at most 2,000 px wide on the device before they are sent. Then what was read, in the same form as Change place or days. What was not there is a question mark and a line that says so. Pictures and words are kept nowhere.
 - **Not needed** is a plain ink cross, 17 px in a press of 44 by 44, above and outside the top right corner of a thing, and beside the name of a group. It is not there on a thing that is packed; Edit has it there. The thing goes down and fades; the count follows; Undo puts it back as it was.
-- **The end of a trip's list** holds what is not needed, groups first, at half strength with a plus. One press brings it back to its place.
+- **Replaced by the last section: each category holds its own.** **The end of a trip's list** holds what is not needed, groups first, at half strength with a plus. One press brings it back to its place.
 
 ## Several people on one trip (2 January 2027)
 
@@ -60,9 +60,22 @@ A thing's picture is known by its words, or chosen once by a small model for wor
 - **Somebody's own page** has their bag in the picture, standing where the suitcase stood (`--bx`, `--by`, `--bw` for each scene), over the scene that comes with Rouh.
 - **A sheet under the bags** (`.trv-slip`), paper with no clip: who is coming, or what there is to say of one person. One at a time.
 - **What is for everyone** (`.trv-one`, `ours`) stands in the categories of the trip (`home_of`), and all together at `/travel/<n>/with/all`. Nobody yet: I'll bring it, a pill, first in its category. Me: You bring it, with a cross. Somebody else: half strength, their name, last, and not to be pressed on one's own list. Packed: the print, with who packed it. Where a thing stands is settled when the page opens (`rank`), so nothing moves under a finger.
-- **The picnic** (`picnic.webp`, `picnic-tall.webp`) is the painting of For everyone alone, whatever the trip's own scene is. Its ground is `#98d7ca`, and the balloon drifts a little. On a phone its top third is empty sky, for the title and the line under it.
+- **Replaced by the next section: the page For everyone is a tab now, and this painting is gone.** **The picnic** (`picnic.webp`, `picnic-tall.webp`) is the painting of For everyone alone, whatever the trip's own scene is. Its ground is `#98d7ca`, and the balloon drifts a little. On a phone its top third is empty sky, for the title and the line under it.
 - **The hamper** (`hamper.webp`) is the last bag of the row, and is there once somebody else packs for themselves. Under it: how many nobody took, or All taken, or All in. With five in a row on a phone they share the line, and Add is in the corner.
 - **One's own bag** opens the one say over one's list: Let the others look at it, off until ticked. Somebody else's sheet then has See the list: the same things with nothing to press.
 - **Once packing has begun** with several people, what is to pack moves up: one line under the name, and the to-do list as a label beside Winter and Ski.
 - **What a browser may keep**: no answer of a shared trip is stored, not even that it is over, or Undo would not reach the other phone.
 - **Two at once**: a page asks every 5 seconds, draws only when something changed, never under a finger, and round a field somebody writes in.
+
+## His phone, the fifth round (2 January 2027)
+
+- **Nothing is laid over a page when it scrolls.** The way back and the menu stand on the picture and leave with it. Inside Rouh the page begins under the phone's clock already, so `--clock` is 0 there and the clock's height only on a shared link: left twice, it was the empty space at the top.
+- **Master list** is a ticket of paper at the top right of the station. The foot of the trips holds New trip alone. What is in the strip is centred between its stitching and its lower edge (`32px` above, `12px` below).
+- **The lists of a trip are tabs** (`role="tablist"`): a light pad each, and the selected one ink with paper words, so it is told apart without colour and read out as selected. They change the list and never the place on the page (`.trv-list` keeps a least height). At least 24 px of ground lie between the picture and the tabs, 12 once packing has begun.
+- **A to-do list with every list**: one's own, each person's, a child's or a pet's, and the common one under Everyone. Somebody's is read with their list, when they allow it, and the server holds that. A pen beside the fold arrow turns each line into a field with a cross; Done ends it. Enter on a field keeps it, and Undo brings a line back to its place.
+- **A pad behind each thing** (`--pad`), lighter still when it is packed. The cross is in its top right corner, over a press of 44 by 44. Its number, or three dots when it has none, opens one strip under its row: how many, and whether it is for everyone.
+- **The eye** beside a category's name, with how many it holds, opens what is not needed, right under the name. One press brings a thing back. A category with nothing else in it stays, with its eye. Nothing waits at the end of the list, no category has a cross, and there is no Edit.
+
+- **Others can see my list** (`.trv-seen`) is a line with a switch under the tabs of one's own list, never a box that can be closed, and never in the menu as well.
+- **While several pack**, the trip's picture is a low band: its wide painting under the name, its sky going on above it in the one colour of its own corner. The things are then in sight at 390 by 844 inside Rouh, and a whole row of them at 430 by 932.
+- **What was just done** is said on the leather strip with its Undo, never over the things.
