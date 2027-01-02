@@ -16,3 +16,7 @@ Left as it is, on purpose: words, labels and buttons the critic would take away.
 Taken away: the four-pointed stars behind a conversation, the outlines of the switches' card, of the Memory cards and of the filters, the hill edge behind the folded Notifications head, the line over its first row.
 Kept: the small house in a chat's head (on a computer it is the only lit window of the most used screen), the hills at the foot of a page (a page with little on it is flat without them), the pill behind the orb (the orb is drawn in it and it is pressed), the fills of the buttons over chosen notifications (what can be pressed is filled), the double line round a switch only the Creator Rouh has (it is a mark with a meaning).
 The 17 words, labels and buttons stay: see above.
+
+## After it went live
+
+2 January 2027: the house of the Guide (two walls, a bright roof edge, a glow) and its thin moon took the place of the first ones, in the same spots, so the Guide and every other screen show one house. Only drawings changed.

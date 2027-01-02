@@ -14,6 +14,8 @@ import sys
 from urllib.parse import quote
 
 AMBER, PALE = "#ffb547", "#dfe6ff"
+GLOW = ('<defs><radialGradient id="w"><stop stop-color="#ffb547" stop-opacity=".42"/>'
+        '<stop offset="1" stop-color="#ffb547" stop-opacity="0"/></radialGradient></defs>')
 
 
 def stars(n, w, h, seed, big=3):
@@ -28,19 +30,22 @@ def stars(n, w, h, seed, big=3):
     return f'<g fill="{PALE}">' + "".join(out) + "</g>"
 
 
-def house(x, y, s=1.0, roof="#0c1440", wall="#1c2767", lit=2, chimney=True):
-    """One house standing on y: a wall, a roof, a chimney and its lit windows."""
-    w, h = 34 * s, 17 * s
-    win = "".join(f'<rect x="{x + w * f:.1f}" y="{y - h * .72:.1f}" width="{5.4 * s:.1f}" height="{6.6 * s:.1f}" rx="{.9 * s:.1f}"/>'
-                  for f in ((.2, .6) if lit == 2 else (.42,)))
-    return ((f'<path fill="{roof}" d="M{x + w * .68:.1f} {y - h * 1.95:.1f}h{5 * s:.1f}v{12 * s:.1f}h-{5 * s:.1f}z"/>' if chimney else "")
-            + f'<path fill="{wall}" d="M{x:.1f} {y - h:.1f}h{w:.1f}v{h + 3 * s:.1f}h-{w:.1f}z"/>'
-            + f'<path fill="{roof}" d="M{x - 4 * s:.1f} {y - h:.1f}l{9 * s:.1f}-{13 * s:.1f}h{w - 10 * s:.1f}l{9 * s:.1f} {13 * s:.1f}z"/>'
-            + f'<g fill="{AMBER}">{win}</g>')
+def house(x, y, s=1.0, lit=2, kind=0, edge="#8d96e0", wall="#6a63b4", side="#232a6e", roof="#141b4d"):
+    """One house with its foot on y: two flat walls, a roof with one bright edge, a chimney, lit windows and their glow.
+    It is the house of the Guide, so the Guide and every other screen show the same one."""
+    k, tall = .4 * s, (1, 1.14, .94)[kind]
+    win = "".join(f'<path fill="{AMBER if on else "#353a86"}" d="M{16 + i * 25}-28h11v16h-11z"/>'
+                  for i, on in enumerate((1, 1) if lit == 2 else (1, 0)))
+    return (f'<g transform="translate({x:.0f} {y + 2 * s:.1f}) scale({k:.3f} {k * tall:.3f})">'
+            '<ellipse cx="34" cy="-8" rx="74" ry="46" fill="url(#w)"/>'
+            f'<path fill="{side}" d="M66 0V-32L86-62 106-32V0z"/><path fill="{wall}" d="M0-32H66V0H0z"/>'
+            f'<path fill="{roof}" d="M68-58V-76H80V-58zM-4-31 18-62H86L66-31z"/>'
+            f'<path fill="none" stroke="{edge}" stroke-opacity=".8" stroke-width="2" stroke-linejoin="round" d="M18-62H86l20 30"/>{win}</g>')
 
 
 def moon(x, y, r):
-    return f'<path fill="#ffe2ae" d="M{x} {y - r}a{r} {r} 0 1 0 {r} {r * 1.25:.1f}a{r * .86:.1f} {r * .86:.1f} 0 0 1-{r}-{r * 1.25:.1f}z"/>'
+    """A thin crescent."""
+    return f'<path fill="#ffe2ae" d="M{x} {y - r}a{r} {r} 0 1 1-{r * 1.1:.1f} {r * 1.7:.1f}a{r * 1.05:.1f} {r * 1.05:.1f} 0 0 0 {r * 1.1:.1f}-{r * 1.7:.1f}z"/>'
 
 
 def way(d, w=2.2, gap=8, o=.95):
@@ -54,7 +59,7 @@ def hill(d, w, h, fill, ridge):
 
 
 def svg(w, h, body, keep="xMidYMax slice"):
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" preserveAspectRatio="{keep}">{body}</svg>'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" preserveAspectRatio="{keep}">{GLOW if "url(#w)" in body else ""}{body}</svg>'
 
 
 def sky(w, h, stops, name="s"):
@@ -69,7 +74,7 @@ def land(lit=False):
     return svg(w, h, sky(w, h, ((0, "#060b22"), (.34, "#0a1238"), (.62, "#141c58"), (.82, "#2b2a6e"), (1, "#2b2a6e")))
                + f'<g opacity=".55">{stars(46, w, 560, 7, 0)}</g>'
                + hill("M0 812C210 742 380 766 560 800S930 862 1130 800 1450 742 1600 776", w, h, "#1c2463", "#2f3984")
-               + (house(905, 838, 1.9, roof="#080f38", wall="#26327f") if lit else "")
+               + (house(905, 838, 1.9) if lit else "")
                + hill("M0 872C260 828 420 900 700 884S1190 812 1600 872", w, h, "#151d54", "#26307a")
                + (way("M936 850C930 876 990 884 970 906S850 926 866 950 900 980 880 998", 3, 11) if lit else "")
                + hill("M0 946C330 898 620 958 900 940S1370 902 1600 938", w, h, "#0f1745", "#1d2666"))
@@ -119,9 +124,9 @@ def news():
     return svg(w, h, sky(w, h, ((0, "#0d1648"), (.42, "#2b2c76"), (.72, "#68498f"), (1, "#68498f")))
                + stars(34, w, 80, 11, 3)
                + hill("M0 120C150 92 300 122 470 108S760 66 900 84", w, h, "#343685", "#5053a8")
-               + house(776, 88, .9, lit=1) + house(700, 98, .8, chimney=False) + house(842, 88, .75, lit=1, chimney=False)
+               + house(776, 88, .9, lit=1) + house(700, 98, .8, kind=1) + house(842, 88, .75, lit=1, kind=1)
                + hill("M0 146C200 124 380 148 560 128S800 104 900 116", w, h, "#262c75", "#3e449c")
-               + house(590, 128, 1.05) + house(664, 121, .9, lit=1, chimney=False) + house(742, 114, 1.15) + house(826, 114, 1, lit=1)
+               + house(590, 128, 1.05) + house(664, 121, .9, lit=1, kind=1) + house(742, 114, 1.15) + house(826, 114, 1, lit=1)
                + way("M610 133C640 146 690 134 720 144S800 158 900 142", 2, 8)
                + hill("M0 168C220 148 480 172 640 160S820 148 900 154", w, h, "#182061", "#2c3688")
                + f'<path fill="#0c1742" d="M0 180C260 168 520 184 900 172V{h}H0z"/>', "xMaxYMid slice")
@@ -133,9 +138,9 @@ def news_small():
     return svg(w, h, sky(w, h, ((0, "#0d1648"), (.3, "#2b2c76"), (.56, "#68498f"), (1, "#68498f")))
                + stars(16, w, 60, 11, 2)
                + hill("M0 92C70 74 130 92 210 82S330 56 390 66", w, h, "#343685", "#5053a8")
-               + house(318, 69, .7, lit=1) + house(284, 75, .62, chimney=False)
+               + house(322, 68, .66, lit=1) + house(275, 73, .56, kind=1)
                + hill("M0 112C90 96 170 110 250 88S350 78 390 84", w, h, "#262c75", "#3e449c")
-               + house(248, 88, .8, lit=1, chimney=False) + house(296, 84, .9) + house(346, 82, .8, lit=1)
+               + house(248, 88, .8, lit=1, kind=1) + house(296, 84, .9) + house(346, 82, .8, lit=1)
                + way("M312 88C318 98 346 92 356 100S378 110 392 102", 1.8, 7)
                + hill("M0 132C110 116 220 128 300 112S360 106 390 110", w, h, "#1c2468", "#2c3688")
                + f'<path fill="#0c1742" d="M0 156C110 148 240 158 390 150V{h}H0z"/>', "xMaxYMid slice")
@@ -151,9 +156,9 @@ def foot():
 def rest():
     """An empty screen: everybody asleep, one light on."""
     w, h = 320, 150
-    return svg(w, h, stars(16, w, 70, 21, 3) + moon(236, 30, 12)
+    return svg(w, h, stars(16, w, 70, 21, 3) + moon(254, 30, 12)
                + hill("M8 112C70 84 130 100 178 100S270 88 312 104", w, h, "#2a2f7b", "#4247a0").replace(f"V{h}H0z", "Q312 132 160 132T8 112z")
-               + house(132, 103, 1.3, roof="#3f479f", wall="#232e78") + way("M156 112C150 120 176 122 168 130", 2, 6), "xMidYMid meet")
+               + house(132, 103, 1.3) + way("M156 112C150 120 176 122 168 130", 2, 6), "xMidYMid meet")
 
 
 DRAWN = {"land": land, "menu": menu, "dusk": dusk, "head": head, "news": news, "news-small": news_small, "foot": foot, "rest": rest}
