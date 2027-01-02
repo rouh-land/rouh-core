@@ -155,16 +155,21 @@ def put(org: str, user: str, number, **fields) -> dict:
 
 
 def by_words(row: dict) -> str:
-    """Why this night measured nothing though it has figures, or "": its questions were searched and not one
-    question's vector was ever kept, so every one of them was searched by words alone."""
-    where = folder(row["org_id"], row["user_id"], row["number"])
+    """Why this night measured nothing though it has figures, or "": most of its questions were searched by words
+    alone. Since 2 January 2027 a night says its questions were all searched by meaning (`by_meaning`). Of one before
+    that, the vectors it kept say it: one for each question, or only the dozen its warming up made (`_warm`)."""
+    org, user, number = row["org_id"], row["user_id"], row["number"]
+    where = folder(org, user, number)
     with contextlib.suppress(OSError):
-        kept = where / "vectors.jsonl"
-        if kept.exists() and kept.stat().st_size:
+        if state(org, user, number).get("by_meaning"):
             return ""
-        if any(k[:2] == ("pack", "before") for k in Rows(where, make=False).rows):
-            return ("its questions were searched by words alone, because no meaning vector could be made for any of "
-                    "them, so its figures are not comparable")
+        asked = sum(1 for k in Rows(where, make=False).rows if k[:2] == ("pack", "before"))
+        made = set()
+        with contextlib.suppress(FileNotFoundError), open(where / "vectors.jsonl") as fh:
+            made = {line.split('", [', 1)[0] for line in fh if line.strip()}
+        if len(made) * 2 < asked:
+            return (f"its questions were searched by words alone: a meaning vector was made for {len(made)} of {asked}, "
+                    "so its figures are not comparable")
     return ""
 
 
@@ -498,6 +503,7 @@ def before(org: str, user: str, number) -> dict:
         with vectors.lab_choice(ds["id"], queries=instead or None), \
                 vectors.kept(ds["id"], where / "vectors.jsonl", fresh=True):
             _enough(_all(todo, pack), "searched")
+        put(org, user, number, by_meaning=True)
     _answers(org, user, number, ds, qs, rows)
     got = measured(ds, qs, rows, "before")
     got.update(_current(org, user, number, rows))
