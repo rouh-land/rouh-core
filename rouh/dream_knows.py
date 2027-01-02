@@ -30,9 +30,9 @@ log = logging.getLogger("rouh.dream_knows")
 
 #: The small model that says what to look up, and the one that writes who they are.
 PICK_USE, PERSON_USE = "dream_recall", "dream_person"
-#: How long the first may take before the names alone are looked up, how long the look-ups may, and how long a portrait
-#: is good for, in seconds.
-PICK_WAIT, LOOK_WAIT, FRESH = 8, 6, 20 * 3600
+#: How long the first may take before the names alone are looked up, how long the look-ups may, how long all of it
+#: together may on a machine that is busy, and how long a portrait is good for, in seconds.
+PICK_WAIT, LOOK_WAIT, MOST_WAIT, FRESH = 8, 12, 25, 20 * 3600
 #: The most things looked up for one message, lines they give, and lines of a portrait.
 THINGS, LINES, PORTRAIT = 6, 16, 40
 #: The items of memory that say something of a life. Files, cards, tasks and what jobs reported say how work was done.
@@ -79,6 +79,7 @@ ASKED = ("the companies they founded, their job and what they are responsible fo
          "what they like and what they cannot stand", "friends and people they meet again and again")
 
 _writing: dict[str, asyncio.Task] = {}
+_near: dict[str, tuple[float, list]] = {}
 
 
 def _short(text, most: int) -> str:
@@ -134,9 +135,15 @@ def _read(ds: dict, ids: list[str], most: int = 400) -> list[dict]:
 
 
 def _close(who) -> list:
+    """Their people, closest first. Every contact is read for it, so what was read is good for ten minutes."""
     from . import closeness
 
-    return closeness.people(who).people
+    key, now = _whose(who), time.time()
+    at, people = _near.get(key, (0.0, []))
+    if now - at > 600:
+        people = closeness.people(who).people
+        _near[key] = (now, people)
+    return people
 
 
 def _is(p) -> str:
@@ -350,13 +357,13 @@ def _words(ds: dict, said: str) -> list[dict]:
     return [{"what": vocabulary.line(w)[2:], "when": ""} for w in vocabulary.matches(ds, said, readers=search.readers_for(people.me(ds)))[:4]]
 
 
-async def _look_up(who, ds: dict, lists: dict, picked: dict, said: str, names: list[str]) -> tuple[list[dict], list[str]]:
+async def _look_up(who, ds: dict, lists: dict, picked: dict, said: str, names: list[str], until: float) -> tuple[list[dict], list[str]]:
     """What memory holds on all of it, the best of each first, and the names it was looked up by. What is not back in
     `LOOK_WAIT` is left out: somebody waits for an answer."""
-    things = await asyncio.to_thread(_things, who, ds, lists, picked, said, names)
+    things = await asyncio.wait_for(asyncio.to_thread(_things, who, ds, lists, picked, said, names), max(1, until - time.monotonic()))
     looks = [asyncio.create_task(asyncio.to_thread(*x)) for x in (
         (_words, ds, said), *((_on, ds, t) for t in things), *((lambda q: _read(ds, _hybrid(ds, q, 6)), q) for q in picked.get("ask", [])[:2]))]
-    await asyncio.wait(looks, timeout=LOOK_WAIT)
+    await asyncio.wait(looks, timeout=min(LOOK_WAIT, max(1, until - time.monotonic())))
     groups = [[{"what": t.card, "when": ""} for t in things if t.card]]
     for x in looks:
         if not x.done():
@@ -381,13 +388,14 @@ async def found(who, dream: dict, talk: dict) -> tuple[list[dict], list[str]]:
         ds = private_memory._memory(who)
         return (ds, autorecall_understanding._lists(ds, people.me(ds))) if ds is not None else (None, None)
 
+    until = time.monotonic() + MOST_WAIT
     try:
-        ds, lists = await asyncio.to_thread(ready)
+        ds, lists = await asyncio.wait_for(asyncio.to_thread(ready), MOST_WAIT)
         if ds is None:
             return [], []
         said = " ".join(t["said"] for t in talk["turns"][-2:]) or f"{dream.get('title') or ''} {dream.get('words') or ''}"[:3000]
         picked = await _pick(who, lists, _asked(dream, talk)) or _in_words(said, lists)
-        return await _look_up(who, ds, lists, picked, said, [*(talk.get("named") or [])[:3], *(talk.get("look") or [])[-2:]])
+        return await _look_up(who, ds, lists, picked, said, [*(talk.get("named") or [])[:3], *(talk.get("look") or [])[-2:]], until)
     except Exception as exc:  # noqa: BLE001 - said by its kind alone: its own words could hold the dream
         log.warning("memory did not answer the therapist: %s", type(exc).__name__)
         return [], []
