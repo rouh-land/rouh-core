@@ -228,6 +228,14 @@ function faintFind(most, skip) {
   /** @type {{node: Element, ratio: number, fg: string, bg: string}[]} */
   var got = [];
   var seen = new Set();
+  // A card still coming in is faint for a moment, and is read in full right after: it is not measured
+  // half way (2 January 2027: "Fix it" on a notice was called too faint while the notice faded in).
+  /** @type {Element[]} */
+  var moving = [];
+  document.getAnimations().forEach(function (a) {
+    var on = a.playState === 'running' && /** @type {KeyframeEffect | null} */ (a.effect);
+    if (on && on.target && on.getComputedTiming().endTime !== Infinity) moving.push(on.target);
+  });
   var walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (var t = walk.nextNode(); t && seen.size < 1500; t = walk.nextNode()) {
     if (!/\p{L}{2}/u.test(String(t.nodeValue || ''))) continue;
@@ -235,6 +243,7 @@ function faintFind(most, skip) {
     if (!n || seen.has(n)) continue;
     seen.add(n);
     if (skip && skip.contains(n)) continue;
+    if (moving.some(function (m) { return m.contains(n); })) continue;
     if (n.closest('[hidden], [aria-hidden="true"], dialog:not([open]), script, style, noscript, option, svg, :disabled, '
       + '[aria-disabled="true"], #bbSwitch, .ease-bubble, .notice, #pointAtBar, .xterm, .one-term-wrap, iframe')) continue;
     var r = n.getBoundingClientRect();
