@@ -76,6 +76,6 @@ A thing's picture is known by its words, or chosen once by a small model for wor
 - **A pad behind each thing** (`--pad`), lighter still when it is packed. The cross is in its top right corner, over a press of 44 by 44. Its number, or three dots when it has none, opens one strip under its row: how many, and whether it is for everyone.
 - **The eye** beside a category's name, with how many it holds, opens what is not needed, right under the name. One press brings a thing back. A category with nothing else in it stays, with its eye. Nothing waits at the end of the list, no category has a cross, and there is no Edit.
 
-- **Others can see my list** (`.trv-seen`) is a line with a switch under the tabs of one's own list, never a box that can be closed, and never in the menu as well.
+- **Others can see my list and to-do** (`.trv-seen`) is a line with a switch under the tabs of one's own list, never a box that can be closed, and never in the menu as well.
 - **While several pack**, the trip's picture is a low band: its wide painting under the name, its sky going on above it in the one colour of its own corner. The things are then in sight at 390 by 844 inside Rouh, and a whole row of them at 430 by 932.
 - **What was just done** is said on the leather strip with its Undo, never over the things.

@@ -80,4 +80,4 @@ Names stay as they were: Edit, Last check (the group's own name), Left out, Your
 - A category has one, and only when it has something to show: the eye, with how many of it are not needed.
 - The corner menu begins with what is about the list that is open, then what is about the trip.
 
-- Under the tabs of one's own list, once somebody else packs too: one line, Others can see my list, with a switch. It is not in the corner menu as well.
+- Under the tabs of one's own list, once somebody else packs too: one line, Others can see my list and to-do, with a switch. It is not in the corner menu as well.

@@ -1482,7 +1482,7 @@ window.fetch = function (path, o) {
     var m = main(t), me = party(m).people.find(function (/** @type {any} */ x) { return x.you; }), tabs_ = party(m).people.length > 1, which_ = as || (t.goer ? t.goer.key : me && me.key) || '';
     return menu(t) + poster(m.scene, m.place, packing(m) ? [esc(soon(m))] : [esc(m.when), esc(gone(m))], { own: theirs(m) ? '' : m.poster, rides: theirs(m) ? luggage(Object.assign({}, me, { photo: '' })) : '', back: home('your trips', ''),   // the menu hangs over the poster from its corner
       corner: '<button type="button" class="trv-round dots" data-act="menu" aria-expanded="' + S.menu + '" aria-label="More for this trip">' + DOTS + '</button>' }) + bags(m, which_) +
-      (tabs_ ? '<div class="trv-list" id="travelList" role="tabpanel" aria-labelledby="travelBag-' + esc(which_) + '">' : '') + (!as && !t.goer && me && several(m) ? '<label class="trv-seen"><span>Others can see my list</span><input type="checkbox" role="switch" data-open="1"' + (me.open ? ' checked' : '') + '></label>' : '') + (t.waits ? '' : as ? everyone(t) : t.see ? look_at(t) : packs(t)) + (tabs_ ? '</div>' : '');
+      (tabs_ ? '<div class="trv-list" id="travelList" role="tabpanel" aria-labelledby="travelBag-' + esc(which_) + '">' : '') + (!as && !t.goer && me && several(m) ? '<label class="trv-seen"><span>Others can see my list and to-do</span><input type="checkbox" role="switch" data-open="1"' + (me.open ? ' checked' : '') + '></label>' : '') + (t.waits ? '' : as ? everyone(t) : t.see ? look_at(t) : packs(t)) + (tabs_ ? '</div>' : '');
   }
   /** One's own list, or that of somebody who is packed for. @param {any} t */
   function packs(t) {

@@ -582,7 +582,7 @@
    "at": [
     "#travelView [data-open]"
    ],
-   "name": "Others can see my list",
+   "name": "Others can see my list and to-do",
    "say": "Off until you turn it on, on this trip only. On, the others can read your list and what you have to do, and never change them. They do not see your master list or your other trips.",
    "guide": [
     "travel"

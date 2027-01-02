@@ -159,5 +159,5 @@ These replace how 4, 16, 17, 19, 20, 27 and 28 are done; what they ask stays.
    Starts: Travel. Target: 1 press, at the top right.
 
 38. **"She asks what I have packed. Can she see it?"**
-   Starts: one's own list. Answer: the line under the tabs, Others can see my list. Action: its switch.
+   Starts: one's own list. Answer: the line under the tabs, Others can see my list and to-do. Action: its switch.
    Target: in sight without scrolling, 1 press; the same place, every time, to stop it.
