@@ -44,7 +44,7 @@ function proofUsed(name, event, detail) {
 var SAW = {};
 /** @type {Record<string, boolean>} */
 var SEEN = {};
-var ENDED = { done: true, unfinished: true, failed: true, lost: true, refused: true, reaped: true };
+var ENDED = { done: true, unfinished: true, failed: true, lost: true, refused: true, reaped: true, stopped: true };
 
 /** @param {any} run */
 function sawKey(run) { return String(run.state || '') + '|' + String(run.landed || '') + '|' + String(run.checkout || ''); }

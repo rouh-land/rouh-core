@@ -643,7 +643,7 @@ class Desk:
             with contextlib.suppress(Exception):
                 run = await hooks.run(run_id) or run
             state = str(run.get("state") or "")
-            if state in ("done", "failed", "unfinished", "lost", "reaped") or (
+            if state in ("done", "failed", "unfinished", "lost", "reaped", "stopped") or (
                     int(run.get("turns") or 0) > 0 and state == "idle" and not run.get("waiting_on")):
                 return read_found(run.get("last_message"))
             now = await asyncio.to_thread(cls._row, row.id)

@@ -1828,6 +1828,8 @@ class ToolRegistry(IntegrationTools, ClockworkTools, GoogleMailReadTools, Google
             "not done: it waits at its prompt, and reply_to_task carries it on. "
             "A run marked 'queued' has not started: waiting_for says what it waits for "
             "and behind names the runs ahead of it; it starts by itself. "
+            "A job marked 'stopped' was stopped on purpose before it finished, for the reason in "
+            "stopped_because: never call it done or finished. "
             "actual_model is confirmed by the Codex session; model is the requested choice. "
             "Never say a job is stuck without saying what it is stuck on.",
             {

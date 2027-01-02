@@ -191,6 +191,8 @@ body.has-questions .layout { height: auto; min-height: calc(100dvh - var(--top))
 .dot.done { background: var(--ok); }
 /* Cleaned up: stopped at the time limit. Not green, not red. */
 .dot.reaped { background: transparent; border: 2px solid var(--faint); }
+/* Stopped by somebody before it finished: the same, filled. */
+.dot.stopped { background: var(--faint); }
 .dot.failed { background: var(--bad); }
 /* Unfinished: not a failure and not a finish. A ring, in the colour that
    already means "this one is waiting on you". */

@@ -44,7 +44,7 @@ RUNNING, QUEUED, STARTING, FAILED = "running", "queued", "starting", "failed"
 
 #: The one program's own words for a run whose agent is up.
 _UP = frozenset({"working", "idle", "asking", "saving", "done", "unfinished"})
-_DEAD = frozenset({"failed", "lost", "refused", "reaped"})
+_DEAD = frozenset({"failed", "lost", "refused", "reaped", "stopped"})
 
 #: What the model is told of a run seen at work, and of one not seen at work yet.
 SEEN = "Checked: it is running now. You may say it has started."

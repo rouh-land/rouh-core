@@ -33,7 +33,9 @@ if TYPE_CHECKING:
 #: ``carried``, not in the ``restarts`` a crash gets.
 #: 11: a turn an API error cut off (``agent.api-error``) is never a success,
 #: and a run that ends with one standing is failed, with the error on it.
-LOGIC = 11
+#: 12: a run somebody stopped before its turn was over is stopped, not done
+#: (:func:`stopped_short`), so the ones already saved as done say so too.
+LOGIC = 12
 
 
 class SavedPosition:

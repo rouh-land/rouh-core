@@ -293,7 +293,9 @@ STATE_WORDS = {"queued": "queued", "starting": "starting", "working": "working",
                "idle": "finished its turn", "done": "done", "unfinished": "unfinished",
                "failed": "failed", "lost": "lost", "refused": "refused",
                # Stopped by the program at its time limit (one/scheduler.py).
-               "reaped": "cleaned up, stopped at the time limit"}
+               "reaped": "cleaned up, stopped at the time limit",
+               # Somebody stopped it before it finished: never done.
+               "stopped": "stopped before it finished"}
 
 
 def state_words(run: dict) -> str:
@@ -309,7 +311,7 @@ def state_words(run: dict) -> str:
     word = STATE_WORDS.get(state, state)
     # An unfinished run always says what is unfinished about it: read out on
     # its own, "unfinished" only moves the question along.
-    if state in ("unfinished", "reaped") and run.get("left"):
+    if state in ("unfinished", "reaped", "stopped") and run.get("left"):
         return f"{word} - {run['left']}"
     why = run.get("queued_because")
     return f"{word} - {why}" if state == "queued" and why else word
@@ -346,7 +348,7 @@ def describe_entries(entries: list[dict], limit: int = 120) -> str:
 
 
 #: The states of a run that is over: nothing more will happen in it.
-ENDED_STATES = ("done", "unfinished", "failed", "lost", "refused", "reaped")
+ENDED_STATES = ("done", "unfinished", "failed", "lost", "refused", "reaped", "stopped")
 
 
 def _runs(n: int) -> str:

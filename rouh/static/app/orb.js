@@ -542,7 +542,7 @@ function applyTree(root) {
     // news arrives, so the end is always seen in full, whatever second the
     // server rounded the time to. Something first seen already finished
     // fades from when it finished, so a reconnect does not bring it back.
-    if (n.state === 'done' || n.state === 'failed' || n.state === 'lost') {
+    if (n.state === 'done' || n.state === 'failed' || n.state === 'lost' || n.state === 'stopped') {
       if (!n.closed) n.closed = clampTime(raw.closed_at, t);
       if (!n.fade) n.fade = fresh ? n.closed : Math.max(n.closed, t);
     } else {
@@ -964,14 +964,14 @@ function orbTipShow(node, clientX, clientY) {
   var job = node.kind === 'worker' ? node : jobOf(parent || node);
   var mine = node.kind === 'self' || (node.kind === 'tool' && (!parent || parent.kind === 'root'));
   var name = mine ? 'Rouh, answering you' : (job ? jobTitleOf(job) : (node.label || 'A job'));
-  var over = { failed: 'failed', lost: 'lost' }[node.state] || 'done';
+  var over = { failed: 'failed', lost: 'lost', stopped: 'stopped' }[node.state] || 'done';
   var doing;
   if (node.kind === 'self') doing = escapeHtml(selfDoing());
   else if (node.kind === 'tool') {
     doing = kindMark(node.label, node.state === 'waiting', raw.what) + ' ' +
       escapeHtml(raw.what || DOES[node.label] || (node.label ? 'Using ' + node.label : 'A tool'));
   } else if (node.closed) {
-    doing = { failed: 'Failed', lost: 'Stopped without saying how it ended' }[node.state] || 'Finished';
+    doing = { failed: 'Failed', lost: 'Stopped without saying how it ended', stopped: 'Stopped before it finished' }[node.state] || 'Finished';
   } else doing = escapeHtml(raw.doing || raw.what || 'Working');
   // A job, or Rouh's own turn: its name on the first line and the task or
   // step it belongs to on the second, each cut to one line; the card a
@@ -996,7 +996,7 @@ function orbTipShow(node, clientX, clientY) {
     lines += '<div class="n">' + doing + '</div>';
   }
   lines += '<div class="d">' + escapeHtml(durationWords(Math.max(0, open))) +
-    (node.closed ? ' · ' + (node.kind === 'tool' ? over + ' ' : 'finished ') + agoWords(node) : '') + '</div>';
+    (node.closed ? ' · ' + (node.kind === 'tool' ? over + ' ' : node.state === 'stopped' ? 'stopped ' : 'finished ') + agoWords(node) : '') + '</div>';
   tip.innerHTML = lines;
   tip.hidden = false;
   placeTip(tip, clientX, clientY);
@@ -1255,7 +1255,7 @@ function stateWords(n) {
   if (n.state === 'waiting') return '<span class="w">Stopped, waiting for you</span>';
   if (n.state === 'failed') return 'Failed';
   if (n.state === 'lost') return 'Lost - it stopped without reporting how it ended';
-  if (n.state === 'stopped') return 'Stopped by you part way through';
+  if (n.state === 'stopped') return 'Stopped before it finished';
   if (n.closed || n.state === 'done') return 'Finished';
   return 'Running';
 }

@@ -152,7 +152,7 @@ async def _read(who, row) -> None:
     # A finished answer is never thrown away only because Rouh was away while it came.
     late = waited > (SECONDS if run or not ideas.get("run") else UNHEARD)
     state = str(run.get("state") or "")
-    ended = state in ("done", "failed", "unfinished", "lost", "reaped") or (
+    ended = state in ("done", "failed", "unfinished", "lost", "reaped", "stopped") or (
         int(run.get("turns") or 0) > 0 and state == "idle" and not run.get("waiting_on"))
     if not ended and not late:
         return

@@ -51,6 +51,9 @@ var STYLE = [
   '.build-wait.finished .build-wait-state { color: var(--good); }',
   '.build-wait.stopped .build-wait-state { color: var(--bad); }',
   '.tools > .build-wait.brief { padding-top: 3px; padding-bottom: 3px; }',
+  '.build-wait.meant .build-wait-state { color: var(--text); }',
+  '.build-wait.meant .build-wait-steps li.broke { color: var(--text); }',
+  '.build-wait.meant .build-wait-steps li.broke::before { background: var(--dim); }',
   '.build-wait-again { justify-self: start; min-height: 44px; }',
   '.build-wait-now { margin: 0; color: var(--dim); display: -webkit-box; -webkit-box-orient: vertical;',
   '  -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }',
@@ -160,6 +163,8 @@ function savedNothing(rec) {
  *   died, stopped, at its prompt with nothing it changed kept), "asking" (waiting for him), or
  *   "going" (queued, starting, working, going live);
  * - `stage`: the furthest of the four stages it reached, 0 to 4; for a stopped run, where it stopped;
+ * - `meant`: stopped because somebody asked for it, so it is no fault: said plainly, never in red,
+ *   and it asks nothing of him (2 January 2027, a job he had stopped showed Finished, all green);
  * - `unchanged`: over, and none of its work reached its target.
  * null for a run this page has no record of. @param {string} id @param {string} [tool] */
 export function runCard(id, tool) { return cardOf(id, taskRecs[id], tool); }
@@ -178,7 +183,9 @@ function cardOf(id, rec, tool) {
   // until 15 December 2026, because only failed and lost were named.
   var stopped = !finished && !asking && runStopped(rec);
   var unchanged = (over || stopped) && savedNothing(rec);
-  var stage = Math.max(reached[id] || 0, stageOf(String(rec.detail || ''), status));
+  // Only a run that is going says its stage in its latest line. Once it is over that line is its
+  // report or why it stopped, whose words ("nothing of it should be deployed") are no stage.
+  var stage = Math.max(reached[id] || 0, over || stopped ? 0 : stageOf(String(rec.detail || ''), status));
   // A run that is working has at least begun reading: its card never says it is going with none
   // of its four stages lit.
   if (!stage && (status === 'running' || status === 'waiting')) stage = 1;
@@ -186,7 +193,7 @@ function cardOf(id, rec, tool) {
   // Nothing it did was kept, so no stage past reading was done, whatever its last line said.
   if (unchanged) stage = 1;
   return { how: finished ? 'finished' : stopped ? 'stopped' : asking ? 'asking' : 'going',
-           stage: stage, name: STAGES[stage - 1] || '', unchanged: unchanged, status: status };
+           stage: stage, name: STAGES[stage - 1] || '', unchanged: unchanged, meant: stopped && status === 'killed', status: status };
 }
 
 /** @param {number} ms */
@@ -267,7 +274,7 @@ function draw(box, id, tool, named, brief) {
   // reported at 01:14 and was archived at 01:24.
   var end = finished ? (when(rec.succeeded_at) || when(rec.finished_at) || when(rec.updated_at) || Date.now())
     : stopped ? (when(rec.finished_at) || when(rec.updated_at) || Date.now()) : Date.now();
-  box.className = 'build-wait' + (finished ? ' finished' : stopped ? ' stopped' : asking ? ' asking' : '');
+  box.className = 'build-wait' + (finished ? ' finished' : stopped ? (card.meant ? ' stopped meant' : ' stopped') : asking ? ' asking' : '');
   if (brief) {
     box.className += ' brief';
     link.textContent = 'See the run';
@@ -292,7 +299,9 @@ function draw(box, id, tool, named, brief) {
     li.appendChild(el('span', null, name));
     if (unchanged ? n < stage || (finished && n === stage) : finished || n < stage) li.className = 'done';
     else if (n === stage && stopped) { li.className = 'broke'; li.textContent = '';
-      li.appendChild(el('span', null, name + ', stopped here')); }
+      // The head has already said it was stopped; a job stopped on purpose says it once to the eye.
+      li.appendChild(el('span', null, card.meant ? name : name + ', stopped here'));
+      if (card.meant) li.appendChild(el('span', 'sr-only', ', stopped here')); }
     else if (n === stage) { li.className = 'now'; li.setAttribute('aria-current', 'step'); }
     ol.appendChild(li);
   });
@@ -306,15 +315,17 @@ function draw(box, id, tool, named, brief) {
     // Why, in its own words, and never its last command, which is not a reason.
     line = String(rec.ended_why || '').trim();
     line = (line ? line.charAt(0).toUpperCase() + line.slice(1).replace(/\.?$/, '.')
-      : 'It ended before it had saved any change.') + ' Nothing was changed.';
+      : card.meant ? 'It was stopped before it finished.' : 'It ended before it had saved any change.');
+    // First for one stopped on purpose: the line is cut at two on a phone, and that is what they ask.
+    line = card.meant ? 'Nothing was changed. ' + line : line + ' Nothing was changed.';
   }
   // A stopped run is not thinking: why it ended, or that nobody knows, and whether any of it was kept.
   var unsaid = !line && stopped;
   if (unsaid) {
     line = String(rec.ended_why || '').trim();
-    line = line ? line.charAt(0).toUpperCase() + line.slice(1).replace(/\.?$/, '.') : 'It did not say why it stopped.';
+    line = line ? line.charAt(0).toUpperCase() + line.slice(1).replace(/\.?$/, '.') : card.meant ? 'It was stopped before it finished.' : 'It did not say why it stopped.';
     if (rec.landed) line += ' What it had saved before that is kept.';
-    if (taskRecs[id] && !rec.restarted_as) line += ' Ask here to have it carried on.';
+    if (taskRecs[id] && !card.meant && !rec.restarted_as) line += ' Ask here to have it carried on.';
   }
   if (!line && !finished && !stopped) line = status === 'starting' ? 'Getting its checkout ready' : 'Thinking about its next step';
   // An ended or waiting run's report opens with its headline and its mark, as Rouh sends it to the
@@ -334,7 +345,8 @@ function draw(box, id, tool, named, brief) {
     now.title = line;
     box.appendChild(now);
   }
-  if (unchanged && stopped && !rec.restarted_as && taskRecs[id]) box.appendChild(againButton(id, title || 'that run'));
+  // Never under one somebody stopped on purpose: it would ask them to take it back.
+  if (unchanged && stopped && !card.meant && !rec.restarted_as && taskRecs[id]) box.appendChild(againButton(id, title || 'that run'));
 }
 
 /** A run's line in plain words: never Markdown's raw stars, ticks or hashes. A finished run's

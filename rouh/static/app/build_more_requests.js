@@ -339,7 +339,7 @@ function slowBrief(path, ms, status) {
 function slowRunOn(title) {
   var mark = (/\(slow reading: [^)]+\)/.exec(title) || [''])[0];
   if (!mark || !ONE || !ONE.runs) return '';
-  var ended = { done: 1, unfinished: 1, failed: 1, lost: 1, refused: 1, reaped: 1 };
+  var ended = { done: 1, unfinished: 1, failed: 1, lost: 1, refused: 1, reaped: 1, stopped: 1 };
   for (var id in ONE.runs) {
     var r = ONE.runs[id];
     if (r && !ended[r.state] && String(r.title || '').indexOf(mark) >= 0) return id;

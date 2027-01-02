@@ -233,7 +233,8 @@ function chatCurrent(chatId) { return chatRuns(chatId).stand; }
 /** Every run of a chat: those that stand here, and those that do not though they could be put back.
     @param {string} chatId */
 function chatRuns(chatId) {
-  /** @typedef {{id: string, how: string, read: boolean, again: boolean, outdated: boolean, start: number, stop: number}} ChatRun */
+  // One stopped on purpose asks nothing of him, so it counts as seen.
+  /** @typedef {{id: string, how: string, read: boolean, meant: boolean, again: boolean, outdated: boolean, start: number, stop: number}} ChatRun */
   var all = /** @type {ChatRun[]} */ ([]), out = { stand: all, off: all };
   if (!chatId) return out;
   for (var k in taskRecs) {
@@ -241,8 +242,8 @@ function chatRuns(chatId) {
     if (!rec || rec.chat !== chatId) continue;
     var card = runCard(k), how = card ? card.how : '';
     var over = how === 'finished' || how === 'stopped';
-    all.push({ id: k, how: how, read: !!rec.read, again: !!rec.restarted_as, outdated: !!rec.outdated,
-               start: Date.parse(rec.created_at || '') || 0,
+    all.push({ id: k, how: how, read: !!rec.read || (!!card && card.meant), again: !!rec.restarted_as, outdated: !!rec.outdated,
+               meant: !!card && card.meant, start: Date.parse(rec.created_at || '') || 0,
                stop: over ? Date.parse(rec.finished_at || rec.updated_at || '') || Date.now() : 0 });
   }
   all.sort(function (a, b) { return a.start - b.start || (a.id < b.id ? -1 : 1); });
@@ -288,10 +289,10 @@ function runsRead(ids) {
   draw();
 }
 
-/** One run of a chat, as a line says it. @param {{id: string, how: string, read: boolean}} run */
+/** One run of a chat, as a line says it. @param {{id: string, how: string, read: boolean, meant: boolean}} run */
 function runLineNow(run) {
   return { title: String((taskRecs[run.id] || {}).title || 'A run'), turn: run.how === 'asking', working: run.how === 'going',
-           ended: false, done: run.how === 'finished', fresh: run.how === 'finished', stopped: run.how === 'stopped' ? run.id : '',
+           ended: false, done: run.how === 'finished', fresh: run.how === 'finished', stopped: run.how === 'stopped' && !run.meant ? run.id : '', halted: run.meant,
            needs: run.how === 'asking' || (run.how === 'stopped' && !run.read), run: run.id };
 }
 
@@ -326,9 +327,10 @@ function taskTurn(ids) {
 function itemNow(item) {
   // `stopped`: the run whose card says Stopped, in red, when the newest run here ended that way and
   // nothing here is going; "" otherwise.
+  // `halted`: that run was stopped on purpose, which is said in words and never in red.
   // `fresh`: finished, and he has not seen how. `needs`: how many things here need him. `lines`: one for
   // each current run of a chat that has several.
-  var out = { title: item.title || '', turn: false, working: false, ended: false, done: false, fresh: false, stopped: '', address: '', run: '',
+  var out = { title: item.title || '', turn: false, working: false, ended: false, done: false, fresh: false, stopped: '', halted: false, address: '', run: '',
               needs: 0, lines: /** @type {ReturnType<typeof runLineNow>[]} */ ([]) };
   itemSay(item, out);
   if (item.kind !== 'chat') out.needs = out.turn || out.stopped ? 1 : 0;
@@ -351,7 +353,7 @@ function itemSay(item, out) {
       // A task he has closed is over, whatever its last run did.
       var last = !out.working && !out.done ? taskNewest(ids) : '';
       var lastCard = last ? runCard(last) : null;
-      if (lastCard && lastCard.how === 'stopped') out.stopped = last;
+      if (lastCard && lastCard.how === 'stopped' && !lastCard.meant) out.stopped = last;
       out.address = taskAddress(row.folder);
     } else {
       // Not among the tasks yet (the list has not come), or gone: its page by the folder the
@@ -375,7 +377,7 @@ function itemSay(item, out) {
     out.run = chatRun(item.ref);
     out.working = !!(CHATS && CHATS.answering && CHATS.answering.indexOf(item.ref) >= 0) || !!out.run;
     var current = chatCurrent(item.ref), unread = !!(chat && chat.unread && chat.id !== CHATS.active);
-    var stops = current.filter(function (r) { return r.how === 'stopped'; });
+    var stops = current.filter(function (r) { return r.how === 'stopped' && !r.meant; });
     var asks = current.filter(function (r) { return r.how === 'asking' || (r.how === 'stopped' && !r.read); }).length;
     // With none current, the chat's newest run says how its work stands, as its card in the chat does.
     var newest = current.length ? current[0].id : chatNewest(item.ref), card = newest ? runCard(newest) : null;
@@ -388,7 +390,10 @@ function itemSay(item, out) {
     } else {
       out.done = !out.working && how === 'finished';
       out.fresh = out.done && current.length === 1;
-      if (!out.working && how === 'stopped') out.stopped = newest;
+      if (!out.working && how === 'stopped') {
+        if (card && card.meant) out.halted = true;
+        else out.stopped = newest;
+      }
     }
     // A failure he has seen keeps its red line, as its card has, and no longer asks for him.
     out.needs = Math.max(asks, unread ? 1 : 0);
@@ -402,8 +407,9 @@ function itemSay(item, out) {
       out.done = !!runNow && runNow.how === 'finished';
       // Finished is green, as on its card, opened or not; one that stopped is red, below.
       // Asking is his turn for as long as it asks, as its card says "Waiting for you", seen or not.
-      out.turn = !!runNow && runNow.how === 'asking' || (!out.working && !out.done && runWantsLook(rec));
-      if (runNow && runNow.how === 'stopped') out.stopped = item.ref;
+      out.turn = !!runNow && runNow.how === 'asking' || (!out.working && !out.done && !(runNow && runNow.meant) && runWantsLook(rec));
+      if (runNow && runNow.meant) out.halted = true;
+      else if (runNow && runNow.how === 'stopped') out.stopped = item.ref;
       if (out.working) out.run = item.ref;
     } else if (runsKnown()) {
       out.ended = true;
@@ -448,7 +454,7 @@ function slotNow(slot) {
   else if (stopped) said = items.length > 1 ? stopped + ' of ' + items.length + ' stopped' : 'stopped';
   else if (turn) said = items.length > 1 ? turn + ' of ' + items.length + ' need you' : 'your turn';
   else if (working) said = 'Rouh working';
-  else if (items.length === 1 && items[0].now.stopped) said = 'stopped';
+  else if (items.length === 1 && (items[0].now.stopped || items[0].now.halted)) said = 'stopped';
   else {
     var days = Math.floor((Date.now() / 1000 - (slot.touched_at || slot.created_at || 0)) / 86400);
     said = days >= 4 ? 'quiet ' + days + ' days' : 'quiet';
@@ -703,7 +709,7 @@ function lineOf(n) {
   if (n.turn) return { how: 'turn', n: 4, said: 'needs you' };
   if (n.done) return { how: 'done', n: 4, said: 'done' };
   if (n.working) return { how: 'going', n: stage ? stage.n : 1, said: stage ? stage.name + ', step ' + stage.n + ' of 4' : 'working' };
-  return { how: 'quiet', n: 0, said: n.ended ? 'ended' : 'quiet' };
+  return { how: 'quiet', n: 0, said: n.ended ? 'ended' : n.halted ? 'stopped' : 'quiet' };
 }
 
 /** One line: four short segments. @param {any} n */

@@ -86,6 +86,7 @@ def _finished(now: float) -> list[tuple[str, float]]:
             .filter(kind=MUTATION, parent_run__isnull=True, state="done",
                     started_at__gte=now - DAYS * 86400, ended_at__isnull=False,
                     workspace__iregex=_ROUH_WORKSPACE.pattern)
+            .exclude(phase="stopped")
             .order_by("-started_at")
             .values_list("id", "started_at", "ended_at")[:MOST])
     return [(rid, (e - s) / 60.0) for rid, s, e in rows if e and s and e - s >= SHORTEST]

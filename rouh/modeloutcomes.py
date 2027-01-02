@@ -365,7 +365,8 @@ def rejected(call: str, *, org_id: str, use: str, model: str = "", effort: str =
 
 
 #: A run's end, by the one program's word for it: one that ended done is only quiet.
-RUN_ENDS = {"done": QUIET, "failed": FAILURE, "unfinished": FAILURE, "lost": FAILURE,
+#: So is one a person stopped, which says nothing of the model.
+RUN_ENDS = {"done": QUIET, "stopped": QUIET, "failed": FAILURE, "unfinished": FAILURE, "lost": FAILURE,
             "refused": FAILURE}
 
 

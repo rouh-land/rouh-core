@@ -35,7 +35,7 @@ from .own_chats import (
 from .own_dreams import dream_page_talks_only_to_itself, a_dream_talk_says_only_what_it_can_show, dreams_in_memory_are_the_open_ones, dreams_are_only_ever_kept_sealed, a_shared_reading_is_a_copy_and_ends, the_way_back_needs_both_proofs
 from .own_notion import notion_import_is_kept_sealed, notion_link_goes_only_to_notion, notion_page_talks_only_to_itself, words_between_pages_keep_their_sender
 from .own_private import private_therapy_is_met_by_nothing_ordinary
-from .own_jobs import a_start_is_said_only_once_seen, codex_only_on_their_words, hand_over_at_once, tools_have_short_lines
+from .own_jobs import a_start_is_said_only_once_seen, a_stopped_job_is_never_done, codex_only_on_their_words, hand_over_at_once, tools_have_short_lines
 from .own_mail import (  # noqa: F401 - kept under their old names here
     _LOCAL_SAMPLES, contacts_read_only_shared_comments, no_local_addresses_in_mail)
 from .own_notices import (
@@ -77,6 +77,10 @@ _own(migrations_agree, "the models and the migrations agree",
 _own(reads_only_what_it_wrote, "a check reads only what it wrote itself",
      "a made-up word is found in any row a check wrote or changed, and no check goes through every row there is, so a release "
      "is checked in time on a large database too", needs_db=True)
+
+_own(a_stopped_job_is_never_done, "a job that was stopped is never shown or told as done",
+     "a job stopped before its turn was over is stopped, with why, in the one program, the job list, Active and what "
+     "Rouh is told; one closed after it finished is done")
 
 _own(a_start_is_said_only_once_seen, "a job is said to have started only once it was seen running",
      "a start that is running, queued, still being set up, failed or taken through a restart is each answered "

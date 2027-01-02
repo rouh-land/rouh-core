@@ -5613,7 +5613,7 @@ html:has(#dreamFrame):has(.app.no-chat) :is(#orbCost, .help-spot-orb) { display:
 .one-state.s-queued { color: var(--dim); }
 .one-state.s-asking { color: var(--warn); }
 .one-state.s-idle, .one-state.s-done { color: var(--good); }
-.one-state.s-reaped { color: var(--dim); }
+.one-state.s-reaped, .one-state.s-stopped, .one-state.s-killed { color: var(--dim); }
 .one-state.s-failed, .one-state.s-lost, .one-state.s-refused,
 .one-state.s-unfinished { color: var(--bad); }
 /* Who pays for a run of Codex (one/billing.py). The OpenAI API key is billed

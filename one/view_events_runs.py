@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from . import agents, billing
-from .view_events_words import SESSION_TITLE, ended_state, work_left
+from .view_events_words import SESSION_TITLE, STOPPED, ended_state, work_left
 
 
 class RunEvents:
@@ -205,6 +205,8 @@ class RunEvents:
         run = self._run(e)
         if run and b.get("durable"):
             run["close_wanted"] = b.get("how") or "stopped"
+        if run:
+            run["stop_why"] = str(b.get("why") or "")
 
     def _on_run_refused(self, e, b) -> None:
         run = self._run(e)
@@ -261,7 +263,7 @@ class RunEvents:
                        # does now is the program's to archive again.
                        launched_at=e["at"], archive_settled=False,
                        # Somebody wants it going again, so an earlier stop no longer stands.
-                       close_wanted=None)
+                       close_wanted=None, stop_why="")
 
     def _on_run_billing(self, e, b) -> None:
         """Who pays for the run changed, because a person said yes to it."""
@@ -313,6 +315,9 @@ class RunEvents:
             # November 2026, was archived "succeeded" with its page unmade.
             state = "failed"
             why = why or f"its last turn was cut off by an API error ({api.get('words') or api.get('error')})"
+        if state == STOPPED:
+            # Why, in the words of whoever asked, so every screen can say it beside the word.
+            why = why or run.get("stop_why") or None
         run.update(state=state, how=how, exit_code=code, signal=signal,
                    ended_at=e["at"], driver=None, watchers=[], question=None,
                    waiting_on_terminal=None, doing="", last_at=e["at"],

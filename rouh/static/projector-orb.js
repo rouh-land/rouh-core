@@ -323,7 +323,7 @@
         n.ms = raw.ms;
         n.parent = parentId;
         n.seen = stamp;
-        var done = n.state === 'done' || n.state === 'failed' || n.state === 'lost';
+        var done = n.state === 'done' || n.state === 'failed' || n.state === 'lost' || n.state === 'stopped';
         if (done && !n.fade) n.fade = now;
         if (!done) n.fade = 0;
         n.calls = []; n.subs = [];

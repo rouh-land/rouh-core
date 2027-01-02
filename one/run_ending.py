@@ -526,7 +526,8 @@ class RunEnding:
             # A run the clock cleaned up with all its work on main is over and
             # not a failure (5cf20ca4, 0b4e1d37 on 2 November 2026).
             "how": how or "exited", "code": code, "signal": sig,
-            "ok": state == "done" or (state == "reaped" and not left),
+            # Nor is one somebody stopped: whoever asked knows, and nothing is reported of it.
+            "ok": state == "done" or (state in ("reaped", "stopped") and not left),
             # Whether any of its work is really on main, and what is still not.
             "saved": bool(run.get("landed")), "target": run.get("target"), **leaves,
             **({"forced": forced} if forced else {}), **({"why": why} if why else {}),
@@ -553,7 +554,7 @@ class RunEnding:
             # Not lost and not the person's: a fresh run writes the change again, and Rouh says so
             # once, from the entry that started it (``work.redone``).
             pass
-        elif on_purpose and state in ("unfinished", "failed"):
+        elif on_purpose and (state in ("unfinished", "failed") or (state == "stopped" and left)):
             self.list.append("work.unfinished", run=run_id, body={
                 "why": (left or "it was stopped")[:400], "on_purpose": True, "told": False})
         elif state == "reaped" and left:

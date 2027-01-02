@@ -140,6 +140,34 @@ def hand_over_at_once() -> None:
            "where-work-goes no longer keeps looking at a job before reporting on it")
 
 
+def a_stopped_job_is_never_done() -> None:
+    """‹owner›, 2 January 2027, of a job they had stopped: "it says green though, as if it completed"."""
+    from one import views
+    from rouh import activelist, job_status, one_client, runs
+
+    def ended(how: str, *before) -> dict:
+        v = views.Views()
+        kinds = [("run.requested", {"kind": "agent", "title": "Draft"}), ("run.started", {}), *before,
+                 ("run.stop-requested", {"how": how, "durable": True, "why": "you asked"}),
+                 ("run.ended", {"how": how, "code": 0})]
+        for n, (kind, body) in enumerate(kinds, 1):
+            v.apply({"n": n, "kind": kind, "run": "aaaa1111", "at": "2027-01-02T11:37:00.000Z", "body": body})
+        return v.runs["aaaa1111"]
+
+    cut = ended("stopped", ("agent.prompted", {}))
+    expect(cut["state"] == "stopped" and cut["ended_why"] == "you asked", f"stopped mid turn, it is called {cut['state']}")
+    over = ended("stopped", ("agent.prompted", {}), ("agent.stopped", {"message": "All of it is done."}))
+    expect(over["state"] == "done", f"closed after it had finished, it is called {over['state']}")
+    tidied = ended("closed-idle", ("agent.prompted", {}), ("agent.stopped", {"message": "Done."}))
+    expect(tidied["state"] == "done", f"closed by the program at its prompt, it is called {tidied['state']}")
+
+    word = runs.ONE_WORD[cut["state"]]
+    row = {"id": "aaaa1111", "status": word, "landed": False, "kind": "everyday", "detail": "You asked"}
+    expect(activelist.run_how(row) == "stopped", "the Active list calls a stopped job finished")
+    expect("STOPPED" in job_status.render(row) and "DONE" not in job_status.render(row), "job_status calls it done")
+    expect("stopped" in one_client.state_words(cut), "one_runs does not say it was stopped")
+
+
 def tools_have_short_lines() -> None:
     """25 November 2026 (task 182): the catalogue of every tool, sent at the start of every chat call, was
     about 8,400 tokens, most of it each tool's first sentence. Petar: "do 1" - cut each line to a few

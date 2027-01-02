@@ -18,10 +18,18 @@ from . import agents
 #: hours, counted from its last activity and not from its start, at Petar's
 #: word on 30 October 2026): neither a success nor a crash, and every screen
 #: says which it was.
+#: ``stopped`` is a run somebody asked to end before it had finished its turn: not a success,
+#: not a failure, and never called done (Petar, 2 January 2027, of run 0f87da73, stopped at his
+#: word five minutes in: "it says green though, as if it completed").
 STATES = ("queued", "starting", "working", "asking", "saving", "idle", "done", "unfinished",
-          "failed", "lost", "refused", "reaped")
+          "failed", "lost", "refused", "reaped", "stopped")
 OPEN = frozenset({"queued", "starting", "working", "asking", "saving", "idle"})
-ENDED = frozenset({"done", "unfinished", "failed", "lost", "refused", "reaped"})
+ENDED = frozenset({"done", "unfinished", "failed", "lost", "refused", "reaped", "stopped"})
+
+#: The ``how`` of a run a person, or Rouh for them, asked to end: Stop, or putting it away. The
+#: program's own tidying has names of its own (``closed-idle``, ``closed-for-room``, ``succeeded``).
+#: Ended that way before its turn was over, it ends in the state of the same name.
+STOPPED = "stopped"
 
 #: The ``how`` of a stop the program made because nothing had happened in the
 #: run for too long. A run stopped that way ends ``reaped``.
@@ -130,6 +138,19 @@ def cut_off(run: dict[str, Any], how: str) -> bool:
             and (not between_turns(run) or still_waiting(run)))
 
 
+def stopped_short(run: dict[str, Any], how: str, left: str = "") -> bool:
+    """Whether somebody stopped this agent before it had done what it was asked.
+
+    Stopped at its prompt, its turn over and its work saved, it had finished, and closing it
+    takes nothing from that. Stopped in the middle of a turn, before it ever started, or while
+    what it made was being saved and was not (``left``), it had not.
+    """
+    if how != STOPPED or run.get("kind") != "agent":
+        return False
+    return (not between_turns(run) or still_waiting(run)
+            or (run.get("state") == "saving" and bool(left)))
+
+
 def _files_said(body) -> str:
     """The files a run left uncommitted, by name: "rouh/x.py and README.md", or "" when not known."""
     names = [str(n) for n in (body.get("left_files") or []) if str(n).strip()]
@@ -174,9 +195,12 @@ def work_left(body: dict[str, Any]) -> str:
 
 def ended_state(run: dict[str, Any], how: str, code: int | None, signal: int | None,
                 left: str = "") -> str:
-    """What to call a run that has ended: ``done``, ``unfinished``, ``failed`` or ``lost``.
+    """What to call a run that has ended: ``done``, ``stopped``, ``unfinished``, ``failed`` or ``lost``.
 
-    A run somebody asked to end is done, whatever number its process gave on
+    A run of an agent that somebody stopped in the middle of its turn, or while its work was
+    still being saved and did not get there, is **stopped**, whatever it left (`stopped_short`).
+
+    Any other run somebody asked to end is done, whatever number its process gave on
     the way out. The program ends a run of Claude Code by pressing Ctrl-C
     twice and, if it will not go, with SIGTERM; Claude Code answers SIGTERM by
     closing its session and exiting 143. That 143 is the stop showing through,
@@ -222,6 +246,8 @@ def ended_state(run: dict[str, Any], how: str, code: int | None, signal: int | N
         return "reaped"
     if how in ("failed-to-start", OVER_MEMORY, OVER_COST, API_ERROR):
         return "failed"
+    if stopped_short(run, how, left):
+        return STOPPED
     state = "failed"
     if how not in BY_ITSELF:
         state = "done"

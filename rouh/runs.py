@@ -111,6 +111,8 @@ ONE_STATE = {
     # Stopped by the program at its time limit: over, and not a failure.
     # `phase` keeps the word, so the list never calls it done.
     "reaped": "done",
+    # Somebody stopped it before it finished: over, and not a failure either.
+    "stopped": "done",
 }
 
 #: A run of the one program's state in the task list's own words. The one
@@ -135,6 +137,9 @@ ONE_WORD = {
     "saving": "saving", "asking": "waiting", "idle": "idle", "done": "done",
     "unfinished": "failed", "failed": "failed", "lost": "lost", "refused": "failed",
     "reaped": "reaped",
+    # The word the list has always had for a job stopped on purpose, which every screen shows
+    # as "Stopped" and nothing counts as finished. It was "done" until 2 January 2027.
+    "stopped": "killed",
 }
 
 #: What the task list says when a row has no finer word to go on. A run stuck
@@ -154,7 +159,7 @@ STATE_WORD = {"running": "running", "waiting": "waiting", "conflict": "waiting",
 NODE_STATE = {"queued": "running", "starting": "running", "running": "running", "saving": "running",
               "waiting": "waiting",
               "idle": "done", "done": "done", "failed": "failed", "lost": "lost",
-              "killed": "lost", "reaped": "done"}
+              "killed": "stopped", "reaped": "done"}
 
 #: Who runs a run, from its policy. The same answer `tree._OWNER` gave.
 OWNER = {"auto": "assistant", "self": "self", "one": "one"}
@@ -735,6 +740,9 @@ def one_run(run: Mapping[str, Any]) -> None:
     # started by the Gene therapy board with nobody watching (`rouh/triage.py`).
     said = request_of(str(run.get("brief") or ""))[:4000]
     row_state = ONE_STATE.get(state, "running")
+    if state == "stopped" and run.get("left"):
+        # Work of it is still off main, which the register has always kept as failed.
+        row_state = "failed"
     detail, question = _one_detail(run, state), _one_question(run, state)
     # A run that finished its turn by handing a step to the live browser is
     # open at its prompt and waiting on the person until that step is done
@@ -774,8 +782,8 @@ def one_run(run: Mapping[str, Any]) -> None:
     # (`rouh/pagework.py`).
     from . import pagework
 
-    pagework.run_changed(run_id, landed=row_state == "done" and handoff is None and bool(run.get("succeeded_at")),
-                         failed=row_state == "failed")
+    pagework.run_changed(run_id, landed=row_state == "done" and state != "stopped" and handoff is None and bool(run.get("succeeded_at")),
+                         failed=row_state == "failed" or state == "stopped")
     # And how it ended, for which model succeeds (`rouh/modeloutcomes.py`).
     from . import modeloutcomes
 
@@ -822,6 +830,10 @@ def _one_line(run: Mapping[str, Any], state: str) -> str:
         # stopped it at the time limit (one/scheduler.py, close_overdue).
         said = "Cleaned up: stopped at the time limit, with everything it started"
         return (f"{said}; {run['left']}" if run.get("left") else said)[:160]
+    if state == "stopped":
+        # Why, in the words of whoever stopped it; never its last message, which reads as a finish.
+        said = " ".join(str(run.get("ended_why") or "").split())
+        return (said[:1].upper() + said[1:])[:160]
     if state in ("lost", "failed") and run.get("ended_why"):
         # What ended it, as the program wrote it down (`one/runs.py`, `_end`):
         # without it a lost run's card said only "Died without a report".

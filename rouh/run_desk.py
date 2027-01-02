@@ -41,7 +41,8 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
 #: A run's state in words, as its head says it (`ONE_WORDS` in app/runs.js).
 WORDS = {"queued": "Queued", "starting": "Starting", "working": "Working", "asking": "Needs you",
          "saving": "Saving its work", "idle": "Finished its turn", "done": "Done", "unfinished": "Unfinished",
-         "failed": "Failed", "lost": "Died", "refused": "Refused", "reaped": "Cleaned up"}
+         "failed": "Failed", "lost": "Died", "refused": "Refused", "reaped": "Cleaned up",
+         "stopped": "Stopped"}
 
 #: How close in time two runs of one brief must be asked for to be twins, in seconds.
 TWIN_WITHIN = 120

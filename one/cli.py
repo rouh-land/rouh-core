@@ -49,7 +49,7 @@ SOCKET = os.environ.get("ONE_SOCKET", "/run/one/one.sock")
 HOST = os.environ.get("ONE_HOST", "")
 DEVICE_FILE = Path(os.environ.get("ONE_DEVICE_FILE", "~/.config/one/device.json")).expanduser()
 LEAVE = b"\x1d"  # Ctrl-]
-ENDED = ("done", "unfinished", "failed", "lost", "refused", "reaped")
+ENDED = ("done", "unfinished", "failed", "lost", "refused", "reaped", "stopped")
 
 
 def on_the_server() -> bool:
@@ -198,7 +198,7 @@ STATE_WORDS = {"queued": "queued", "starting": "starting", "working": "working",
                "asking": "NEEDS YOU", "saving": "saving its work", "idle": "finished its turn",
                "done": "done", "unfinished": "UNFINISHED",
                "failed": "failed", "lost": "lost", "refused": "refused",
-               "reaped": "cleaned up"}
+               "reaped": "cleaned up", "stopped": "stopped before it finished"}
 
 
 def state_words(run: dict) -> str:
@@ -213,6 +213,8 @@ def state_words(run: dict) -> str:
     word = STATE_WORDS.get(state, state)
     if state == "unfinished" and run.get("left"):
         return f"{word} - {run['left']}"
+    if state == "stopped" and (run.get("ended_why") or run.get("left")):
+        return f"{word} - " + "; ".join(x for x in (run.get("ended_why"), run.get("left")) if x)
     why = run.get("queued_because")
     return f"{word} - {why}" if state == "queued" and why else word
 
@@ -324,7 +326,7 @@ def print_tree(node: dict, depth: int = 0) -> None:
     for child in node.get("children", []):
         label = child.get("what") or child.get("label") or child["id"]
         state = child.get("state")
-        mark = {"running": "~", "waiting": "!", "done": "-", "failed": "x", "lost": "?"}.get(state, " ")
+        mark = {"running": "~", "waiting": "!", "done": "-", "failed": "x", "lost": "?", "stopped": "x"}.get(state, " ")
         print(f"{'  ' * depth}{mark} {label}")
         print_tree(child, depth + 1)
 

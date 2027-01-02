@@ -120,9 +120,8 @@ _WORKER_STATE = {
     "done": "done",
     "failed": "failed",
     "lost": "lost",
-    # We stopped it on purpose, so we know it did not finish. From the tree's
-    # point of view that is the same as never hearing how it ended.
-    "killed": "lost",
+    # We stopped it on purpose, so we know it did not finish.
+    "killed": "stopped",
 }
 
 _OPEN_STATES = frozenset({"running", "waiting"})

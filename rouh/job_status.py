@@ -311,6 +311,8 @@ def render(row: Mapping[str, Any], *, others: list[Mapping[str, Any]] = (),
     """The answer, in short plain lines. Sections with nothing in them are left out."""
     where = "one-program run" if row.get("owner") == "one" or row.get("mode") == "one" else "job"
     status = str(row.get("status") or "unknown")
+    if status == "killed":
+        status = "stopped"
     lines = [f"{where.capitalize()} {row.get('id')}, \"{row.get('title') or 'Untitled'}\": "
              f"{status.upper()}" + (f", exit code {row['exit_code']}"
                                     if row.get("exit_code") not in (None, 0) else "") + "."]
@@ -319,6 +321,10 @@ def render(row: Mapping[str, Any], *, others: list[Mapping[str, Any]] = (),
     lines += [f"- {w}: {_when(v)}" for w, v in times if v]
     if status == "idle":
         lines.append("- Its turn is over and it waits at its prompt; reply_to_task carries it on.")
+    if status == "stopped":
+        why = " ".join(str(row.get("ended_why") or row.get("detail") or "").split())
+        lines.append("- It was stopped on purpose before it finished; it is not done."
+                     + (f" Why: {why[:300]}" if why else ""))
     if mismatch:
         lines.append(f"NOTE: {mismatch}")
     if question:

@@ -65,9 +65,9 @@ var ONE_WORDS = {
   queued: 'Queued', starting: 'Starting', working: 'Working',
   asking: 'Needs you', saving: 'Saving its work', idle: 'Finished its turn',
   done: 'Done', unfinished: 'Unfinished', failed: 'Failed', lost: 'Died',
-  refused: 'Refused', reaped: 'Cleaned up'
+  refused: 'Refused', reaped: 'Cleaned up', stopped: 'Stopped'
 };
-var ONE_ENDED = { done: 1, unfinished: 1, failed: 1, lost: 1, refused: 1, reaped: 1 };
+var ONE_ENDED = { done: 1, unfinished: 1, failed: 1, lost: 1, refused: 1, reaped: 1, stopped: 1 };
 
 // The run somebody asked for before this browser was paired with the
 // program. It is kept here while they are away at the pairing page, so the
@@ -553,9 +553,10 @@ function oneStateWords(run) {
   }
   // Failed and Died say why beside the word, as Unfinished does (item 15 of task 197-09): the program's
   // own reason when it gave one, else the exit code, which is what whoever helps asks for first.
-  if (run.state === 'failed' || run.state === 'lost') {
+  // So does one somebody stopped before it finished.
+  if (run.state === 'failed' || run.state === 'lost' || run.state === 'stopped') {
     var why = String(run.ended_why || '').replace(/\s+/g, ' ').trim();
-    if (!why && (run.exit_code !== null && run.exit_code !== undefined || run.signal)) {
+    if (!why && run.state !== 'stopped' && (run.exit_code !== null && run.exit_code !== undefined || run.signal)) {
       why = 'it stopped with an error (' + (run.signal ? 'signal ' + run.signal : 'exit code ' + run.exit_code) + ')';
     }
     if (why) return word + ' - ' + (why.length > 180 ? why.slice(0, 179) + '\u2026' : why);

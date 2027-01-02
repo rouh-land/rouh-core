@@ -27,7 +27,7 @@ from .view_events_questions import QuestionEvents
 from .view_events_runs import RunEvents
 from .view_events_words import (API_ERROR, BY_ITSELF, ENDED, OPEN, OVER_COST,  # noqa: F401 - still found here
                                 OVER_MEMORY, REAPED, SESSION_TITLE, STATES, STOPPING, between_turns,
-                                cut_off, delivered, ended_state, signalled, still_waiting, stopped,
+                                cut_off, delivered, ended_state, signalled, still_waiting, stopped, stopped_short,
                                 work_left)
 
 

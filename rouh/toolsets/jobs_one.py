@@ -368,7 +368,8 @@ class OneProgramTools:
             "landed on main as it stops; say why in why, which is kept on the run.",
             {"type": "object", "properties": {
                 "run": run_id,
-                "why": {"type": "string", "description": "Why it is stopped, in a sentence."}},
+                "why": {"type": "string", "description": "Why it is stopped, in one plain sentence. The person "
+                        "reads it on the job's card, so write it to them (\"You asked to stop it: ...\")."}},
              "required": ["run"]},
             self._one_stop,
             brief=FAMILY["one_runs"],

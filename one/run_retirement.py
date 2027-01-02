@@ -193,7 +193,8 @@ class RunRetirement:
         """
         if run.get("archived") or run.get("archive_settled"):
             return False
-        if run["state"] == "done":
+        if run["state"] == "done" or (run["state"] == "stopped" and not run.get("left")):
+            # One somebody stopped is out of the way too, saying stopped; with work left it stays.
             return True
         if (run["state"] != "idle" or run["kind"] != "agent" or run.get("interactive")
                 or not run.get("succeeded_at") or run.get("api_error") or run.get("stalled")):
@@ -248,7 +249,7 @@ class RunRetirement:
             if not self.succeeded(run, now):
                 continue
             done += 1
-            if run["state"] != "done":
+            if run["state"] not in ENDED:
                 log.info("archiving run %s: its last turn ended well", run["id"])
             try:
                 await self.p.runs.archive(run["id"], by="program", how="succeeded")

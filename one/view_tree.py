@@ -36,6 +36,7 @@ _WORKER_STATUS = {
     "queued": "running", "starting": "running", "working": "running", "asking": "waiting",
     "saving": "running", "idle": "done", "done": "done", "unfinished": "failed",
     "failed": "failed", "lost": "lost", "refused": "lost", "reaped": "done",
+    "stopped": "killed",
 }
 
 

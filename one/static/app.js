@@ -22,9 +22,9 @@
     queued: "Queued", starting: "Starting", working: "Working",
     asking: "Needs you", saving: "Saving its work", idle: "Finished its turn",
     done: "Done", unfinished: "Unfinished", failed: "Failed", lost: "Lost",
-    refused: "Refused", reaped: "Cleaned up",
+    refused: "Refused", reaped: "Cleaned up", stopped: "Stopped",
   };
-  const ENDED = new Set(["done", "unfinished", "failed", "lost", "refused", "reaped"]);
+  const ENDED = new Set(["done", "unfinished", "failed", "lost", "refused", "reaped", "stopped"]);
 
   // What this browser remembers for itself between reloads. Anything about a
   // run itself is kept by the program, never here.
@@ -355,6 +355,10 @@
     if (run.state === "reaped") {
       return `${word} - stopped at the time limit` + (run.left ? `, and ${run.left}` : "");
     }
+    // Stopped by somebody before it finished: why, in their words, and what it left.
+    if (run.state === "stopped") {
+      return [word, run.ended_why, run.left].filter(Boolean).join(" - ");
+    }
     if (run.state !== "queued" || !run.queued_because) return word;
     return `${word} - ${run.queued_because}`;
   }
@@ -394,7 +398,7 @@
     if (run.state === "asking") return run.waiting_on_terminal ? `Needs you in its terminal: ${run.waiting_on_terminal}` : "Needs you: it is asking a question";
     // Queued says what it waits for; cleaned up says why it ended, which its
     // last message, written before the program stopped it, never says.
-    if (run.state === "queued" || run.state === "reaped") return stateWords(run);
+    if (run.state === "queued" || run.state === "reaped" || run.state === "stopped") return stateWords(run);
     if (cutOff(run) && run.state === "idle") {
       return run.api_error.words ? `${stateWords(run)}: ${run.api_error.words}` : stateWords(run);
     }

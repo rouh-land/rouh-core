@@ -858,7 +858,7 @@ def job_groups(who) -> dict[str, str]:
     out = {}
     for job, f in facts.items():
         made_by, state, phase = runs.get(job, ("", "", ""))
-        if state == "failed" or f["failed"]:
+        if (state == "failed" and phase not in STOPPED_PHASES) or f["failed"]:
             group = "failed"
         elif f["needs"] or state == "waiting":
             group = "waiting"

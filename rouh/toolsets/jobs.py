@@ -303,6 +303,17 @@ class JobTools:
                 slim["open"] = True
                 slim["how_to_carry_on"] = ("it finished its turn and is still open; "
                                            "reply_to_task carries it on")
+            if row.get("status") == "killed":
+                # Stopped on purpose, by the person or by Rouh for them: never a finish.
+                slim["status"] = "stopped"
+                slim["finished_its_work"] = False
+                slim["stopped_because"] = (row.get("ended_why") or row.get("detail") or "")[:300]
+                slim["stopped"], slim["stopped_at"] = slim.pop("finished", ""), slim.pop("finished_at", "")
+                slim.pop("exit_code", None)
+                if row.get("owner") == "one":
+                    slim["where"] = "the one program"
+                out.append(slim)
+                continue
             if row.get("owner") == "one":
                 # A run of the program says what it is doing itself; no screen to read.
                 slim["where"] = "the one program"

@@ -100,6 +100,11 @@ def run_how(rec: dict) -> str:
     return "going" if status in GOING else "stopped"
 
 
+def run_meant(rec: dict) -> bool:
+    """Stopped because somebody asked for it, which asks nothing of the person (`meant` in `runCard`)."""
+    return str(rec.get("status") or "").lower() == "killed"
+
+
 def _newest(recs) -> dict | None:
     return max(recs, key=lambda r: str(r.get("created_at") or ""), default=None)
 
@@ -111,7 +116,7 @@ def _current(recs: list[dict], now: float | None = None) -> list[dict]:
     for rec in recs:
         how = run_how(rec)
         over = how in ("finished", "stopped")
-        jobs.append({"rec": rec, "how": how, "read": bool(rec.get("read")), "again": bool(rec.get("restarted_as")),
+        jobs.append({"rec": rec, "how": how, "read": bool(rec.get("read")) or run_meant(rec), "again": bool(rec.get("restarted_as")),
                      "outdated": bool(rec.get("outdated")),
                      "start": active_runs.seconds(rec.get("created_at")),
                      "stop": (active_runs.seconds(rec.get("finished_at") or rec.get("updated_at")) or now) if over else 0})
@@ -170,7 +175,7 @@ def _chat_now(item: dict, runs: list[dict], answering) -> dict:
     working = item["ref"] in answering or going is not None
     return {"title": title, "address": f"/chat/{item['ref']}", "gone": row is None,
             "turn": bool(row and row.get("unread")) or "asking" in hows
-            or any(h == "stopped" and not r.get("read") for h, r in zip(hows, current)), "working": working,
+            or any(h == "stopped" and not r.get("read") and not run_meant(r) for h, r in zip(hows, current)), "working": working,
             "done": not working and (set(hows) == {"finished"} if current else how == "finished"),
             "stopped": "stopped" in hows or (not working and how == "stopped"),
             "unread": bool(row and row.get("unread")), "run": going or newest,
@@ -187,7 +192,8 @@ def _run_now(item: dict, runs: list[dict]) -> dict:
     how = run_how(rec) if rec else ""
     return {"title": (rec or {}).get("title") or item.get("title") or "A run", "address": f"/run/{item['ref']}",
             "gone": rec is None, "working": how == "going", "done": how == "finished", "stopped": how == "stopped",
-            "turn": how == "asking" or (how == "stopped" and not rec.get("seen")), "run": rec}
+            "turn": how == "asking" or (how == "stopped" and not rec.get("seen") and not run_meant(rec)), "run": rec,
+            "meant": bool(rec) and run_meant(rec)}
 
 
 def _with_steps(row: dict) -> list[dict]:
@@ -221,7 +227,8 @@ def _task_now(item: dict, runs: list[dict], answering, row: dict | None, chat_ta
     number = pinning.number_of((row.get("folder") or "").rsplit("/", 1)[-1], row.get("number"))
     return {"title": f"{number} {row.get('title') or ''}".strip(), "address": f"/task/{row.get('folder') or ''}",
             "gone": False, "turn": bool(asks) or any(r.get("new") for r in under), "working": working, "done": done,
-            "stopped": bool(not working and not done and newest and run_how(newest) == "stopped"),
+            "stopped": bool(not working and not done and newest and run_how(newest) == "stopped"
+                            and not run_meant(newest)),
             "asks": next((r.get("asks") for r in asks if r.get("asks")), ""), "state": row.get("state") or "",
             "run": going or newest}
 
@@ -241,8 +248,10 @@ def _group_now(slot: dict) -> dict:
     """A group's state and its words: `slotNow`."""
     items = slot["items"]
     # A chat's failure the person has seen no longer asks for them (`needs` in `itemNow`).
-    stopped = sum(1 for i in items if i["now"]["stopped"] and (i["now"]["turn"] or i.get("kind") != "chat"))
-    turn = sum(1 for i in items if i["now"]["turn"] or (i["now"]["stopped"] and i.get("kind") != "chat"))
+    stopped = sum(1 for i in items if i["now"]["stopped"] and not i["now"].get("meant")
+                  and (i["now"]["turn"] or i.get("kind") != "chat"))
+    turn = sum(1 for i in items if i["now"]["turn"] or (
+        i["now"]["stopped"] and not i["now"].get("meant") and i.get("kind") != "chat"))
     many = len(items) > 1
     if not items:
         state, said = "empty", "empty"
