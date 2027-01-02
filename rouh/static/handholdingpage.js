@@ -2073,7 +2073,6 @@
     if (!body || readHooked) { return; }
     readHooked = true;
     body.addEventListener('scroll', reading, { passive: true });
-    body.addEventListener('scroll', termTipHide, { passive: true });
     window.addEventListener('resize', reading);
     // A picture arriving makes the page longer.
     body.addEventListener('load', reading, true);

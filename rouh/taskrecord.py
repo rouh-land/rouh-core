@@ -228,6 +228,20 @@ def change(ref, *, status: str | None = None, summary: str | None = None,
     return {"ok": True, "did": "; ".join(did), "task": view(now)}
 
 
+def as_task(folder: str, *, by: str) -> dict:
+    """An item made a task (‹owner›, 2 January 2027: "by default, an item but it can be turned into a task"): with the
+    status it had when it was last one, else not started. Taking it off is `change(status="none")`."""
+    from .models import TaskChange
+
+    st = _store()
+    row = find(st, None, folder=folder) if st is not None else None
+    if row is not None and row.status != "none":
+        return {"ok": True, "did": f"{_name(row)} is a task already", "task": view(row)}
+    was = "" if row is None else (TaskChange.objects.filter(task_id=row.id, field="status", new="none")
+                                  .order_by("-at", "-id").values_list("old", flat=True).first() or "")
+    return change(None, status=was if was in STATUSES and was != "none" else "not-started", by=by, folder=folder)
+
+
 def _hold(ident: str, status, summary, *, by: str, run: str, ref) -> dict:
     """A change for a task that is not a row yet, kept against its id until it is."""
     from .models import TaskChange

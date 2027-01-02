@@ -144,7 +144,8 @@ Each task has an `AGENTS.md` at the root of its folder. It holds everything abou
         ("New tasks and steps", """\
 - Do not make a new task unless the person asks for one.
 - A new round of work on a task that exists is a new numbered step in that task. It is not a new task.
-- A job that starts from the conversation of a task is told which task it is. Put its work in that task."""),
+- A job that starts from the conversation of a task is told which task it is. Put its work in that task.
+- The words a person reads: in Rouh the whole area is called Content, and it holds projects, items and subitems. What these instructions, the commands and the folders call a task is an item, and a step is a subitem. In everything that ‹owner› or somebody else reads (a page, a report, a mail, a notification) say the name of the thing by itself, or "item 236" when the number is needed, and use the word item seldom. Say "task" only for an item that is work with a status, or when the person says it. Drive means only Google Drive."""),
     )),
     ("Delivery", True, (
         ("A visual explainer for each step", """\
@@ -152,6 +153,8 @@ Each step of a task delivers a visual explainer. This is the default deliverable
 - Build it with the `bb-visual-explainer` skill where the workspace has it. Use the skill before you write the page, and do not make your own layout. Where it does not, make one self-contained HTML page in the Midnight direction of the design standard.
 - Do not use the Tailwind CDN. It breaks the rule of the skill that a page makes no network requests.
 - Each step gets its own `index.html`. For a new round of information, make a new step folder with the next number and a new `index.html`. Do not overwrite the previous one.
+- Once a page stands, the page is the only original. People type on it by hand, and no edit may be lost. To change a page that exists, read the page as it is now and change those places in the page file itself. Never build it again over the page from a source, a script or a `.md`, also where the step still has one: that source is out of date from the moment the page stands.
+- What a person is meant to read is an HTML page, never a `.md` file. A `.md` is for your own working notes.
 - Test the page before you show it: links resolve and images show. Take screenshots in Playwright and examine the screenshots, not only the HTTP status."""),
         ("Scratch files", """\
 - Put throwaway files in the `temp/` folder of the step: Playwright snapshot `.yml` files, raw scraped HTML, debug dumps, scratch JSON and intermediate search results. Git ignores `temp/`.
@@ -178,9 +181,10 @@ rouh-task summary 58 - < summary.txt
 rouh-task show 58                   # what it says now, and its latest changes
 ```
 
+- A status is optional. Only work that somebody has to finish has one. Notes, a journal, research that is only kept, and a page to write on have `none`: they must never look like unfinished work.
 - Never write `status` or `summary` in the meta of a task (`rouh-task meta`).
 - Never edit `_tasks.md`. Rouh makes it from its database and replaces anything that you write in it.
-- When the position of a task changes, change its status and summary in the same turn as its `AGENTS.md`. Give a new task a status and a summary at the start.
+- When the position of a task changes, change its status and summary in the same turn as its `AGENTS.md`. Give a new task a summary at the start, and a status when it is work to finish.
 - If `rouh-task` says that it could not reach Rouh, nothing changed. Say so. Never write a status, a summary or a meta in a file instead."""),
         ("Make and move with objecttree", """\
 Make and move projects, tasks and steps only with `rouh objecttree`, from inside the workspace. It writes the database row first, then the folder, the `.object.json` and the `AGENTS.md`, and gives a new task an empty list of steps in its meta. Do not make a task folder by hand: the database does not know it, and its number can be one that is in use.
@@ -290,6 +294,16 @@ _EXPLAINER_BUILD = ("where the workspace has it. Use the skill before you write 
 _EXPLAINER_BUILD_BEFORE = ". Use the skill before you write the page. Do not make your own layout."
 
 
+#: What Content changed in the first set, and the words each had before it.
+_CONTENT = "Rouh's built-in instruction (Content)"
+_PAGE_IS_IT = "".join(line + "\n" for line in _seed_text("A visual explainer for each step").split("\n")
+                      if line.startswith(("- Once a page stands", "- What a person is meant to read")))
+_STATUS_BEFORE = (_seed_text("Status and summary with bin/task")
+                  .replace("- A status is optional. Only work that somebody has to finish has one. Notes, a journal, research that is "
+                           "only kept, and a page to write on have `none`: they must never look like unfinished work.\n", "")
+                  .replace("Give a new task a summary at the start, and a status when it is work to finish.",
+                           "Give a new task a status and a summary at the start."))
+
 #: The words "Waiting tasks and their questions" had until 7 November 2026, when a hands-on step
 #: only the owner can do became an action of its own (`rouh/actions.py`).
 _WAITING_BEFORE_ACTIONS = """\
@@ -321,8 +335,16 @@ REVISED: tuple[tuple[str, ...], ...] = (
     ("rouh-actions-2026-11-07", "Waiting tasks and their questions", _WAITING_BEFORE_ACTIONS,
      _WAITING),
     ("rouh-explainer-anywhere-2027-01-02", "A visual explainer for each step",
-     _seed_text("A visual explainer for each step").replace(" " + _EXPLAINER_BUILD, _EXPLAINER_BUILD_BEFORE),
+     _seed_text("A visual explainer for each step").replace(" " + _EXPLAINER_BUILD, _EXPLAINER_BUILD_BEFORE)
+     .replace(_PAGE_IS_IT, ""),
+     _seed_text("A visual explainer for each step").replace(_PAGE_IS_IT, "")),
+    # ‹owner›, 2 January 2027: Content, one kind of page that is its own original, and a status that is optional
+    # (`rouh/content.py`).
+    (_CONTENT, "A visual explainer for each step", _seed_text("A visual explainer for each step").replace(_PAGE_IS_IT, ""),
      _seed_text("A visual explainer for each step")),
+    (_CONTENT + ": status", "Status and summary with bin/task", _STATUS_BEFORE, _seed_text("Status and summary with bin/task")),
+    (_CONTENT + ": words", "New tasks and steps",
+     _seed_text("New tasks and steps").rpartition("\n- The words a person reads")[0], _seed_text("New tasks and steps")),
 )
 
 

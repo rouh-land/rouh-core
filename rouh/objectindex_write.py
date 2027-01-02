@@ -191,12 +191,13 @@ def change(root, body: dict, names=(), person=None) -> dict:
             to = str(body.get("to") or "") or ("person" if body.get("on") is not False else "other")
             done = task_origin.set_by_person(task, to, root=root)
         elif action == "status":
-            # Status, from the three dots on its own page: one of the six, and None takes it off.
+            # Status, from the three dots on its own page: one of the five, "none", or "task" for the one it had.
             from . import taskrecord
 
             try:
-                done = taskrecord.change(None, status=str(body.get("status") or ""), by="you, on its page",
-                                         folder=str(body.get("folder") or ""))
+                folder, to = str(body.get("folder") or ""), str(body.get("status") or "")
+                done = (taskrecord.as_task(folder, by="you, on its page") if to == "task" else
+                        taskrecord.change(None, status=to, by="you, on its page", folder=folder))
             except taskrecord.Refused as no:
                 done = {"ok": False, "why": str(no)}
         elif action == "relocate":

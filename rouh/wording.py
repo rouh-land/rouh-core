@@ -4,12 +4,11 @@
 subitem, the task browser is Content, and a project stays a project. Only what a person reads changes:
 the code, the database, the addresses, `rouh-task` and the folders keep the names they have.
 
-**One switch, `content_items`** (`rouh/content.py`), the Creator Rouh's alone until he says otherwise. With
-it off every word, every file and every byte served is what it was.
+**Every Rouh's, with no switch** (`rouh/content.py`, 2 January 2027: "everything I do is for everybody").
 
 **The words are not written twice.** What the screen says is in some four hundred strings of its scripts,
 its templates and a few lists, most of which a job somewhere is changing on any day. So the sources keep
-the old words, and while the switch is on the words are changed on their way out, in one of four ways:
+the old words, and the words are changed on their way out, in one of four ways:
 
 - `script` - a script's own string literals, and only those that are words to read: never a comment, a
   name of a class, a type of message or a key (`reads`). `rouh/web/assets.py` serves such a file at an
@@ -84,8 +83,9 @@ _PAIRS = [
     (r"task", "item"),
 ]
 _PAIRS = [(re.compile(rf"(?<![\w\-/.#]){a}(?![\w\-/=])"), b) for a, b in _PAIRS]
-#: A task that is something else: Google's, a job running behind, one a clock starts.
-_OTHER = re.compile(r"\b(?:Google Tasks?|background tasks?|scheduled tasks?|Scheduled tasks?)\b")
+#: A task that is meant as one, an item with a status, is written `{task}` in Rouh's own lists, and is served as
+#: "task". And a task that is something else: Google's, a job running behind, one a clock starts.
+_OTHER = re.compile(r"\b(?:Google Tasks?|background tasks?|scheduled tasks?|Scheduled tasks?)\b|\{[Tt]asks?\}")
 _ANY = re.compile(r"[Tt]ask|[Ss]ub[- ]?step")
 
 
@@ -105,14 +105,12 @@ def words(text: str) -> str:
     out = _OTHER.sub(hold, text)
     for find, put in _PAIRS:
         out = find.sub(put, out)
-    return re.sub(r"\x00(\d+)\x00", lambda m: kept[int(m.group(1))], out)
+    return re.sub(r"\x00(\d+)\x00", lambda m: kept[int(m.group(1))].strip("{}"), out)
 
 
 def w(text: str) -> str:
     """Rouh's own words in the ones this Rouh's screen uses now."""
-    from . import content
-
-    return words(text) if content.on() else text
+    return words(text) if isinstance(text, str) else text   # a list's yes, no and nothing go out as they are
 
 
 # --- what in a source is there to be read -----------------------------------------------------

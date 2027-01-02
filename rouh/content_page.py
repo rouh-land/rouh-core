@@ -46,6 +46,9 @@ CONTENTS = "contents"
 #: Files that are never ‹his› to read: what Rouh and its jobs are told, and keep for themselves.
 _NOTES = frozenset("""agents.md claude.md readme.md step.md goal.md brief.md before.md journeys.md ia.md states.md
 loop-log.md handoff.md taste.md critic.md todo.md notes.md plan.md skill.md""".split())
+#: Of those, the names a person gives their own writing too. Alone in an item, one of them is its page: on another
+#: person's Rouh `notes.md` may be all they wrote there.
+_THEIRS = ("notes.md", "readme.md", "plan.md", "todo.md", "brief.md")
 #: A job's notes, as it is told to name them: `61-01.what-the-tests-found.md`.
 _NUMBERED = re.compile(r"^\d+-\d+(?:-\d+)*\.")
 _lock = threading.Lock()
@@ -145,7 +148,24 @@ def split(root, folder: str, held: dict, shown=()) -> tuple[list[dict], list[str
             notes.append(md)
         else:
             out.append({"name": page, "md": md})
+    theirs = {n[:-3] + ".html" for n in held["md"] if n.lower() in _THEIRS}
+    if names <= theirs and not any(one["md"] for one in out):
+        mine = sorted((n for n in notes if n.lower() in _THEIRS), key=lambda n: _THEIRS.index(n.lower()))
+        out += [{"name": n[:-3] + ".html", "md": n} for n in mine]
+        notes = [n for n in notes if n not in mine]
     return out, notes
+
+
+def _document(path: Path) -> str:
+    """A document's words. One that is not UTF-8 is an old Windows or Mac file, and is read as one rather than with
+    a mark for every letter that is not English: the page made from it is what people read from then on."""
+    raw = path.read_bytes()
+    for kind in ("utf-8-sig", "utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "cp1252"):
+        try:
+            return raw.decode(kind).replace("\r\n", "\n").replace("\r", "\n")
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", errors="replace")
 
 
 def _meta(root, folder: str) -> dict:
@@ -516,17 +536,17 @@ def follow(root, path: str) -> bool:
         return False
     md = page.with_name(name[:-5] + ".md")
     if not page.exists():
-        if not md.is_file() or md.is_symlink() or md.name.lower() in _NOTES - {docview.STEP_FILE}:
+        if not md.is_file() or md.is_symlink() or md.name.lower() in _NOTES - {docview.STEP_FILE, *_THEIRS}:
             return False
         with _lock:
             if not page.exists():
-                _write(page, drawn(md.name, md.read_text(encoding="utf-8", errors="replace")), md.parent)
+                _write(page, drawn(md.name, _document(md)), md.parent)
         _saved_soon()
         return True
     if not md.is_file():
         return True
     try:
-        source, text = page.read_text(encoding="utf-8"), md.read_text(encoding="utf-8", errors="replace")
+        source, text = page.read_text(encoding="utf-8"), _document(md)
     except (OSError, UnicodeDecodeError):
         return True
     made = _made_from(source)

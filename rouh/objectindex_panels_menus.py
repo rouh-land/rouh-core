@@ -177,16 +177,18 @@ STATUS_SAID = {"none": "None", "not-started": "To do", "in-progress": "Doing", "
 def _status_items(status: str) -> str:
     """Status in the menu of something in Content (`rouh/content.py`), unfolded in place by a press.
 
-    ‹owner›, 2 January 2027: "Status is optional." A task is an item with a status; None takes it off again.
-    Nothing where the item has no row to keep one in, and nothing while Content is off."""
-    from . import content
-
-    if status not in STATUS_SAID or not content.on():
+    ‹owner›, 2 January 2027: "Status is optional", and an item "can be turned into a task. I believe we're going to
+    have a toggle for that too". So an item has one line, Make it a task, and a task has its status, the last of
+    which makes it an item again. Nothing where the item has no row to keep one in."""
+    if status not in STATUS_SAID:
         return ""
+    if status == "none":
+        return ('<button type="button" class="menu-item" id="tkTask" role="menuitem" data-icon="check">'
+                'Make it a task</button>')
     picks = "".join(
         f'<button type="button" class="menu-item tkstat" role="menuitemradio" data-status="{key}" '
         f'aria-checked="{"true" if key == status else "false"}" data-icon="{"check" if key == status else "blank"}">'
-        f'{said}</button>' for key, said in STATUS_SAID.items())
+        f'{said}</button>' for key, said in {**STATUS_SAID, "none": "Not a task"}.items())
     return (f'<button type="button" class="menu-item" id="tkStatus" role="menuitem" data-icon="status" '
             f'data-stay="1" aria-expanded="false" aria-controls="tkStatusPick">Status: {STATUS_SAID[status]}</button>'
             f'<div id="tkStatusPick" class="tkstats" role="group" aria-label="Status" hidden>{picks}</div>')

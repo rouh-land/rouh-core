@@ -1,11 +1,19 @@
 {
  "about": "Hold for help (`rouh/hold_help.py`): one entry for each control of Rouh's main page, each navigation row and each page of Rouh's own, in plain words, from the Guide's own text. Holding a thing with a finger or a mouse, ? then a click, and Rouh in the chat all read this one file. `at` is the CSS selectors an entry stands for; a `nav:<gene>` entry stands for that gene's navigation row (`data-nav`) and its page's heading (`heading`, else `name`). `aside` is an element of the page a person never sees or presses, with why. The `help` build check (`rouh/buildchecks.py`) fails when a control of the main page has neither. A control drawn by script, many of a kind, shares one entry whose `at` is a class selector, with `own_name` when each is titled by its own label; a generic one carries `data-help=\"<key>\"` where it is drawn. The screen check (`tools/design/record.py screens`, and `holds` for every screen) fails on a control a hold would explain with nothing of its own. `guide` is the places in the Guide (`rouh/handholding.json`) the card links to, the most relevant first: a tip (`<lesson>`), a section of one by its heading (`<lesson>#<heading>`) or a whole topic (`topic:<stage>`); the same check fails on an entry with none, or with one that goes nowhere.",
  "entries": {
+  "item-task": {
+   "at": ["#tkTask"],
+   "area": "pages",
+   "name": "Make it a {task}",
+   "where": "in an item's three dots",
+   "say": "Turns this into something to do, with a status beside its name, as it had when it was last a {task}. Everything in it stays as it is, and Status, then Not a {task}, turns it back.",
+   "guide": ["task"]
+  },
   "item-status": {
    "at": ["#tkStatus", ".tkpill"],
    "area": "pages",
    "name": "Status",
-   "say": "Whether this is something to do, and how it stands: to do, doing, waiting, stopped or done. None takes it off again, for a note or a page that is not work.",
+   "say": "Whether this is something to do, and how it stands: to do, doing, waiting, stopped or done. Not a {task} takes the status off again, for a note or a page that is not work.",
    "guide": ["topic:tasks"]
   },
   "item-status-pick": {
@@ -13,7 +21,7 @@
    "area": "pages",
    "name": "This status",
    "own_name": true,
-   "say": "Gives this item that status, shown beside its name. None means it is not something to do.",
+   "say": "Gives this item that status, shown beside its name. Not a {task} means it is not something to do.",
    "guide": ["topic:tasks"]
   },
   "ask-bar-words": {
@@ -2537,6 +2545,7 @@
     "#promoteChatBtn"
    ],
    "name": "Make it a task",
+   "where": "in a chat's three dots",
    "say": "Turns this chat into a numbered task with its own folder in your workspace, keeping every message. A task is a home for one piece of work, with its steps, pages and conversation.",
    "guide": [
     "task",

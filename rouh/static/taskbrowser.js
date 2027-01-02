@@ -1221,8 +1221,8 @@
     return col;
   }
 
-  /* Every task is in a project, so there is no heading for the ones that are
-     not: a task nobody filed is filed by the model, and one it cannot place
+  /* Every task ends up in a project, so there is no lasting heading for the ones that are
+     not (`loose`, below, is only what is not filed yet): a task nobody filed is filed by the model, and one it cannot place
      goes to Miscellaneous (`rouh/filing.py`). Petar asked for the "Not sorted"
      section gone on 23 September 2026 - "The AI should be sorting whether a
      task is in one project or another" - and it is gone from the data as well
@@ -1261,16 +1261,14 @@
       if (bare || !mine.length) { col.classList.add('bare'); }
       board.appendChild(col);
     });
-    /* A workspace with no projects in it has no column for a task to be in,
-       and that is the one time a task is not under a heading. It is said
-       rather than left off the page, because a task that is simply not drawn
-       is the bug this page keeps being asked to stop having. */
-    if (!used.length && shown.length) {
-      var none = document.createElement('p');
-      none.className = 'none';
-      none.textContent = shown.length + (shown.length === 1 ? ' task is' : ' tasks are') +
-        ' in no project yet. Add one with Manage projects.';
-      board.appendChild(none);
+    /* What is in no project yet, first and as a list like the others. Something made with New is there from the
+       moment it is made until Rouh has filed it, and on a new Rouh, with no projects, all of it is: it was only
+       counted, so a page somebody had just written could not be found again. Gone once everything is filed. */
+    var loose = shown.filter(function (t) { return !catOf(t); });
+    if (loose.length) {
+      var at = panel('s:none', '<span>No project yet</span><span class="c">' + loose.length + '</span>', loose, '');
+      at.classList.add('loose');
+      board.insertBefore(at, board.firstChild);
     }
     board.hidden = !sides.length && !shown.length;
     foldColumns();

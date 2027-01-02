@@ -435,6 +435,9 @@
         tell(TASK, { act: tkArchive.getAttribute('data-on') === 'false' ? 'unarchive' : 'archive' });
       });
     }
+    /* An item made a task, with the status it had when it was last one (`taskrecord.as_task`). */
+    var tkTask = document.getElementById('tkTask');
+    if (tkTask) tkTask.addEventListener('click', function () { tell(TASK, { act: 'status', status: 'task' }); });
     /* Its status: a press unfolds the six in the menu, and one of them is handed up. */
     var tkStatus = document.getElementById('tkStatus');
     if (tkStatus) {
@@ -461,7 +464,11 @@
         });
       }
       Array.prototype.forEach.call(picks.querySelectorAll('.tkstat'), function (b) {
-        b.addEventListener('click', function () { tell(TASK, { act: 'status', status: b.getAttribute('data-status') }); });
+        b.addEventListener('click', function () {
+          // The one it has already changes nothing: the menu only closes.
+          if (b.getAttribute('aria-checked') === 'true') tkMore.click();
+          else tell(TASK, { act: 'status', status: b.getAttribute('data-status') });
+        });
       });
     }
     /* Whose task it is (`rouh/task_origin.py`): two of "This is my task",

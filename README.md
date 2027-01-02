@@ -60,12 +60,12 @@ It became more complex than I wished, and more powerful than anything I have fou
 <ul><li>Gmail: read, send, reply in thread, label, archive</li><li>Google Calendar: every calendar you can see; blocks time for focus and time away</li><li>Drive, Docs, Sheets and Slides: edit and comment</li><li>Contacts, synced with Apple contacts</li><li>A searchable library of your meetings, with transcripts and decisions</li><li>Slack and Microsoft Teams; promises made there become reminders</li></ul>
 </td>
 <td width="33%" valign="top">
-<h3>🗂️ Tasks & pages</h3>
-<ul><li>Every piece of work is a numbered task with steps</li><li>Results come back as rich HTML pages and visual explainers</li><li>Ask AI: select text on any of its pages, ask about it, and it can edit the page</li><li>Side chats: branch off any conversation and keep both</li><li>Active: one list of everything you have open and everything running</li><li>In each chat: search it, jump to a day, see every file shared</li></ul>
+<h3>🗂️ Content</h3>
+<ul><li>Everything you keep is an item with a page you can type on, in projects, with subitems and a number</li><li>Give an item a status and it is a task</li><li>Results come back as pages with charts and visual explainers</li><li>Ask AI: select text on any page, ask about it, and it can edit the page</li><li>Side chats: branch off any conversation and keep both</li><li>Active: one list of everything you have open and everything running</li><li>In each chat: search it, jump to a day, see every file shared</li></ul>
 </td>
 <td width="33%" valign="top">
 <h3>🔎 Research</h3>
-<ul><li>Research comes back as a task with a page, not a chat reply</li><li>LinkedIn: people and companies before you meet them</li><li>YouTube: search and read transcripts</li><li>Reddit and the web, with every source cited</li><li>Meeting prep: who you're meeting, what was said before, how to steer it</li></ul>
+<ul><li>Research comes back as a page you can keep and type on, not a chat reply</li><li>LinkedIn: people and companies before you meet them</li><li>YouTube: search and read transcripts</li><li>Reddit and the web, with every source cited</li><li>Meeting prep: who you're meeting, what was said before, how to steer it</li></ul>
 </td>
 </tr>
 <tr>
@@ -298,7 +298,7 @@ On our test install, a busy first day cost $7.24, and builds cost $1–14 each.
 ```
 
 - Rouh runs as a few Docker containers: the core, a worker, a key proxy, a browser and the protected core, the signed part Rouh can't change ([`deploy/stack/compose.yml`](deploy/stack/compose.yml)).
-- Your work is kept as tasks and steps in **your own workspace**, a git repository separate from this code.
+- Your content is kept as pages in folders in **your own workspace**, a git repository separate from this code.
 - A new ability becomes a **gene**, a feature with its own switch. See [GENES.md](GENES.md) and [EVOLUTION.md](EVOLUTION.md).
 - [docs/design-notes.md](docs/design-notes.md) is the long version.
 

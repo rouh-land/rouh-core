@@ -280,7 +280,7 @@ def _checks(who) -> dict:
                      "You have a reminder in Clockwork."),
         "repeat": (lambda: Reminder.objects.filter(**me, kind__in=("remind", "do"))
                    .exclude(repeat="once").exists(), "Something of yours is on repeat in Clockwork."),
-        "task": (lambda: Task.objects.filter(number__isnull=False).exists(), "You have a task."),
+        "task": (lambda: Task.objects.filter(number__isnull=False).exists(), "You have something in Content."),
         "goal": (lambda: Task.objects.filter(meta__tags__contains=["goal"]).exists(), "You have a goal."),
         "run": (lambda: Run.objects.exists(), "Rouh has run work in the background for you."),
         "decision": (lambda: Decision.objects.filter(**me, status__in=("answered", "applied")).exists(),

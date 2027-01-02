@@ -3329,7 +3329,7 @@ So when Rouh has answered or work reports back in a chat, Rouh drafts the messag
 
 ‹owner›, 2 January 2027: "We need content management ... we have all of that and we can structure it just like Notion. It is simply called tasks and this is confusing."
 So, on the screen: **Content, project, item, subitem**, and a status that is optional.
-One switch, `content_items` (`rouh/content.py`), the Creator Rouh's alone until ‹he› says otherwise; with it off nothing differs.
+Every Rouh has it, new and existing, with no switch: "everything I do is for everybody" (the same day).
 
 - **The words** are exchanged on their way out, never written twice (`rouh/wording.py`): a script as it is served (at an address of its own), a template as it is read, Rouh's lists, and lines of Python through `w()`.
   The code, the tables, the addresses, `rouh-task` and the folders keep the word task, and old numbers and links open what they did.
@@ -3337,7 +3337,12 @@ One switch, `content_items` (`rouh/content.py`), the Creator Rouh's alone until 
 - **Status** has a sixth word, `none` (migration 0367).
   Something new has none (`taskrecord.begins`); what ‹he› asks for as a task, in words, is not started.
   It is given and taken off under Status in the three dots.
-  `manage.py content_status` takes "not started" off what nobody ever gave a status, and `--undo` puts it back.
+  A Rouh that updates to this takes "not started" off what nobody ever gave a status, once, as it starts (`content.carry_over`): only items that hold a page and have nothing open under them; `manage.py content_status --undo` puts it back.
+- **An item and a task are one row, and two columns of `task` say the rest** (`models.objects.Task`).
+  `status`: `none` is an item, any other word is a task; `taskrecord.change(status=...)` sets it, and `taskrecord.as_task` makes an item a task again with the status it last had.
+  `archived_at`: a time is archived, null is not, on any item or subitem, with what is under it going along; `archiving.archive(task_id, on)` sets it.
+  Whoever brings content in, such as the Notion import, uses these two and no others.
+- **What is in no project yet** stands first on the list, over the columns, until it is filed: on a new Rouh, with no projects, that is everything.
 
 ## The midnight look
 

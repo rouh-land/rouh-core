@@ -3369,34 +3369,35 @@
   {
    "id": "tasks",
    "n": 7,
-   "title": "Work with tasks",
+   "title": "Keep your content",
    "lessons": [
     {
      "id": "task",
-     "title": "Make a task",
+     "title": "Write a page, and keep it",
      "minutes": 2,
      "cover": {
       "src": "handholding/tasks.webp",
-      "alt": "The task browser: tasks under Work and Personal, each with its number and its project.",
+      "alt": "Content: what is kept under Work and Personal, each with its number and its project.",
       "w": 1000,
       "h": 562
      },
      "summary": [
-      "A task is a home for one piece of work: its steps, its pages and its own conversation."
+      "Content holds everything you keep: a page, some research, a piece of work. Each one is an item, with a page of its own that opens first."
      ],
      "how": [
-      "Ask Rouh to make a task, and to break it into steps if you like. Or press the + beside Task browser in the menu and type its name.",
-      "It appears in the task browser (menu, Work, Task browser), filed under Work or Personal, with a number.",
-      "Open it to see its steps, and talk about it in its own conversation: type in New chat about this task, at the foot of its page. Upload adds files to it.",
-      "A chat that grew into real work can become a task too: press the three dots at the top of the chat, then Make it a task. Every message goes with it."
+      "Press New, beside Content in the menu. An empty page opens: type its name, then what it says. It saves itself.",
+      "Press any words on a page and type to change them. To change more than words, such as a chart or the whole layout, ask Rouh.",
+      "Press What's inside, at the top, for everything else an item holds: its other pages, subitems, chats and files. Upload adds files to it.",
+      "If it is something to do, press What's inside, the three dots, then Make it a {task}, and it has a status: to do, doing, waiting, stopped or done. Not a {task} takes it off again.",
+      "Or ask Rouh to make it, in a chat. A chat that grew into real work can become one too: press the three dots at the top of the chat."
      ],
      "says": [
-      "Make a task for organising a team offsite in March, and break it into steps.",
-      "Open the offsite task."
+      "Make a {task} for organising a team offsite in March, and break it into steps.",
+      "Open the offsite."
      ],
-     "without_chat": "Without the chat you can already make a task: press the + beside Task browser in the menu, under Work, and type its name. Every task and its number is in the Task browser.",
+     "without_chat": "Without the chat you can already write: press New beside Content in the menu, type a name, then the rest. Everything you keep is under Content, with a number.",
      "open": {
-      "label": "Task browser",
+      "label": "Content",
       "href": "/tasks"
      },
      "detect": "task",
@@ -3405,25 +3406,25 @@
     },
     {
      "id": "projects",
-     "title": "Find your way in the task browser",
+     "title": "Find your way in Content",
      "minutes": 2,
      "summary": [
-      "The task browser shows every project and task as one tree, with Work and Personal at the top. A project holds tasks and other projects, the way a folder holds files."
+      "Content shows everything as one tree, with Work and Personal at the top. A project holds items and other projects, the way a folder holds files."
      ],
      "sections": [
       {
        "title": "Projects",
        "text": [
-        "Manage projects, beside the search box, adds, renames and deletes projects. Say there what belongs in each one: Rouh reads it to file each new task in the right place.",
-        "The path at the top of a task's page leads back to All tasks, and from a step to its task. The arrow beside a name lists the others, so you can step sideways."
+        "Manage projects, beside the search box, adds, renames and deletes projects. Say there what belongs in each one: Rouh reads it to file each new item in the right place.",
+        "The path at the top of a page leads back to Content, and from a subitem to its item. The arrow beside a name lists the others, so you can step sideways."
        ]
       },
       {
        "title": "Moving and renaming",
        "text": [
-        "The three dots of a task move it to another project, rename it, archive it or delete it. Archive puts it away with its steps, and you can bring it back; Delete cannot be undone, and first says what goes with it.",
-        "A step can move too: its three dots move it to another task or make it a task of its own.",
-        "To put a chat in a task, press the three dots at the top of the chat, then Move this chat, and pick the task or step."
+        "The three dots move an item to another project, rename it, archive it or delete it. Archive puts it away with its subitems, and you can bring it back; Delete cannot be undone, and first says what goes with it.",
+        "A subitem can move too: its three dots move it to another item or make it an item of its own.",
+        "To put a chat in an item, press the three dots at the top of the chat, then Move this chat, and pick where."
        ]
       },
       {
@@ -3434,10 +3435,10 @@
       }
      ],
      "says": [
-      "Move the boiler task into Home."
+      "Move the boiler page into Home."
      ],
      "open": {
-      "label": "Task browser",
+      "label": "Content",
       "href": "/tasks"
      },
      "talk": true,
@@ -3445,29 +3446,29 @@
     },
     {
      "id": "steps",
-     "title": "Add a step and use its number",
+     "title": "Add a subitem and use its number",
      "minutes": 2,
      "cover": {
       "src": "handholding/task.webp",
-      "alt": "A task's page: its title, its number 21 and its two steps, 21-01 and 21-02.",
+      "alt": "An item open on its page, with its number, its name and the other pages and subitems above it.",
       "w": 1000,
       "h": 562
      },
      "summary": [
-      "Every task has a number, like 58, and its sub-tasks are numbered after it, 58-01, 58-02, written the way the Task browser writes them. 58-02 means task 58, sub-task 2: the 0 only keeps the numbers lined up, so you can say 58-2 just as well. Say the number and Rouh knows exactly what you mean."
+      "Every item has a number, like 58, and its subitems are numbered after it, 58-01, 58-02. 58-02 means item 58, subitem 2: the 0 only keeps the numbers lined up, so you can say 58-2 just as well. Say the number and Rouh knows exactly what you mean."
      ],
      "how": [
-      "Ask Rouh to add a step to a task.",
-      "Say a number to point Rouh at that work: what is happening with it, what is next, move it.",
-      "A new round of work on a task becomes its next numbered step."
+      "Ask Rouh to add a subitem, or a step, to an item.",
+      "Say a number to point Rouh at it: what is happening with it, what is next, move it.",
+      "A new round of work on an item becomes its next numbered subitem."
      ],
      "says": [
-      "Add a step to the offsite task: find three venues and compare them.",
+      "Add a step to the offsite: find three venues and compare them.",
       "What is happening with 58-02?"
      ],
-     "without_chat": "Without the chat: open the Task browser and open a task. Its sub-tasks are listed under it, each with its number, like 58-02, which means task 58, step 2.",
+     "without_chat": "Without the chat: open Content, open an item and press What's inside. Its subitems are listed there, each with its number, like 58-02.",
      "open": {
-      "label": "Task browser",
+      "label": "Content",
       "href": "/tasks"
      },
      "talk": true,
@@ -3480,15 +3481,15 @@
      "tag": "Pro tip",
      "cover": {
       "src": "handholding/task.webp",
-      "alt": "A task's page: its title, its number 21 and its two steps, 21-01 and 21-02.",
+      "alt": "An item open on its page, with its number, its name and the other pages and subitems above it.",
       "w": 1000,
       "h": 562
      },
      "summary": [
-      "Every task and step has a number. Say it, and Rouh goes straight there: 58 is a task, 58-02 its second step."
+      "Every item and subitem has a number. Say it, and Rouh goes straight there: 58 is an item, 58-02 its second subitem."
      ],
      "how": [
-      "Find the number of a task or step: 58 is a task, 58-02 its second step.",
+      "Find the number at the top of the page: 58 is an item, 58-02 its second subitem.",
       "Say the number in a sentence, and Rouh goes straight there."
      ],
      "says": [
@@ -3517,7 +3518,7 @@
       "It becomes a numbered step of that task, found with everything else about it."
      ],
      "says": [
-      "File that card as a step of the offsite task."
+      "File that card under the offsite."
      ],
      "talk": true,
      "glyph": "folder"
@@ -3563,25 +3564,25 @@
      "minutes": 3,
      "cover": {
       "src": "handholding/task.webp",
-      "alt": "A task's page, where research comes back as a step with a page of findings.",
+      "alt": "An item open on its page, with its number, its name and the other pages and subitems above it.",
       "w": 1000,
       "h": 562
      },
      "summary": [
-      "Ask Rouh to look into something properly, and the answer comes back as a task you can keep."
+      "Ask Rouh to look into something properly, and the answer comes back as a page you can keep and type on."
      ],
      "how": [
       "Say research or compare, and what.",
       "Rouh hands the work to an assistant in the background, so you can carry on.",
-      "The result comes back as a task: the findings, their sources and Rouh's recommendation.",
-      "Ask for another round in the same task, and it becomes the next step."
+      "The result comes back in Content: the findings, their sources and Rouh's recommendation, on a page.",
+      "Ask for another round there, and it becomes the next subitem."
      ],
      "says": [
       "Research which robot vacuum I should buy for a small flat with a cat.",
       "Compare three project management apps for a team of five."
      ],
      "open": {
-      "label": "Task browser",
+      "label": "Content",
       "href": "/tasks"
      },
      "talk": true,
@@ -3589,20 +3590,20 @@
     },
     {
      "id": "pro-research",
-     "title": "Research comes back as a task",
+     "title": "Research comes back as a page",
      "minutes": 1,
      "tag": "Pro tip",
      "cover": {
       "src": "handholding/task.webp",
-      "alt": "A task's page, where research comes back as a step with a page of findings.",
+      "alt": "An item open on its page, with its number, its name and the other pages and subitems above it.",
       "w": 1000,
       "h": 562
      },
      "summary": [
-      "Say research or compare and you get a task with sources and a recommendation, not a quick answer. For a quick answer, say look into."
+      "Say research or compare and you get a page with sources and a recommendation, not a quick answer. For a quick answer, say look into."
      ],
      "how": [
-      "Say research or compare for a task with sources and a recommendation.",
+      "Say research or compare for a page with sources and a recommendation.",
       "Say look into for a quick answer in the chat."
      ],
      "says": [
@@ -3613,37 +3614,37 @@
     },
     {
      "id": "share",
-     "title": "Share or publish a task",
+     "title": "Share or publish",
      "minutes": 2,
      "cover": {
       "src": "handholding/task.webp",
-      "alt": "A task's page, with the share button at the top right.",
+      "alt": "An item open on its page, with its number, its name and the other pages and subitems above it.",
       "w": 1000,
       "h": 562
      },
      "summary": [
-      "Sharing gives one email address access to a task, to view or to edit. Publishing makes its pages readable by anyone with the link."
+      "Sharing gives one email address access to an item, to view or to edit. Publishing makes its pages readable by anyone with the link."
      ],
      "how": [
-      "Open the task, press Share at the top right, then Share this task. Type an email address, pick Read or Edit, and press Send. Or give Rouh the address and say view or edit.",
+      "Open it, press Share at the top right, type an email address, pick Read or Edit, and press Send. Or give Rouh the address and say view or edit.",
       "They get an email with the link, and sign in to open it. Your chats and runs stay yours.",
-      "To publish, ask Rouh to publish the task, or press Who has access in the same panel and pick Anyone with the link.",
-      "Ask whether a task is public at any time."
+      "To publish, ask Rouh to publish it, or press Who has access in the same panel and pick Anyone with the link.",
+      "Ask whether something is public at any time."
      ],
      "says": [
-      "Share the offsite task with sam@example.com so they can view it.",
+      "Share the offsite with sam@example.com so they can view it.",
       "Publish 58.",
       "Is 58 public?"
      ],
      "open": {
-      "label": "Task browser",
+      "label": "Content",
       "href": "/tasks"
      },
      "talk": true,
      "glyph": "share"
     }
    ],
-   "topics": "Tasks, steps and their numbers like 58-02, Active, research, sharing"
+   "topics": "Content: pages, items, subitems and their numbers like 58-02, a status, Active, research, sharing"
   },
   {
    "id": "delegate",
@@ -4796,7 +4797,7 @@
       "Unpublish 58."
      ],
      "open": {
-      "label": "Task browser",
+      "label": "Content",
       "href": "/tasks"
      },
      "talk": true,

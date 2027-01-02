@@ -73,7 +73,7 @@ from .google_store import GoogleStore
 from .mailboxes import MailboxAuth, MailboxStore
 from . import dbwork, devices, panel_chats, walllive
 from . import gates
-from . import code_update
+from . import code_update, content
 from . import rouhlinks
 from . import settings as settings_mod
 from . import telegram_guests as telegram_guests_mod
@@ -3980,6 +3980,10 @@ async def startup() -> None:
         box = await asyncio.to_thread(sandbox.Sandbox(config).look)
         sandbox.use(box)
         (log.info if box.usable else log.warning)("%s", box.said())
+
+    # What this Rouh's person had before Content, carried over once (`rouh/content.py`). Beside the start,
+    # never in its way: it reads the folder of each item that could be one.
+    _ANSWERS_WATCH.append(asyncio.create_task(asyncio.to_thread(content.start)))
 
     # Everything that has ever been on the screen becomes an artifact row, with
     # the number it already had and the owner its thread gives it. Once, on the
