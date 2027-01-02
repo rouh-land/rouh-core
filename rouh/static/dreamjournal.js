@@ -168,7 +168,7 @@
     }
     let r;
     try { r = await fetch(API + path, init); } catch (e) { throw new Offline('No connection to Rouh.'); }
-    if (r.status === 401) { await holdDraft(); tell('signin'); }
+    if (r.status === 401) { await holdDraft(); await holdAnswer(); tell('signin'); }
     const j = await r.json().catch(() => null);
     // A gateway's own page says nothing; what Rouh says itself with such a number is for the person.
     if (r.status >= 502 && r.status <= 504 && !(j && j.error)) throw new Offline('Rouh is not answering.');
@@ -182,7 +182,7 @@
 
   /* ---- what this browser keeps until Rouh has it: a locked dream only sealed ---- */
 
-  const KEEP = { draft: 'rouh-dream-draft', out: 'rouh-dream-waiting', pin: 'rouh-dream-lock' };
+  const KEEP = { draft: 'rouh-dream-draft', answer: 'rouh-dream-answer', out: 'rouh-dream-waiting', pin: 'rouh-dream-lock', at: 'rouh-dream-at' };
   function kept(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
   function keep(key, value) {
     try {
@@ -255,6 +255,39 @@
     const sealed = await L.seal(S.state.public_key, d.uid, keptWords(d));
     if (S.draft === d) keep(KEEP.draft, { uid: d.uid, day: d.date, sealed: sealed, rev: d.rev, pub: S.state.public_key });
   }
+  /** An answer to the therapist that is being typed, or was sent and is not known to be kept: here until it is. One for each
+      dream; what belongs behind the lock only sealed. */
+  let answerSoon = 0;
+  function answering(a) {
+    S.answer = a;
+    clearTimeout(answerSoon);
+    answerSoon = setTimeout(holdAnswer, 500);
+  }
+  async function holdAnswer() {
+    clearTimeout(answerSoon);
+    const a = S.answer;
+    if (!a || !S.state) return;
+    const put1 = (v) => { const all = kept(KEEP.answer) || {}; delete all[a.uid]; if (v) all[a.uid] = v; keep(KEEP.answer, Object.keys(all).length ? all : null); };
+    if (!a.words.trim()) { put1(null); return; }
+    if (!a.locked) { put1({ words: a.words }); return; }
+    if (!S.state.exists || !pinHolds()) return;
+    const sealed = await L.seal(S.state.public_key, a.uid + ' answer', { words: a.words });
+    if (S.answer === a) put1({ sealed: sealed });
+  }
+  /** A talk that was left in the middle, by a reload or for another screen, is come back to for ten minutes. Never a
+      locked dream's: it needs the lock first. */
+  function holdPlace() {
+    const d = S.view === 'explore' && S.dreams.get(S.arg.uid);
+    keep(KEEP.at, d && !d.locked ? { uid: d.uid, at: Date.now() } : null);
+  }
+  /** What was left in the box about this dream, or ''. */
+  async function answerLeft(uid) {
+    if (S.answer && S.answer.uid === uid) return S.answer.words;
+    const left = (kept(KEEP.answer) || {})[uid];
+    if (!left) return '';
+    if (left.words) return left.words;
+    try { return S.open ? JSON.parse(await L.unsealText(S.open, uid + ' answer', left.sealed)).words : ''; } catch (e) { return ''; }
+  }
   function dropDraft() { S.draft = null; clearTimeout(draftSoon); keep(KEEP.draft, null); }
   /** Words left behind by a page that was closed: a sealed dream goes in with the others, an open one is back in its box. */
   function takeDraft() {
@@ -293,7 +326,7 @@
     S.open = null; S.raw = null; PICS.clear();
     [...S.dreams.values()].filter((x) => x.locked).forEach((x) => { put(shutRow(x.uid, x.date, x.savedAt)); S.talks.delete(x.uid); });
     [...S.talks].filter(([, t]) => t.private).forEach(([uid]) => S.talks.delete(uid));
-    if (S.answer && at && at.locked) S.answer = null;
+    if (S.answer && S.answer.locked) { await holdAnswer(); S.answer = null; }
     if (!was && !half) return;
     if (why === 'half') { S.note = 'What you had begun is kept, locked.'; go('tonight'); }
     else if (inside) {
@@ -312,7 +345,7 @@
     if (S.raw) S.raw.fill(0);
     V.shut(true); letGo(); clearTimeout(looking);
     S.open = null; S.raw = null; again();
-    holdDraft();
+    holdDraft(); holdAnswer(); holdPlace();
     tell('still');
   }
   window.addEventListener('message', (e) => {
@@ -329,7 +362,7 @@
       root.classList.add('covered');
       S.hiddenAt = Date.now();
       V.shut();
-      holdDraft();
+      holdDraft(); holdAnswer();
       return;
     }
     const gone = Date.now() - S.hiddenAt;
@@ -340,7 +373,7 @@
   });
   // The page is left: nothing of it may come back with the Back button.
   window.addEventListener('pagehide', () => {
-    holdDraft(); letGo(); V.shut(true);
+    holdDraft(); holdAnswer(); holdPlace(); letGo(); V.shut(true);
     S.open = null; S.raw = null; again();
     $('main').textContent = '';
   });
@@ -492,7 +525,7 @@
     if (S.raw && MAKING.indexOf(view) < 0) { S.raw.fill(0); S.raw = null; }   // reading needs only the key that cannot be taken out
     if (!$('toast').querySelector('button')) $('toast').hidden = true;
     if (V.isOpen()) V.shut(true);
-    S.view = view; S.arg = arg === undefined ? null : arg; S.leave = null; S.pics = null;
+    S.view = view; S.arg = arg === undefined ? null : arg; S.leave = null; S.pics = null; holdPlace();
     // Titles settle and pictures come nearer once, as a page opens, and not when a part of it is drawn again.
     P.classList.add('opens'); clearTimeout(settled); settled = setTimeout(() => P.classList.remove('opens'), 2600);
     draw();
@@ -576,6 +609,7 @@
       if (S.state.count > 1) to.push(button('quiet', [icon('find'), 'Find'], () => { S.finding = true; go('stories'); }));
       to.push(button('quiet round', [icon('set')], () => go('settings'), { 'aria-label': 'Settings' }));
     }
+    if (v === 'dream') to.push(...toTalk(S.dreams.get(S.arg.uid)));
     if (v === 'explore') to.push(h('span', { id: 'sky', class: 'sky-pill' }));
     $('topRight').replaceChildren(...to);
     tellLevel();
@@ -961,7 +995,7 @@ const ABOUT = [
     pic.classList.add('hero');
     if (S.from) { const was = S.from; S.from = null; rise(pic, was); }
     watch();
-    if (d.talked && !t && (!d.locked || S.open)) readTalk(d).then(() => { if (S.view === 'dream' && S.arg.uid === d.uid) draw(); }, () => {});
+    if (d.talked && !t && (!d.locked || S.open)) readTalk(d).then(() => { if (S.view === 'dream' && S.arg.uid === d.uid) draw(); }, () => { if (S.view === 'dream' && $('topRight').querySelector('.to-talk')) $('topRight').querySelector('.to-talk').style.visibility = ''; });
     const last = t && t.conclusions[t.conclusions.length - 1], can = !d.broken && !d.waiting;
     const make = S.state.draws.draws && can && !d.pic && d.picture !== 'drawing' && button('second small-b draw', [icon('brush'), d.picture === 'failed' ? 'Draw it again' : 'Draw this dream'], (e) => drawIt(e.currentTarget, d, line));
     const words = d.broken ? 'This one does not open. It may have been damaged where it is kept.' : begins(d).rest, few = words.length <= 150;
@@ -1015,6 +1049,16 @@ const ABOUT = [
       button('main', 'Explore this dream', () => explore(d)));
   }
 
+  /** The way to what the dream stands for, in the header of its page: the same press as at the end of the story, with no
+      need to go there. Its words wait until the talk was read, so they are not first one thing and then another. */
+  function toTalk(d) {
+    if (!d || d.shut || d.broken || d.waiting) return [];
+    const t = S.talks.get(d.uid), r = t && t.readings && t.readings.length, name = WHO().name;
+    const b = button('quiet to-talk', r ? 'What ' + name + ' sees' : d.talked ? 'Go on with ' + name : 'Explore with ' + name,
+      () => (r ? go('reading', { uid: d.uid }) : explore(d)));
+    if (d.talked && !t && (!d.locked || S.open)) b.style.visibility = 'hidden';
+    return [b];
+  }
   /** What an exploration from before there was a plan had come to. */
   function conclusion(t, here) {
     const last = t.conclusions[t.conclusions.length - 1], before = t.conclusions.slice(0, -1).reverse();
@@ -1255,7 +1299,7 @@ const ABOUT = [
       S.busy = false; go('explore', { uid: d.uid });
     }));
     return [h('section', { class: 'wrap told-to' }, h('h1', { text: locks ? 'Who sees a locked dream' : 'Claude will read this dream to ask you about it' }),
-      h('p', { class: 'lede', text: locks ? whoDraws() + ' It says this only once; you find it again in Settings.' : 'Its words and your answers go to Anthropic, the company behind Claude, which may keep them for a while. '
+      h('p', { class: 'lede', text: locks ? whoDraws() + ' It says this only once; you find it again in Settings.' : 'Its words, your answers and what Rouh knows of your life go to Anthropic, the company behind Claude, which may keep them for a while. '
         + (canHear() ? 'What you say aloud also goes to ElevenLabs. ' : '') + 'Rouh locks the conversation with the dream.' }), line,
       h('div', { class: 'acts' }, yes))];
   };
@@ -1313,10 +1357,15 @@ const ABOUT = [
     go('unlock', { next: { view: S.view, arg: S.arg } });
     return true;
   }
-  /** What leads to a question, and the question, which is set larger. */
+  /** What a message says, in its order, with what it asks set apart: the question, and two when they stand together. */
   function asked(words) {
-    const m = words.match(/^([\s\S]*[.!?…][”"“»)]?\s+)([^.!?…]+\?[”"“»)]?)\s*$/);
-    return m ? [m[1].trim(), m[2]] : ['', words];
+    const all = words.match(/[^.!?…]*[.!?…]+[”"“»)\]]*\s*|[^.!?…]+$/g) || [words], asks = (x) => /\?[”"“»)\]]*\s*$/.test(x);
+    let to = all.length - 1;
+    while (to >= 0 && !asks(all[to])) to--;
+    if (to < 0) return [['leads', words]];
+    let from = to;
+    while (from > 0 && asks(all[from - 1])) from--;
+    return [['leads', all.slice(0, from).join('').trim()], ['q', all.slice(from, to + 1).join('').trim()], ['leads', all.slice(to + 1).join('').trim()]].filter((x) => x[1]);
   }
   const bareTalk = (t) => { const c = Object.assign({}, t); delete c.rev; return c; };
   async function keepTalk(d, t) {
@@ -1380,17 +1429,67 @@ const ABOUT = [
   VIEWS.explore = function (arg) {
     const d = S.dreams.get(arg.uid), who = WHO();
     if (!d) return VIEWS.stories();
-    let last = { words: '', act: null };
-    const said = h('div', { class: 'said', 'aria-live': 'polite' }), line = errorLine(), again = button('second small-b', 'Try again', () => step(last.words, last.act, true));
-    const box = h('textarea', Object.assign({ class: 'answer', rows: 1, 'aria-label': 'Your answer', placeholder: 'Your answer', autocapitalize: 'sentences', value: S.answer && S.answer.uid === d.uid ? S.answer.words : '' }, QUIET));
-    // It grows with the answer, to two fifths of the screen, and keeps the question in view above it.
-    const fit = () => {
-      const was = box.offsetHeight;
-      if (!box.value) row.classList.remove('tall'); else if (box.scrollHeight > 90) row.classList.add('tall');
-      box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, Math.max(120, Math.round(innerHeight * .4))) + 'px';
-      if (was && box.offsetHeight > was && box.isConnected) toLast('center');
+    let last = null;
+    const said = h('div', { class: 'said', 'aria-live': 'polite' }), line = errorLine(), again = button('second small-b', 'Try again', () => step('', last));
+    const box = h('textarea', Object.assign({ class: 'answer', rows: 1, 'aria-label': 'Your answer', placeholder: 'Your answer', autocapitalize: 'sentences', value: S.answer && S.answer.uid === d.uid && !S.answer.sent ? S.answer.words : '' }, QUIET));
+    /* The talk scrolls in one place, `reel`, and only these move it: `show`, when something was said, and `keep1`, when the
+       room for it changed. A scroll of the person's own is never answered with another. */
+    const tail = h('div', { 'aria-hidden': 'true' }), reel = h('div', { class: 'reel' });
+    const room = () => reel.clientHeight, head = () => $('topRight').offsetHeight + 14;
+    const spot = (n) => n.getBoundingClientRect().top - reel.getBoundingClientRect().top + reel.scrollTop;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    let top = 0, tall = 0, pushed = 0, byHand = false, aim = null, since = 0;
+    const move = (to, smooth) => {
+      to = Math.max(0, Math.round(to));
+      smooth = smooth && !calm.matches;
+      if (Math.abs(to - reel.scrollTop) < 2) { aim = null; return; }
+      reel.scrollTo({ top: to, behavior: smooth ? 'smooth' : 'auto' });
+      if (smooth) { const on = aim; clearTimeout(on && on.end); aim = { end: setTimeout(() => { aim = null; }, 900) }; } else { aim = null; top = reel.scrollTop; }
     };
-    const dress2 = () => { fit(); S.answer = { uid: d.uid, words: box.value }; send.disabled = busy || !box.value.trim(); };
+    const newest = () => said.lastElementChild;
+    /** Empty room under the talk, so that its newest words can stand where they are wanted. */
+    const stretch = (to) => { tail.style.height = Math.max(44, Math.ceil(to + room() - spot(tail))) + 'px'; };
+    /** What was just said, with room under it for what comes: `mine` at most two fifths down, and an answer whole, or
+        from its first word when it is longer than the room. What is in place already is left there. */
+    function show(n, mine, smooth) {
+      if (!n) return;
+      tall = room();
+      const from = spot(n), end = from + n.offsetHeight, was = reel.scrollTop;
+      let to = mine ? Math.max(was, end - room() * .42) : Math.max(was, Math.min(end + 44 - room(), from - head()));
+      if (mine && end - from > room() * .42 - head()) to = Math.max(was, end - room() * .5);   // a long answer of one's own: its end
+      pushed = 0;
+      stretch(Math.max(to, was));
+      move(to, smooth);
+      if (aim) aim.again = () => show(n, mine, smooth);
+    }
+    /** The room became smaller or larger, by the keyboard or a longer answer: the newest words stay in sight, and go back
+        by as much when it is over. */
+    function keep1() {
+      const now = room(), by = tall - now, n = newest(), was = top;
+      tall = now;
+      if (!by || !n || !n.isConnected) return;
+      if (aim) { aim.again(); return; }   // on its way to what was just said: it goes on, to where that stands now
+      let to = was;
+      if (by > 0) {
+        const end = spot(n) + n.offsetHeight, hid = end + 44 - (was + now);
+        // Only what was in sight before is kept in sight, and never by so much that its first word goes.
+        if (hid > 0 && end <= was + now + by + 44) { const go1 = Math.min(hid, by); pushed += go1; to += go1; }
+      } else { const back = Math.min(pushed, -by); pushed -= back; to -= back; }
+      stretch(to);
+      move(to);
+    }
+    new ResizeObserver(keep1).observe(reel);
+    reel.addEventListener('scroll', () => { if (room() === tall) top = reel.scrollTop; P.classList.toggle('past', reel.scrollTop > 90); }, { passive: true });
+    ['wheel', 'touchmove'].forEach((ev) => reel.addEventListener(ev, () => { byHand = true; pushed = 0; aim = null; }, { passive: true }));
+    // It grows with the answer, to a third of what is left to see, so the question stays over it.
+    const fit = () => {
+      const was = reel.scrollTop;
+      tail.style.height = tail.offsetHeight + innerHeight + 'px';   // measuring it gives the talk more room for a moment
+      if (!box.value) row.classList.remove('tall'); else if (box.scrollHeight > 90) row.classList.add('tall');
+      box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, Math.max(112, Math.round((window.visualViewport ? visualViewport.height : innerHeight) * .32))) + 'px';
+      stretch(was);
+    };
+    const dress2 = () => { fit(); send.disabled = busy || !box.value.trim(); };
     const wave = bars(), row = h('div', { class: 'ans' });
     let hearing = 'off', busy = false;
     const turn = (state) => {
@@ -1400,17 +1499,11 @@ const ABOUT = [
       mic.replaceChildren(state === 'on' ? wave.box : icon('mic'));
       if (state === 'off') box.focus({ preventScroll: true });
     };
+    const sealed1 = () => d.locked || !!(t && t.private);
     const mic = button('round-b', [icon('mic')], () => { if (hearing === 'off') listen(box, line, turn, wave.level); else hush(turn); }, { 'aria-label': 'Say your answer' });
-    const send = button('round-b go', [icon('up')], () => { const w = box.value.trim(); if (!w || busy) return; box.value = ''; dress2(); S.answer = null; step(w); }, { 'aria-label': 'Send', disabled: true });
-    box.addEventListener('input', dress2);
-    box.addEventListener('focus', () => { P.classList.add('typing'); setTimeout(() => toLast('nearest'), 350); });
-    box.addEventListener('blur', () => setTimeout(() => {
-      if (!P.classList.contains('typing') || (ROOT.activeElement && ROOT.activeElement.matches('textarea:not(.what)'))) return;
-      // The talk scrolled by itself over the keyboard; the page does now, so the words being read stay where they were.
-      const seen = [...said.children].find((n) => n.getBoundingClientRect().bottom > 90), was = seen && seen.getBoundingClientRect().top;
-      P.classList.remove('typing');
-      if (seen) window.scrollBy(0, seen.getBoundingClientRect().top - was);
-    }, 300));
+    const send = button('round-b go', [icon('up')], () => { const w = box.value.trim(); if (!w || busy) return; answering({ uid: d.uid, words: w, locked: sealed1(), sent: true }); holdAnswer(); box.value = ''; dress2(); step(w); }, { 'aria-label': 'Send', disabled: true });
+    box.addEventListener('input', () => { dress2(); answering({ uid: d.uid, words: box.value, locked: sealed1() }); });
+    box.addEventListener('blur', () => setTimeout(() => { if (box.isConnected) fit(); }, 350));   // once the keyboard is down there is room for more of it
     // A computer's Enter sends, with Shift a new line; a phone's makes a new line.
     box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); send.click(); } });
     row.append(...[box, canHear() && mic, send].filter(Boolean));
@@ -1436,78 +1529,158 @@ const ABOUT = [
     const mine = () => (t ? t.turns.filter((x) => x.by === 'me').length : 0);
     const first = () => t && t.themes && t.turns.filter((x) => x.theme).length === 1 && t.turns[t.turns.length - 1].by === 'rouh';
 
-    function paint(waits) {
-      const turns = t ? t.turns : [], out = [], end = turns.length - 1, now = turns[end] || {}, planned = !!(t && t.themes);
-      const mark1 = turns.map((x) => !!x.conclusion).lastIndexOf(true), from = turns.findIndex((x) => x.theme);
-      let of = '';
-      turns.forEach((x, i) => {
-        if (x.by === 'me') { out.push(h('p', { class: 'a', text: x.said })); return; }
-        const newest = i === end && !waits, th = planned && x.theme && (newest || x.theme !== of && i > from) && t.themes.find((y) => y.id === x.theme), parts = newest && !x.help ? asked(x.said) : ['', x.said];
-        if (x.theme) of = x.theme;
-        if (newest) out.push(h('p', { class: 'turn-to speaks' }, face(who.portrait), h('span', th ? { lang: langOf(th.name), text: th.name } : { class: 'only-name', text: who.name })));
-        else if (th) out.push(h('p', { class: 'turn-to' }, star('done'), h('span', { lang: langOf(th.name), text: th.name })));
-        if (parts[0]) out.push(h('p', { class: 'leads', lang: langOf(x.said), text: parts[0] }));
-        if (!(x.read && t.readings)) out.push(h('p', { class: 'q' + (newest ? ' now' + (parts[1].length > 200 ? ' long' : '') : ''), lang: langOf(x.said), text: parts[1] }));
-        if (i === end && !waits) (x.recalls || []).forEach((r, k) => out.push(h('div', { class: 'recall' + (r.wrong ? ' wrong-one' : '') }, h('p', { class: 'small' }, 'Rouh remembers: ', h('span', { text: r.what })),
-          button('link dimmer', r.wrong ? 'It is right' : 'Not right', () => mark({ do: 'wrong', turn: i, recall: k, wrong: !r.wrong })))));
-        if (x.help) out.push(h('div', { class: 'help' }, x.help.map((l) => h('a', { href: l.href, target: l.href.startsWith('https:') ? '_blank' : null, rel: 'noreferrer' }, h('b', { class: l.name.includes('.') ? 'site' : null, text: l.name }), h('span', { text: l.what })))));
-        if (i === mark1) out.push(conclusion(t, true));
-        if (x.read && t.readings) out.push(h('div', { class: 'acts' }, button('main', 'What ' + who.name + ' sees in it', () => go('reading', { uid: d.uid }))));
-      });
-      if (first() && !waits) out.push(h('div', { class: 'laid' }, themes(false)));
-      if (now.ready && t.ready && !waits) out.push(h('div', { class: 'acts' }, button('main', 'Bring it together', () => go('bringing', { uid: d.uid }))));
-      if (waits) out.push(h('p', { class: 'thinking', role: 'status' }, h('i'), h('i'), h('i'), h('span', { class: planned ? 'offscreen' : 'small', text: planned ? who.name + ' is thinking about what you said' : who.name + ' is reading ' + (turns.length ? 'the dream, and what you said before' : 'your dream') })));
-      said.replaceChildren(...out);
-      const begun = turns.length > 1;
-      about.replaceChildren(h('h1', { lang: langOf(titleOf(d)), text: titleOf(d) }),
-        ...(who.met ? [] : [h('p', { class: 'small', text: who.name + ' is an AI, not a licensed therapist. Everything is kept. Stop whenever you like, or ask what ' + who.name + ' sees in it.' })]));
-      if ($('sky')) $('sky').replaceChildren(...(planned && !now.help ? [button('quiet', [h('span', { class: 'sky-said' }, skyOf(t), h('span', { text: t.themes.filter((x) => x.state !== 'out' && (x.found || x.state === 'done')).length + ' of ' + counted(t.themes.filter((x) => x.state !== 'out').length, 'theme', 'themes') })), icon('down')], sheetOf, { id: 'themes', 'aria-label': 'The themes: ' + ['done', 'now', 'part', 'ahead'].map((k) => t.themes.filter((x) => stands(x) === k).length + ' ' + HOW[k]).join(', '), 'aria-expanded': 'false' })] : []));
-      if (begun) requestAnimationFrame(() => toLast('center'));
+    const drawn = [];
+    /** One thing said, as it is now and stays: nothing in it depends on what comes after it. */
+    function turnOf(x, i, th, ends) {
+      if (x.by === 'me') return [h('p', { class: 'a', text: x.said })];
+      return [th && h('p', { class: 'turn-to', lang: langOf(th.name), text: th.name }),
+        !(x.read && t.readings) && (x.help ? [['leads', x.said]] : asked(x.said)).map((p) => h('p', { class: p[0], lang: langOf(x.said), text: p[1] })),
+        x.recalls && x.recalls.length && h('details', { class: 'from-memory', on: { toggle: (e) => { if (e.target.open && !busy) show(e.target, false, true); } }, open: drawn[i] && !!drawn[i].node.querySelector('details[open]') }, h('summary', { text: 'From what Rouh remembers' }),
+          x.recalls.map((r, k) => h('div', { class: 'recall' + (r.wrong ? ' wrong-one' : '') }, h('p', { class: 'small' }, h('span', { text: r.what })),
+            button('link dimmer', r.wrong ? 'It is right' : 'Not right', () => mark({ do: 'wrong', turn: i, recall: k, wrong: !r.wrong }))))),
+        x.help && h('div', { class: 'help' }, x.help.map((l) => h('a', { href: l.href, target: l.href.startsWith('https:') ? '_blank' : null, rel: 'noreferrer' }, h('b', { class: l.name.includes('.') ? 'site' : null, text: l.name }), h('span', { text: l.what })))),
+        ends && conclusion(t, true),
+        x.read && t.readings && h('div', { class: 'acts' }, button('main', 'What ' + who.name + ' sees in it', () => go('reading', { uid: d.uid })))].flat();
     }
-    /** The newest words in view, and from their first one when something stands under them. */
-    function toLast(where) {
-      const q = said.querySelector('.speaks'), n = said.lastElementChild;
-      if (q && q !== n) q.scrollIntoView({ block: 'start' }); else if (n) n.scrollIntoView({ block: where });
+    /** The talk as it stands. What was drawn and has not changed is not touched, so nothing of it can move. */
+    function paint(waits) {
+      const turns = t ? t.turns : [], end = turns.length - 1, now = turns[end] || {}, planned = !!(t && t.themes);
+      const ends = turns.map((x) => !!x.conclusion).lastIndexOf(true), from = turns.findIndex((x) => x.theme);
+      let of = '', n = 0;
+      const stood = reel.scrollTop;
+      tail.style.height = 2 * room() + 'px';   // what goes from under the newest words never pulls the rest down
+      turns.forEach((x, i) => {
+        const th = planned && x.by !== 'me' && x.theme && x.theme !== of && i > from && t.themes.find((y) => y.id === x.theme);
+        if (x.theme) of = x.theme;
+        const sign = JSON.stringify([x.by, x.said, x.recalls, x.help && 1, x.read && !!t.readings, th && th.name, i === ends]), was = drawn[i];
+        if (!was || was.sign !== sign) {
+          const node = h('div', { class: 'turn ' + (x.by === 'me' ? 'me' : 'them') }, turnOf(x, i, th, i === ends));
+          if (was) was.node.replaceWith(node); else said.insertBefore(node, said.children[i] || null);
+          drawn[i] = { sign: sign, node: node };
+        }
+        n = i + 1;
+      });
+      drawn.splice(n).forEach((x) => x.node.remove());
+      while (said.children.length > n) said.lastElementChild.remove();   // what only ever stands under the newest words
+      box.placeholder = waits && !planned ? 'Write here' : 'Your answer';
+      since = waits ? since || Date.now() : 0;
+      if (waits) said.append(waiting(planned, turns.length));
+      else if (first()) said.append(h('div', { class: 'laid' }, themes(false)));
+      else if (now.ready && t.ready) said.append(h('div', { class: 'acts' }, button('main', 'Bring it together', () => go('bringing', { uid: d.uid }))));
+      if (!about.firstChild) {
+        about.append(h('h1', { lang: langOf(titleOf(d)), text: titleOf(d) }),
+          ...(who.met ? [] : [h('p', { class: 'small', text: who.name + ' is an AI, not a licensed therapist. Everything is kept. Stop whenever you like, or ask what ' + who.name + ' sees in it.' })]));
+      }
+      if ($('sky') && !$('sheet')) $('sky').replaceChildren(...(planned && !now.help ? [button('quiet', [h('span', { class: 'sky-said' }, skyOf(t), h('span', { text: t.themes.filter((x) => x.state !== 'out' && (x.found || x.state === 'done')).length + ' of ' + counted(t.themes.filter((x) => x.state !== 'out').length, 'theme', 'themes') })), icon('down')], sheetOf, { id: 'themes', 'aria-label': 'The themes: ' + ['done', 'now', 'part', 'ahead'].map((k) => t.themes.filter((x) => stands(x) === k).length + ' ' + HOW[k]).join(', '), 'aria-expanded': 'false' })] : []));
+      stretch(stood);
+    }
+    /** The dots, with words that change as the wait goes on, so that a long one does not look stuck. */
+    function waiting(planned, before) {
+      const words = h('span', { class: 'small' }), began = since;
+      const say = () => {
+        const late = Date.now() - began > (planned ? 12000 : 20000);
+        words.className = planned && !late ? 'offscreen' : 'small';
+        words.textContent = planned ? who.name + (late ? ' is still thinking, and will answer' : ' is thinking about what you said')
+          : late ? 'Still reading. ' + who.name + ' is choosing where to begin' : who.name + ' is reading ' + (before ? 'the dream, and what you said before' : 'your dream. It can take a minute');
+        if (!late) setTimeout(() => { if (words.isConnected) say(); }, 1000);
+      };
+      say();
+      return h('p', { class: 'thinking', role: 'status' }, h('i'), h('i'), h('i'), words);
+    }
+    /** The newest thing said, and what stands under it, in sight: after it came, or as the page opens (`at once`). */
+    function reveal(atOnce) {
+      const turns = t ? t.turns : [], end = turns.length - 1, x = end < 0 ? null : drawn[end];
+      if (!x) return;
+      if (!atOnce) { x.node.classList.add('new'); if (byHand) { stretch(reel.scrollTop); return; } }
+      const under = said.lastElementChild;
+      if (first() && !busy) { const to = Math.max(0, spot(x.node) - head()); stretch(to); move(to, !atOnce); return; }   // with the themes under it
+      show(x.node, turns[end].by === 'me', !atOnce);
+      if (under !== x.node && !busy) show(under, false, !atOnce);
     }
     /** A press that needs no answer. */
     async function mark(act) {
-      const at = scrollY;
-      try { t = await tellThem(d, t, '', act); paint(false); window.scrollTo(0, at); } catch (e) { fail(line, wordsFor(e)); }
+      try { t = await tellThem(d, t, '', act); paint(false); } catch (e) { fail(line, wordsFor(e)); }
     }
-    async function step(words, act, retry) {
-      last = { words: d.locked || retry ? '' : words, act: act || null };
-      busy = true; again.remove(); fail(line, '');
+    const holds = (x, words) => !!x && x.turns.slice(-2).some((y) => y.by === 'me' && y.said.trim() === words.replace(/—/g, '-').trim());
+    const broke = (e) => e instanceof Offline || e.status === 404 && /started again/.test(e.message);
+    /** What was said, answered. A line that breaks, or a Rouh that starts again in the middle, is waited for: what was
+        said is looked for in the talk first, so it is never said twice. */
+    async function reach(words, act) {
+      const had = t.turns.length;
+      for (let n = 0; ; n++) {
+        try { return await tellThem(d, t, words, act); } catch (e) {
+          if (!broke(e) || n > 40 || !said.isConnected) throw e;
+          if (n === 2) { const w = said.querySelector('.thinking span'); if (w) { w.className = 'small'; w.textContent = 'Waiting for Rouh. What you wrote is kept.'; } }
+          await new Promise((r) => setTimeout(r, n < 3 ? 1500 : 4000));
+          if (!said.isConnected) throw e;
+          try {
+            let now = await readTalk(d);
+            if (now.working) { await until(d, now); now = await readTalk(d); }
+            if (words ? holds(now, words) : now.turns.length > had) {
+              t = now; words = ''; act = null;
+              if (now.turns[now.turns.length - 1].by !== 'me') return now;
+            } else if (words && d.locked) { now.turns.push({ by: 'me', said: words, at: Date.now() / 1000 }); t = now; }
+          } catch (e2) { if (!broke(e2)) throw e2; }
+        }
+      }
+    }
+    async function step(words, act) {
+      last = act || null;
+      busy = true; byHand = false; again.remove(); fail(line, '');
       try {
         if (!t) t = await readTalk(d);
-        if (words && !retry) t.turns.push({ by: 'me', said: words, at: Date.now() / 1000 });
+        if (words) t.turns.push({ by: 'me', said: words, at: Date.now() / 1000 });
         paint(true);
-        t = await tellThem(d, t, words, act);
+        if (t.turns.length) reveal(!words && !act);
+        t = await reach(words, act);
+        if (words) { if (S.answer && S.answer.sent) S.answer = null; forgetAnswer(words); }
         if (!said.isConnected) return;
         if (t.turns[t.turns.length - 1].bring) { go('bringing', { uid: d.uid }); return; }
-        paint(false);
+        busy = false; paint(false); reveal();
       } catch (e) {
         if (!said.isConnected) return;
-        paint(false); fail(line, wordsFor(e).replace(/ Try again.*$/, '')); line.after(again);
+        // What was said is in the talk, and one press asks for the answer again; or it never got there, and is back in the box.
+        let there = !words;
+        if (words) { try { const now = await readTalk(d); there = holds(now, words); if (there) t = now; } catch (e2) { /* it is not known: it stays in the box */ } }
+        if (!said.isConnected) return;
+        busy = false;
+        if (!there) { if (holds(t, words)) t.turns.pop(); S.talks.set(d.uid, t); box.value = [words, box.value.trim()].filter(Boolean).join('\n\n'); answering({ uid: d.uid, words: box.value, locked: sealed1() }); }
+        paint(false); fail(line, wordsFor(e).replace(/ Try again.*$/, ''));
+        if (there) { line.after(again); show(again, false, true); } else show(line, false, true);
       } finally { busy = false; if (said.isConnected) dress2(); S.touched = Date.now(); }
     }
+    /** It is in the talk now, so it is not kept here any more; what was begun since stays. */
+    function forgetAnswer() {
+      if (S.answer && S.answer.uid === d.uid && S.answer.words.trim()) { holdAnswer(); return; }
+      const all = kept(KEEP.answer) || {}; delete all[d.uid]; keep(KEEP.answer, Object.keys(all).length ? all : null);
+    }
     setTimeout(async () => {
-      fit();
+      fit(); tall = room();
+      if (t) { paint(false); reveal(true); }   // what is known already is there at once
       if (d.talked && (!t || !d.locked)) { try { t = await readTalk(d); } catch (e) { if (lockFirst(d, e)) return; if (!t) { fail(line, wordsFor(e)); return; } } }
+      const left = await answerLeft(d.uid);
       if (!said.isConnected) return;
+      if (left && !box.value) {
+        // Sent before the page was left, and there: it is not put back into the box.
+        if (t && holds(t, left)) { S.answer = null; forgetAnswer(); }
+        else { box.value = left; answering({ uid: d.uid, words: left, locked: sealed1() }); }
+      }
       if (t && t.working) {
         if (t.bring) { go('bringing', { uid: d.uid, working: t.working }); return; }
-        busy = true; paint(true);
-        try { await until(d, t); t = await readTalk(d); } catch (e) { fail(line, wordsFor(e)); } finally { busy = false; }
+        busy = true; paint(true); reveal(true);
+        try { await until(d, t); t = await readTalk(d); } catch (e) { if (!broke(e)) fail(line, wordsFor(e)); } finally { busy = false; }
         if (!said.isConnected) return;
+        if (t.turns.length && t.turns[t.turns.length - 1].by !== 'me') { delete t.working; paint(false); reveal(); dress2(); return; }
       }
-      if (!t || !t.themes || !t.turns.length || t.turns[t.turns.length - 1].by === 'me') step(''); else paint(false);
+      if (!t || !t.themes || !t.turns.length || t.turns[t.turns.length - 1].by === 'me') step(''); else { paint(false); reveal(true); }
       dress2();
     }, 0);
     const chairs = art('with-' + who.portrait, 'chairs');
     chairs.append(button('their-name', [who.name], () => go('therapist', { uid: d.uid }), { 'aria-label': who.name + ', your therapist. Change who it is' }));
+    chairs.addEventListener('wheel', (e) => { if (getComputedStyle(chairs).position === 'absolute') reel.scrollTop += e.deltaY; }, { passive: true });
     P.classList.remove('past');
-    new IntersectionObserver((seen) => { if (S.view === 'explore') P.classList.toggle('past', !seen[seen.length - 1].isIntersecting); }, { rootMargin: '-90px 0px 0px' }).observe(chairs);
-    return [h('div', { class: 'scene session' }, chairs, h('div', { class: 'talk' }, about, said, line, row))];
+    reel.append(chairs, about, said, line, tail);
+    return [h('div', { class: 'scene session' }, h('div', { class: 'talk' }, reel, row))];
   };
 
   /* ---- Bringing it together ---- */
@@ -2033,6 +2206,7 @@ const ABOUT = [
   // as what is left to see, so the box scrolls inside itself, its last line and Save always in view.
   if (window.visualViewport) {
     const fit = () => {
+      if (visualViewport.scale > 1.01) return;   // two fingers brought it nearer: nothing of the page moves for that
       document.documentElement.style.setProperty('--seen', visualViewport.height + 'px');
       document.documentElement.style.setProperty('--off', visualViewport.offsetTop + 'px');
     };
@@ -2049,7 +2223,7 @@ const ABOUT = [
   });
   // Pressing Save must not first close the keyboard, which would move Save away from under the finger.
   $('main').addEventListener('mousedown', (e) => {
-    if (P.classList.contains('typing') && /** @type {Element} */ (e.target).closest('button')) e.preventDefault();
+    if ((P.classList.contains('typing') || S.view === 'explore' && typingIn()) && /** @type {Element} */ (e.target).closest('button')) e.preventDefault();
   });
 
   const eraseNote = () => 'The locked dreams will be erased on ' + longDay(dayOf(new Date(S.state.erase_at * 1000))) + '. Opening them before then stops that.';
@@ -2065,6 +2239,12 @@ const ABOUT = [
     if (takeDraft()) S.note = 'The dream you had begun is kept with the others.';
     if (S.state.erase_at) S.note = eraseNote();
     sendWaiting();
+    const at = kept(KEEP.at);
+    if (at && Date.now() - at.at < 600000 && !S.draft && !S.note) {
+      try { await more(); } catch (e) { /* the list says it */ }
+      const d = S.dreams.get(at.uid);
+      if (d && !d.locked && d.talked) { go('explore', { uid: d.uid, what: 'talk' }); tell('ready'); return; }
+    }
     // The list, or, with a dream left half written, the page to write on.
     go(!S.draft && !S.note ? 'stories' : 'tonight');
     tell('ready');
@@ -2075,7 +2255,7 @@ const ABOUT = [
   window.addEventListener('keydown', (e) => {
     const key = e.key.toLowerCase(), at = typingIn();
     if (e.isComposing) return;
-    if (key === 'escape') { if ($('menu')) $('menu').remove(); else if (at) at.blur(); else up().then((went) => { if (!went) tell('close'); }); }
+    if (key === 'escape') { if ($('menu')) $('menu').remove(); else if ($('sheet')) $('themes').click(); else if (at) at.blur(); else up().then((went) => { if (!went) tell('close'); }); }
     else if (key === 'k' && (e.metaKey || e.ctrlKey)) tell('find');
     else if (e.altKey && !e.metaKey && !e.ctrlKey && (key === 'arrowleft' || key === 'arrowright') && !(at && /** @type {any} */ (at).value)) tell(key === 'arrowleft' ? 'before' : 'after');
     else return;

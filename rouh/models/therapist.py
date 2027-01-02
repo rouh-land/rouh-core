@@ -17,6 +17,10 @@ class Therapist(MadeUpPerson):
     #: When it was said that they are an AI and not a licensed therapist, which is said once.
     met_at = models.FloatField(default=0, db_default=0)
 
+    #: Who the person is, as the therapist has it in mind, written from ordinary memory (`rouh/dream_knows.py`), sealed.
+    knows = models.TextField(blank=True, default="", db_default="")
+    knows_at = models.FloatField(default=0, db_default=0)
+
     class Meta:
         db_table = "therapists"
         constraints = [models.UniqueConstraint(fields=["org_id", "user_id", "key"], name="therapist_key_once")]

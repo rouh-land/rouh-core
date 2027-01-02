@@ -232,6 +232,19 @@ USES: tuple[Use, ...] = (
         needs="You are told who reads a dream, so only Claude may, on your own Claude plan.",
         only=ANTHROPIC, needs_key=False, subscription=True, claude_code_on_plan=True, plan_only=True, private=True,
         purposes=("dream_reading",)),
+    # ‹owner›, 2 January 2027: "she should have been able to use the synapse at every message" (`rouh/dream_knows.py`).
+    Use("dream_recall", "Pages", "Dream journal: what to look up",
+        "Before every answer of your therapist, says which people, names and questions are worth looking up in memory. "
+        "Nothing it reads or answers is written down.",
+        needs="You are told who reads a dream, so only Claude may, on your own Claude plan.",
+        only=ANTHROPIC, needs_key=False, subscription=True, claude_code_on_plan=True, plan_only=True, private=True,
+        purposes=("dream_recall",)),
+    Use("dream_person", "Pages", "Dream journal: who you are",
+        "Once a day at most, and only when you explore a dream: a page on who you are, from Rouh's memory, for your therapist. "
+        "No dream goes into it, and nothing it reads or answers is written down.",
+        needs="You are told who reads what is for your therapist, so only Claude may, on your own Claude plan.",
+        only=ANTHROPIC, needs_key=False, subscription=True, claude_code_on_plan=True, plan_only=True, private=True,
+        purposes=("dream_person",)),
     # ‹owner›, 1 January 2027: a group of an import from Notion read when its owner presses for it (`rouh/notion_look.py`).
     Use("notion_read", "Pages", "Import from Notion: reading a group",
         "Reads the pages of a group you pressed Read for, says in a line what each is about, and suggests what becomes of it. "

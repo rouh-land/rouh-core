@@ -777,6 +777,31 @@
         ]
       }
     },
+    "dream_recall": {
+      "tier": "cheaper",
+      "why": "It picks names out of a few lines before every answer, and somebody waits for it. Haiku 5.5 first: it answered in under 2 seconds where 4.5 took 3 (1 January 2027).",
+      "order": {
+        "cheaper": [
+          "claude-haiku-5-5",
+          "anthropic"
+        ],
+        "smart": [
+          "anthropic"
+        ]
+      }
+    },
+    "dream_person": {
+      "tier": "smart",
+      "why": "It reads what a year of errands says of a life and leaves the errands out, once a day at most; every talk stands on it.",
+      "order": {
+        "cheaper": [
+          "anthropic"
+        ],
+        "smart": [
+          "anthropic"
+        ]
+      }
+    },
     "build_estimate": {
       "tier": "cheaper",
       "why": "Reads one request and answers with a size and a number of minutes; nobody waits more than a few seconds on it.",

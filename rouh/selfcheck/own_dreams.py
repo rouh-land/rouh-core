@@ -194,8 +194,8 @@ def dreams_are_only_ever_kept_sealed() -> None:
     logging.getLogger().addHandler(ear)
 
     expect(dj.PIN_KEY in bundle.SKIP, "the key that holds a PIN's envelope is copied into the backups, beside it")
-    private = [u for u in modeldefaults.USES if u.id in ("dream_read", "dream_look", "dream_talk", "dream_plan", "dream_reading")]
-    expect(len(private) == 5 and all(u.private and u.plan_only and not codex_plan.allowed(u.id, "check-org") for u in private),
+    private = [u for u in modeldefaults.USES if u.id in ("dream_read", "dream_look", "dream_talk", "dream_plan", "dream_reading", "dream_recall", "dream_person")]
+    expect(len(private) == 7 and all(u.private and u.plan_only and not codex_plan.allowed(u.id, "check-org") for u in private),
            "a dream may be read by a model that writes it down, or that is paid for by use")
     try:
         # An open dream needs no lock, is this person's alone, and stands in the database as nothing anybody can read.
@@ -378,7 +378,7 @@ def a_dream_talk_says_only_what_it_can_show() -> None:
     from cryptography.hazmat.primitives.asymmetric import ec
 
     from rouh import dream_journal as dj
-    from rouh import dream_sessions, dream_talk, llm, plan_state, private_memory, therapist
+    from rouh import dream_knows, dream_sessions, dream_talk, llm, plan_state, private_memory, therapist
     from rouh import dream_stories as ds
     from rouh.models import Dream, DreamJournal, Therapist, TrialTester
 
@@ -396,10 +396,17 @@ def a_dream_talk_says_only_what_it_can_show() -> None:
         asked.append((use, k["system"], k["messages"], k["who"]))
         return SimpleNamespace(text=json.dumps(answers[use]), usage={}, model="check")
 
-    life = lambda who, about, most=8: [{"kind": "note", "title": "", "what": "A red kettle was bought.", "when": "2026-10-02"}]   # noqa: E731
+    async def found(who, dream, talk):
+        looked.append(talk["turns"][-1]["said"] if talk["turns"] else "")
+        return [{"what": "A red kettle was bought.", "when": "2026-10-02"}], ["Acme Kettles"]
+
+    async def portrait(who, wait=0):
+        return [{"part": "work", "what": "Alex runs Acme Kettles."}]
+
+    looked = []
     say = lambda words="", act=None, uid="P" * 22: asyncio.run(ds.say(me, "", uid, words, act))   # noqa: E731
     write = lambda uid, words: ds.write(me, uid, {"date": "2026-12-30", "words": words, "title": "Kettle"})   # noqa: E731
-    with mock.patch.object(llm, "ask", model), mock.patch.object(llm, "refused", lambda got: False), mock.patch.object(private_memory, "life", life):
+    with mock.patch.object(llm, "ask", model), mock.patch.object(llm, "refused", lambda got: False), mock.patch.object(dream_knows, "found", found), mock.patch.object(dream_knows, "portrait", portrait):
         try:
             write("P" * 22, "A kettle sang at the top of the long stairs.")
             t = say()
@@ -407,6 +414,9 @@ def a_dream_talk_says_only_what_it_can_show() -> None:
             expect(asked[0][1].index("What always holds") > asked[0][1].index("Who you are"), "what always holds is not told last")
             t = say("It is my aunt's, always on.")
             expect(t["turns"][-1]["recalls"][0]["what"] == "A red kettle was bought." and Therapist.objects.get(user_id="905").met_at > 0, "what was remembered is not shown")
+            expect(looked == ["", "It is my aunt's, always on."], "memory is not looked up for what was just said, before it is answered")
+            expect(all("Alex runs Acme Kettles." in a[2] and "A red kettle was bought." in a[2] for a in asked), "the therapist is not told who the person is, and what memory holds, with every message")
+            expect("named" not in t and "Acme Kettles" in dream_talk.whole(json.loads(ds._read(Dream.objects.get(uid="P" * 22).parts.get(kind="talk").body)))["named"], "what was looked up is forgotten, or the page is told")
             say(act={"do": "wrong", "turn": len(t["turns"]) - 1, "recall": 0, "wrong": True})
             say("No, that one is not mine.")
             expect("red kettle" not in asked[-1][2].split("What was said so far")[0], "a line that was said to be wrong is told to the therapist again")
@@ -452,7 +462,7 @@ def a_dream_talk_says_only_what_it_can_show() -> None:
             expect(all(x["uid"] != "Q" * 22 for x in dream_sessions.kept(me)["notes"]) and any(x["uid"] == "Q" * 22 for x in dream_sessions.kept(me, "p")["notes"]),
                    "what a talk with earlier therapy left is shown with the lock shut, or never")
             ds.lock(me, "P" * 22)
-            expect("aunt" not in json.dumps(dream_sessions.known(me, "", "Q" * 22, {"words": "x"}, {"turns": []})), "a locked dream's talk is told in another")
+            expect("aunt" not in json.dumps(asyncio.run(dream_sessions.known(me, "", "Q" * 22, {"words": "x"}, {"turns": []}))), "a locked dream's talk is told in another")
             expect(_refused(lambda: asyncio.run(ds.ask(me, "", "P" * 22, {}, {}, None, None)), dj.Locked), "a locked dream is talked about without opening it")
             expect("seek" in asyncio.run(ds.ask(me, "p", "P" * 22, {"date": "2026-12-30", "words": "A kettle."}, {}, None, None))["themes"][0]
                    and dj.SEALED.fullmatch(Dream.objects.get(uid="P" * 22).parts.get(kind="talk").body), "a locked dream's talk is kept readable")

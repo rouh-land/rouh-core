@@ -57,6 +57,8 @@ PURPOSES = {
     "dream_look": "Dream pictures",
     "dream_talk": "Exploring a dream",
     "dream_plan": "Planning a talk about a dream",
+    "dream_recall": "What to look up for a talk about a dream",
+    "dream_person": "Who you are, for your therapist",
     "dream_reading": "Bringing a talk about a dream together",
     "notion_read": "Import from Notion",
     "chat_title": "Chat titles",

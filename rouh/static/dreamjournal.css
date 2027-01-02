@@ -48,6 +48,7 @@ h1:focus { outline: none; }
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 22px;
   background: rgba(13, 11, 32, .62); color: var(--text); font-size: 17px; font-weight: 600; white-space: nowrap; transition: background .2s;
 }
+.quiet.to-talk { padding: 0 18px; background: var(--cloth-2); }
 .quiet.round { width: 44px; padding: 0; justify-content: center; }
 .dots .ico { stroke-width: 3.4; }
 .menu {
@@ -291,33 +292,39 @@ h1.spoken, .t.spoken { font-family: var(--story); font-weight: 600; letter-spaci
 .title-in::placeholder { line-height: inherit; }
 
 /* ---- exploring: two chairs and a lamp ---- */
-.talk { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; padding: 0 var(--g); display: flex; flex-direction: column; }
-.chairs.pic { aspect-ratio: auto; height: 290px; flex: none; }
-.chairs img { object-position: 50% 62%; }
-.page[data-view="explore"] .top { position: sticky; padding-bottom: 10px; margin-bottom: -64px; }
+/* The page is as tall as what is left to see, always: the talk scrolls in one place, and the answer stands under it. So the
+   keyboard only makes the talk shorter, and nothing on it changes its place or its size. */
+.page[data-view="explore"] { position: fixed; top: var(--off, 0px); left: 0; right: 0; height: var(--seen, 100vh); min-height: 0; }
+.page[data-view="explore"] main, .session, .talk { min-height: 0; }
+.page[data-view="explore"] .session { display: flex; flex-direction: column; flex: 1; position: relative; }
+.talk { flex: 1; display: flex; flex-direction: column; }
+.reel { flex: 1; min-height: 0; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; padding: 0 var(--g); }
 .page[data-view="explore"] .top .quiet { background: var(--cloth-2); }
 /* Once the chairs are gone from sight, what is said fades out under the way back. */
-.page[data-view="explore"] .top::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -22px; background: linear-gradient(var(--ground) 72%, rgba(21, 18, 47, 0)); opacity: 0; transition: opacity .2s; pointer-events: none; }
+.page[data-view="explore"] .top::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -32px; background: linear-gradient(var(--ground) 62%, rgba(21, 18, 47, 0)); opacity: 0; transition: opacity .2s; pointer-events: none; }
 .page.past[data-view="explore"] .top::before { opacity: 1; }
 .about { margin: 4px 0 26px; }
 .about h1 { font-size: 24px; line-height: 1.1; letter-spacing: .045em; }
 .about .small { margin-top: 8px; }
-.said { flex: 1; display: flex; flex-direction: column; gap: 22px; padding-bottom: 36px; }
+.said, .turn { display: flex; flex-direction: column; gap: 26px; }
+.turn { gap: 12px; }
 .said p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.said p.q { color: var(--dim); font-size: 20px; line-height: 1.45; }
-.said p.q.now { color: var(--text); font-size: 27px; line-height: 1.32; text-wrap: pretty; }
-.a { align-self: flex-end; max-width: 86%; padding: 12px 20px 13px; border-radius: 26px 24px 8px 28px; background: var(--leaf); font-size: 20px; line-height: 1.42; }
+/* A question looks the same as it comes, when it was answered, and a week later. */
+.said .leads { font-size: 19px; line-height: 1.45; text-wrap: pretty; }
+.said .q { font-size: 24px; line-height: 1.34; text-wrap: pretty; }
+.turn.me { align-items: flex-end; }
+.a { max-width: 86%; padding: 12px 20px 13px; border-radius: 26px 24px 8px 28px; background: var(--leaf); font-size: 20px; line-height: 1.42; }
+.reel > .wrong { margin: 20px 0 0; } .reel > .second { margin-top: 12px; }
 .said .concl { margin: 4px 0; border-radius: 28px 24px 0 0; }
 .said .concl h2 { font-size: 27px; }
 .said .concl p { margin-top: 14px; }
-.said > * { scroll-margin: 90px 0 150px; }
 .thinking { display: flex; gap: 9px; height: 36px; align-items: center; }
 .thinking i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--amber-2); opacity: .45; }
 .help { padding: 8px 22px; border-radius: 28px 24px 30px 24px; background: var(--cloth); }
 .help a { display: flex; align-items: center; gap: 16px; min-height: 64px; color: var(--text); text-decoration: none; }
 .help b { font-size: 25px; color: var(--amber-2); min-width: 64px; white-space: nowrap; }
 .help a:has(.site) { flex-wrap: wrap; row-gap: 0; padding: 10px 0; } .help .site + span { flex: 1 1 100%; }
-.ans { position: sticky; bottom: 0; display: flex; align-items: flex-end; gap: 10px; padding: 12px 0 20px; background: var(--ground); }
+.ans { position: relative; flex: none; display: flex; align-items: flex-end; gap: 10px; padding: 12px var(--g) 20px; background: var(--ground); }
 .ans::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 36px; background: linear-gradient(rgba(21, 18, 47, 0), var(--ground)); pointer-events: none; }
 .ans.tall { flex-wrap: wrap; justify-content: flex-end; }
 .ans.tall .answer { flex: 1 0 100%; }
@@ -326,8 +333,6 @@ h1.spoken, .t.spoken { font-family: var(--story); font-weight: 600; letter-spaci
 .round-b .ico { width: 25px; height: 25px; }
 .round-b.go:enabled { background: var(--amber); color: var(--ink); }
 .round-b.on { background: var(--paper); color: var(--paper-ink); }
-
-.talk > .second { align-self: flex-start; margin: 14px 0 34px; }
 
 /* ---- settings ---- */
 .set { display: flex; flex-direction: column; gap: 46px; padding-top: 6px; padding-bottom: 48px; max-width: 1180px; }
@@ -436,7 +441,6 @@ h1.spoken, .t.spoken { font-family: var(--story); font-weight: 600; letter-spaci
   .told-to h1 { font-size: clamp(34px, 4.6vw, 48px); }
   .about h1 { font-size: 32px; }
   .set { gap: 64px; } .set > h1 { font-size: clamp(38px, 5vw, 60px); } .set .part { max-width: 700px; } .set h2 { font-size: clamp(25px, 3vw, 32px); }
-  .chairs.pic { height: 330px; }
 }
 /* A narrow window with no chat beside it: the round menu button is over the left edge, so no words stand under it. */
 @media (min-width: 700px) and (max-width: 760px) { .page:not(.beside) { --g: 96px; } }
@@ -469,19 +473,15 @@ h1.spoken, .t.spoken { font-family: var(--story); font-weight: 600; letter-spaci
   .write .foot { margin: auto calc(-1 * var(--g)) 0; }
   main:not(:has(.foot, .ans))::after { content: ""; position: sticky; z-index: 3; bottom: 0; flex: none; height: 110px; margin-top: -26px; background: linear-gradient(transparent, var(--ground) 26px); pointer-events: none; }
   .page.typing .foot { padding-top: 10px; padding-bottom: 10px; min-height: 0; } .page.keys .foot { padding-left: var(--g); min-height: 0; }
-  .talk { padding-bottom: 0; }
-  .said > * { scroll-margin: 76px 0 230px; }
-  .ans { padding: 12px 0 13px calc(var(--orb) - var(--g)); }
-  .page.typing .ans { padding-bottom: 3px; } .page.typing.keys .ans { padding-bottom: 0; } .page.keys .ans { padding-left: 0; } .page.typing .about, .page.typing .chairs { display: none; }
-  .said p.q.now:has(+ .help) { font-size: 19px; line-height: 1.42; } .help { padding: 4px 20px; } .help a { flex-direction: row-reverse; justify-content: space-between; min-height: 52px; font-size: 17px; line-height: 1.3; } .help b { font-size: 22px; min-width: 0; } .help b.site { font-size: 17px; } .help a:has(.site) { flex-wrap: nowrap; } .help .site + span { flex: 1 1 0; } .help span { flex: 1 1 0; min-width: 0; }
+  .ans { padding: 12px var(--g) 13px var(--orb); }
+  .page.keys .ans { padding: 8px var(--g) 10px; }
+  .help { padding: 4px 20px; } .help a { flex-direction: row-reverse; justify-content: space-between; min-height: 52px; font-size: 17px; line-height: 1.3; } .help b { font-size: 22px; min-width: 0; } .help b.site { font-size: 17px; } .help a:has(.site) { flex-wrap: nowrap; } .help .site + span { flex: 1 1 0; } .help span { flex: 1 1 0; min-width: 0; }
   .toast { left: 16px; right: 16px; bottom: 98px; transform: none; width: auto; max-width: none; }
 }
 @media (max-width: 759px) and (pointer: coarse) {
   /* The keyboard is up: the page is what is left to see, the box fills it and scrolls inside, Save under it. */
   .page.typing { position: fixed; top: var(--off); left: 0; right: 0; height: var(--seen); min-height: 0; }
   .page.typing main { min-height: 0; padding-bottom: 10px; }
-  /* The talk scrolls between the themes and the answer, and the answer stands on the keyboard. */
-  .page.typing .session, .page.typing .talk { min-height: 0; } .page.typing .said > * { scroll-margin: 12px 0; } .page.typing .said { flex: 1; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
   .page.typing .bedside, .page.typing .edit-land, .page.typing .pictures, .page.typing .write h1 { display: none; }
   .page.typing .write, .page.typing .edit { flex: 1; min-height: 0; }
   .page.typing .desk { min-height: 0; gap: 10px; padding-top: 62px; padding-bottom: 0; }
@@ -512,6 +512,8 @@ h1.spoken, .t.spoken { font-family: var(--story); font-weight: 600; letter-spaci
   @keyframes breathe { 50% { transform: scale(1.04); } }
   .pic.drawing img { animation: paint 4.5s ease-in-out infinite; }
   @keyframes paint { 50% { filter: brightness(1.08); } }
+  .turn.new { animation: come .45s ease-out both; }
+  @keyframes come { from { opacity: 0; } }
   .thinking i { animation: wait 1.4s ease-in-out infinite; }
   .thinking i:nth-of-type(2) { animation-delay: .18s; } .thinking i:nth-of-type(3) { animation-delay: .36s; }
   @keyframes wait { 40% { opacity: 1; transform: translateY(-4px); } }
@@ -533,9 +535,9 @@ h1.spoken, .t.spoken { font-family: var(--story); font-weight: 600; letter-spaci
 .who { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 16px; align-items: center; }
 .who b { font-size: 22px; }
 .chairs { position: relative; }
-.session > .pic.chairs { height: 196px; background: #0b1a30; }
+.session .pic.chairs { aspect-ratio: auto; height: 196px; width: calc(100% + 2 * var(--g)); max-width: none; margin: 0 calc(-1 * var(--g)); background: #0b1a30; }
 /* Lower than its frame, so that nobody's head is behind the header. */
-.session > .pic.chairs img { top: 46px; height: calc(100% - 46px); object-position: 76% 24%; -webkit-mask: linear-gradient(transparent, #000 34px); mask: linear-gradient(transparent, #000 34px); }
+.session .pic.chairs img { top: 46px; height: calc(100% - 46px); object-position: 76% 24%; -webkit-mask: linear-gradient(transparent, #000 34px); mask: linear-gradient(transparent, #000 34px); }
 .their-name { position: absolute; z-index: 2; right: var(--g); bottom: 50px; min-height: 44px; padding: 0 18px 1px; border-radius: 22px 20px 24px 19px; background: rgba(13, 11, 32, .72); font-size: 20px; font-weight: 700; }
 .st path { fill: var(--amber-2); stroke: #1a1230; stroke-width: 1; stroke-linejoin: round; }
 .st.ahead path, .st.bare path { fill: none; stroke: var(--hint); stroke-width: 1.6; }
@@ -565,14 +567,13 @@ h1.spoken, .t.spoken { font-family: var(--story); font-weight: 600; letter-spaci
 .sheet .add .field, .sheet .add .round-b, .sheet > .second { background: var(--cloth); }
 .sheet > .second { width: 100%; margin-top: 6px; flex: none; }
 .laid { padding-top: 6px; }
-.said p.q.now.long { font-size: 22px; line-height: 1.42; }
-.said .leads { font-size: 19px; line-height: 1.45; text-wrap: pretty; }
-.said .leads + .q.now { margin-top: -8px; }
-.said .speaks { margin-top: 8px; margin-bottom: -6px; } .said > .speaks:first-child { margin-top: 0; }
-.speaks .face { width: 52px; height: 52px; border-radius: 27px 24px 29px 22px; }
-.said .turn-to { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--amber-2); font-size: 18px; font-weight: 600; }
-.turn-to .one-star { width: 24px; height: 24px; }
-.recall { display: flex; flex-wrap: wrap; align-items: center; column-gap: 18px; margin-top: -8px; }
+.said .turn-to { margin-top: 10px; color: var(--amber-2); font-size: 18px; font-weight: 600; }
+.from-memory summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--dim); font-size: 16px; cursor: pointer; list-style: none; }
+.from-memory summary::-webkit-details-marker { display: none; }
+.from-memory summary::after { content: ""; width: 8px; height: 8px; margin-top: -4px; border: solid currentColor; border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); }
+.from-memory[open] summary::after { margin-top: 4px; transform: rotate(225deg); }
+.from-memory { margin-top: -8px; }
+.recall { display: flex; flex-wrap: wrap; align-items: center; column-gap: 18px; }
 .recall p { flex: 1 1 240px; }
 .recall.wrong-one p span { text-decoration: line-through; }
 .thinking .small { font-size: 18px; margin-left: 6px; }
@@ -654,16 +655,21 @@ h1.spoken, .t.spoken { font-family: var(--story); font-weight: 600; letter-spaci
 }
 .answer::placeholder { white-space: nowrap; }
 @media (min-width: 760px) {
-  .page[data-view] .session > .pic.chairs { height: 100vh; } .session > .pic.chairs img { top: 0; height: 100%; object-position: 82% 50%; -webkit-mask: none; mask: none; }
-  .session .turn-to .face, .session .only-name { display: none; } /* they sit beside it, drawn large */
+  /* The picture stands on the left and does not scroll: it is placed by the page, not by the talk it is in. */
+  .page[data-view] .session .pic.chairs { position: absolute; left: 0; top: 0; width: var(--pic); height: 100%; margin: 0;
+    -webkit-mask: linear-gradient(#000 0 0) 0 0 / calc(100% - 57px) 100% no-repeat, var(--run) 100% 0 / 58px 420px repeat-y;
+    mask: linear-gradient(#000 0 0) 0 0 / calc(100% - 57px) 100% no-repeat, var(--run) 100% 0 / 58px 420px repeat-y; }
+  .session .pic.chairs img { top: 0; height: 100%; object-position: 82% 50%; -webkit-mask: none; mask: none; }
+  .page[data-view="explore"] { --pic: 50%; --side: clamp(32px, 5vw, 84px); }
+  .page[data-view="explore"] .talk { margin-left: var(--pic); }
+  .reel, .ans { padding-left: var(--side); padding-right: max(var(--side), calc(100% - 740px)); }
+  .reel { padding-top: 92px; }
   .laid { padding-bottom: 8px; }
   .their-name { right: 90px; bottom: 34px; }
-  .page[data-view="explore"] .top { position: fixed; left: 0; right: 0; margin: 0; padding-left: var(--g); padding-right: var(--g); }
-  .page[data-view="explore"] .top::before { left: 50%; opacity: 1; }
-  .session > .talk { padding-top: 92px; padding-left: clamp(32px, 5vw, 84px); padding-right: clamp(32px, 5vw, 84px); max-width: 820px; margin: 0; min-height: 100vh; }
-  .page[data-view="explore"] .top .quiet { background: var(--cloth-2); }
+  .page[data-view="explore"] .top { padding-left: var(--g); padding-right: var(--g); }
+  .page[data-view="explore"] .top::before { left: var(--pic); opacity: 1; }
 }
-@media (min-width: 1000px) { .scene.session { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } .page[data-view="explore"] .top::before { left: 41.7%; } }
+@media (min-width: 1000px) { .page[data-view="explore"] { --pic: 41.7%; } }
 @media (max-width: 699px) {
   /* The title is what was just pressed: on a small screen the question and the first theme have its place. */
   .session .about h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }

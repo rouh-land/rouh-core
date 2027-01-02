@@ -3,7 +3,7 @@
 MUST
 1. Before the first word: the dream's page; the therapist reading it (half a minute).
 2. The first message with the themes under it, one left out, one brought back, one added.
-3. The middle: quiet earlier questions, where the theme changed, the newest large. The themes opened from the header.
+3. The middle: every question as it was when it came, and where the theme changed. The themes opened from the header.
 4. Something remembered, and said to be wrong.
 5. Ready, and the press that brings it together. The one or two minutes that takes.
 6. The reading, fresh; marked; with a sentence of one's own; written again with the first under it.

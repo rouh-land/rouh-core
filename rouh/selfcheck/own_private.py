@@ -23,7 +23,9 @@ def _least(schema) -> object:
 
 
 def private_therapy_is_met_by_nothing_ordinary() -> None:
+    import asyncio
     import json
+    import logging
     import re
     import time
     from types import SimpleNamespace
@@ -34,7 +36,7 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
 
     from rouh import db_read, encryption
     from rouh import dream_journal as dj
-    from rouh import dream_sessions
+    from rouh import dream_knows, dream_sessions, llm
     from rouh import dream_stories as ds
     from rouh import private_memory as pm
     from rouh import private_moving as mv
@@ -132,6 +134,30 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
                 recall.run(memory, f"What is the {RARE}, and what do I fear?", asker=datasets.me(memory))
             expect(shown, "neither the night nor the question showed a model anything, so this proves nothing")
             expect(not [x for x in shown if "father's silence" in x or "deadline is near" in x or "who the" in x], "a night of dreaming, or an answer, was shown therapy")
+            # A locked dream's talk looks ordinary memory up before every answer, and what was said leaves no trace there.
+            lines, heard = [], []
+
+            class Ear(logging.Handler):
+                def emit(self, record):
+                    lines.append(record.getMessage())
+
+            async def picks(use, **k):
+                heard.append((use, k["messages"]))
+                return SimpleNamespace(text=json.dumps({"people": ["Tom Example"], "topics": [f"{RARE} Boats", "boat"], "ask": [f"is the boat of Tom Example sold, or the {RARE}"]}), usage={}, model="check")
+
+            ear, root, was = Ear(), logging.getLogger(), logging.getLogger().level
+            held = traces()
+            root.addHandler(ear)
+            root.setLevel(logging.DEBUG)
+            try:
+                with mock.patch.object(llm, "ask", picks), mock.patch.object(llm, "refused", lambda got: False):
+                    told_, _ = asyncio.run(dream_knows.found(me, {"title": "", "words": f"The {RARE} sank."}, {"turns": [{"by": "me", "said": f"The {RARE} is Tom's boat."}]}))
+            finally:
+                root.removeHandler(ear)
+                root.setLevel(was)
+            expect([u for u, _ in heard] == ["dream_recall"] and f"The {RARE} is Tom's boat." in heard[0][1], "what was just said is not what memory is asked about")
+            expect(any("boat is sold" in x["what"] for x in told_), f"the therapist is not told what memory holds on it: {len(told_)}")
+            expect(traces() == held and not [x for x in lines if RARE in x], "looking something up for a therapist leaves its words in the database or a log")
             # A job's window on the database: not the rows, not how many, however it asks.
             for sql in ("SELECT count(*) FROM private_item", 'SELECT * FROM "private_item"', r'SELECT 1 FROM U&"priv\0061te_item"', "TABLE private_mark",
                         "EXPLAIN SELECT * FROM private_item", "WITH x AS (SELECT uid FROM public.dream_part p JOIN dream d ON d.id = p.dream_id) SELECT * FROM x",
@@ -168,7 +194,7 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
                 time.sleep(0.1)
             expect(not search.containing(memory["id"], [RARE]) and pm.find(me, "p", RARE), "putting one back cannot be undone")
             # The therapist is told it while it is open, and not a moment longer.
-            told = lambda: json.dumps(dream_sessions._remembered(me, "p", {"title": "", "words": RARE}, [RARE], set()))  # noqa: E731
+            told = lambda: json.dumps(dream_sessions._told(me, "p", "", {"title": "", "words": RARE}, {"turns": [], "look": [RARE]}, None)["earlier"])  # noqa: E731
             expect(RARE in told(), "the therapist is not told what is in the open section")
             pm.close(me)
             expect(raises(pm.Closed, lambda: pm.find(me, "p", RARE)) and RARE not in told(), "it is read after it was shut")

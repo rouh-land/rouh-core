@@ -3,8 +3,8 @@
 `dream_talk` knows how to lead a talk and keeps nothing. `therapist` is who leads it. This is what stands between them
 and the journal (`dream_stories.py`).
 
-**What the therapist knows** (`known`): a few lines of ordinary memory on what is in the dream (`private_memory.life`,
-where the question is written down nowhere), earlier therapy when its owner has opened it, the other open dreams, and
+**What the therapist knows** (`known`): who the person is, and what ordinary memory holds on what they just said, looked
+up before every answer (`dream_knows.py`, where nothing of it is written down), earlier therapy when its owner has opened it, the other open dreams, and
 what was found in earlier talks. What was said to be wrong about a line is never used again.
 
 **What a talk leaves behind** (`notes`) is not kept a second time: it is read from the talks themselves, in the words
@@ -23,12 +23,14 @@ import logging
 import secrets
 import time
 
-from . import dream_talk, therapist
+from . import dream_knows, dream_talk, therapist
 
 log = logging.getLogger("rouh.dream_sessions")
 
 #: The most of each thing the therapist is given: lines remembered, talks before this one, dreams beside it.
-LINES, TALKS, DREAMS = 14, 6, 12
+LINES, EARLIER_LINES, TALKS, DREAMS = 22, 8, 6, 12
+#: How long the plan of a talk waits for the first page on who the person is, in seconds. Later steps never wait for one.
+FIRST = 75
 #: How long one request waits for an answer before the page asks again, under what every proxy on the way allows.
 PATIENCE = 20
 HELD = 15 * 60
@@ -116,44 +118,62 @@ def _others(who, but: str) -> list[str]:
     return out
 
 
-def _remembered(who, proof: str, dream: dict, look: list[str], wrong: set[str]) -> list[dict]:
-    """Lines from memory on what is in the dream and on what the therapist wants to know of, each once."""
+def _earlier(who, proof: str, asked: list[str]) -> list[dict]:
+    """Lines from earlier therapy on the same things, while the journal is open."""
     from . import private_memory
 
+    out = []
+    for about in asked if proof else []:
+        try:
+            found = private_memory.find(who, proof, about, 4)
+        except (private_memory.Closed, private_memory.NoLock):
+            break
+        except Exception as exc:  # noqa: BLE001 - a talk goes on without it
+            log.warning("earlier therapy did not answer the therapist: %s", type(exc).__name__)
+            break
+        out += [{"what": f["what"] or f["title"], "when": f["when"] + EARLIER} for f in found if f["kind"] != "exploration"]   # those are `notes`
+    return out
+
+
+def _numbered(lines: list[dict], wrong: set[str], sign: str, most: int) -> list[dict]:
+    """Each line once, without what was said to be wrong, and as long as what is kept of it in the talk: so what is shown,
+    and said to be wrong, is this very line."""
     got: dict[str, dict] = {}
-    asked = [*look[-5:], f"{dream.get('title') or ''} {dream['words']}"[:900]]
-    for where in ("therapy", "life"):
-        for about in asked:
-            try:
-                if where == "life":
-                    found = private_memory.life(who, about, 4)
-                elif proof:
-                    found = [f for f in private_memory.find(who, proof, about, 4) if f["kind"] != "exploration"]   # those are `notes`
-                else:
-                    found = []
-            except (private_memory.Closed, private_memory.NoLock):
-                break
-            except Exception as exc:  # noqa: BLE001 - a talk goes on without it
-                log.warning("memory did not answer the therapist: %s", type(exc).__name__)
-                break
-            for f in found:
-                # As long as what is kept of it in the talk, so that what is shown, and said to be wrong, is this very line.
-                what = _line(f["what"] or f["title"], 400)
-                if what and what not in wrong and what not in got:
-                    got[what] = {"what": what, "when": _line(f["when"] + (EARLIER if where == "therapy" else ""), 40)}
-    return [{"id": f"m{n}", **m} for n, m in enumerate(list(got.values())[:LINES], start=1)]
+    for m in lines:
+        what = _line(m["what"], 400)
+        if what and what not in wrong:
+            got.setdefault(what, {**m, "what": what, "when": _line(m.get("when"), 40)})
+    return [{"id": f"{sign}{n}", **m} for n, m in enumerate(list(got.values())[:most], start=1)]
 
 
-def known(who, proof: str, uid: str, dream: dict, talk: dict, locked: list | None = None) -> dict:
-    """What the therapist is given to know for this step. `locked`: the talks about other locked dreams, from the device."""
+def wrong_lines(talks) -> set[str]:
+    return {r["what"] for t in talks for x in t["turns"] for r in x.get("recalls") or [] if r.get("wrong")}
+
+
+def _told(who, proof: str, uid: str, dream: dict, talk: dict, locked: list | None) -> dict:
+    """What earlier talks, other dreams and earlier therapy say."""
     mine = _open_talks(who, proof, uid)
-    wrong = {r["what"] for _, _, t in [(0, 0, talk), *mine] for x in t["turns"] for r in x.get("recalls") or [] if r.get("wrong")}
     told = [(str(x.get("date") or "")[:10], x.get("title"), dream_talk.whole(x.get("talk"))) for x in (locked or [])[:TALKS] if isinstance(x, dict)]
     told += [(w["date"], w.get("title"), t) for _, w, t in mine]
-    lines = [s for s in (_session(*x) for x in told) if s][:TALKS]
-    lent = _remembered(who, proof, dream, talk.get("look") or [], wrong)
-    private = any(m["when"].endswith(EARLIER) for m in lent) or any(t.get("private") for _, _, t in mine)
-    return {"lines": lent, "private": private, "sessions": lines, "dreams": _others(who, uid)}
+    last = next((t["said"][:900] for t in reversed(talk["turns"]) if t["by"] == "me"), "")
+    asked = [x for x in (last, *(talk.get("look") or [])[-4:], f"{dream.get('title') or ''} {dream['words']}"[:900]) if x]
+    earlier = _earlier(who, proof, asked)
+    return {"earlier": earlier[:EARLIER_LINES], "private": bool(earlier) or any(t.get("private") for _, _, t in mine), "wrong": wrong_lines([talk, *(t for _, _, t in mine)]),
+            "sessions": [s for s in (_session(*x) for x in told) if s][:TALKS], "dreams": _others(who, uid)}
+
+
+async def known(who, proof: str, uid: str, dream: dict, talk: dict, locked: list | None = None) -> dict:
+    """What the therapist is given to know for this step: who the person is, and what memory holds on what was just said.
+    `locked`: the talks about other locked dreams, from the device. What was looked up by name is kept with the talk, so
+    that the next message still knows what it is about."""
+    it, (lines, names), person = await asyncio.gather(
+        asyncio.to_thread(_told, who, proof, uid, dream, talk, locked), dream_knows.found(who, dream, talk),
+        dream_knows.portrait(who, wait=0 if talk.get("themes") else FIRST))
+    if names:
+        talk["named"] = list(dict.fromkeys([*names, *(talk.get("named") or [])]))[:12]
+    wrong = it.pop("wrong")
+    return {**it, "person": _numbered(person, wrong, "p", dream_knows.PORTRAIT),
+            "lines": _numbered([*it.pop("earlier"), *lines], wrong, "m", LINES)}
 
 
 # ---- one step ----
@@ -168,7 +188,7 @@ async def step(who, proof: str, uid: str, dream: dict, talk: dict, *, said: bool
     who_ = await asyncio.to_thread(therapist.ready, who)
     if said and not who_["met"]:
         await asyncio.to_thread(therapist.met, who)
-    it = await asyncio.to_thread(known, who, proof, uid, dream, talk, locked)
+    it = await known(who, proof, uid, dream, talk, locked)
     if it["private"]:
         talk["private"] = True   # from now on its words may hold earlier therapy, so it is read only with the lock open
     if not planned:
@@ -241,7 +261,7 @@ def forget(who, uid: str) -> dict:
 
 def page(talk: dict) -> dict:
     """An open dream's talk as its page gets it: without what the therapist means to find out."""
-    out = {k: v for k, v in talk.items() if k != "look"}
+    out = {k: v for k, v in talk.items() if k not in ("look", "named")}
     if "themes" in out:
         out["themes"] = [{k: v for k, v in t.items() if k != "seek"} for t in out["themes"]]
     return out

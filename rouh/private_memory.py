@@ -7,7 +7,7 @@ notes, and his earlier therapy material. Another one would be a name more in `SE
 
 **One way only.** Nothing of it is in the `synapse` schema, where every search, look-up, tool, brief, nightly dream,
 copy and export reads, so none of them can meet it: there is no rule to forget. The therapist reads ordinary memory
-(`life`), and nothing of what it asked is written down there.
+(`rouh/dream_knows.py`), and nothing of what it asked is written down there.
 
 **Who can read it.** A section has a key pair of its own. Everything is sealed with the public half, so a note is
 kept with the journal shut. The private half is sealed for the lock of the dream journal (`rouh/dream_journal.py`):
@@ -30,7 +30,6 @@ Nothing here logs, traces or counts aloud.
 from __future__ import annotations
 
 import base64
-import hashlib
 import hmac
 import json
 import logging
@@ -613,32 +612,6 @@ def _one(who, proof: str, uid: str, section: str):
     if t is None:
         raise Gone("That is not here any more.")
     return row, here, t
-
-
-def life(who, about: str, most: int = 8) -> list[dict]:
-    """What ordinary memory knows of something, for the therapist. The question is written down nowhere: no record of
-    it as a question, no trace, and nothing of it in the model log."""
-    from . import llmlog
-    from .synapse import datasets, search, vectors
-
-    ds = _memory(who)
-    about = " ".join(str(about or "").split())[:1000]
-    if ds is None or not about:
-        return []
-    with llmlog.about(private=True, source="private"):
-        v = vectors.query(ds, about, owner=datasets.owner_of(ds))
-    got = search.hybrid(ds["id"], about, v["vec"], asker=datasets.me(ds), settings=datasets.settings(ds), model=v["model"])
-    ids = [str(r["item_id"]) for r in got["items"]][:max(1, min(30, int(most)))]
-    items = search.items_by_id(ds["id"], ids)
-    out = []
-    for i in ids:
-        r = items.get(i)
-        if r is None or r.get("deleted_at") is not None:
-            continue
-        x = r.get("xray") or {}
-        gist = " ".join([x.get("gist") or "", *(c.get("c") or "" for c in (x.get("claims") or [])[:6])]).strip()
-        out.append({"kind": r["kind"], "title": r["title"], "what": (gist or r["body"] or "")[:GIVEN], "when": str(r.get("said_at") or "")[:10]})
-    return out
 
 
 # ---- what its owner sees of it, in the journal ----

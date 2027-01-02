@@ -2622,7 +2622,10 @@ A chat reaches dreams only by `synapse_find` with `dreams: true`, and is given t
 Every claim of a reading quotes what it rests on, and code looks each quote up (`held`): a claim nobody's words support is never shown, and something remembered that was not laid before the person in the talk supports nothing.
 A reading comes only when the therapist said it is ready, or when it is asked for; earlier ones stay, with what was said to fit.
 `rouh/therapist.py` is who leads it: one person for each account, a row of `therapists`, with the same base as a tester of Trials (`models/made_up.py`) and a table of its own, so nobody can pick a therapist as a tester and no trial reads therapy.
-`rouh/dream_sessions.py` is what the therapist is given to know, what a talk leaves for the next one, and the waiting: a step is worked out in the core whether or not somebody waits, and a page asks `later` for it.
+`rouh/dream_knows.py` is how the therapist knows the person: who ‹he› is (work, people, what is going on, how ‹he› is), written once a day from ordinary memory and sealed beside the therapist, and what memory holds on what was just said, looked up before every answer.
+‹owner›, 2 January 2027: "she should have been able to use the synapse at every message just the way you do." Until then memory was asked about the dream's words only, so a name ‹he› had just said was never looked up.
+It reads one way: nothing of the question is written down, in a trace, a log or a saved query, and a lookup that is slow or fails leaves the answer to come without it.
+`rouh/dream_sessions.py` is what else the therapist is given to know, what a talk leaves for the next one, and the waiting: a step is worked out in the core whether or not somebody waits, and a page asks `later` for it.
 What an earlier talk found is read from the talk itself each time, never copied, so it goes when its dream is locked or deleted; a locked dream's is only ever in the owner's device.
 Nothing in it says that something happened which nobody told, names an illness, or flatters, and danger to somebody stops the dream at once (`BOUNDS`, `HELP`): whoever the person makes of their therapist, that is told last and holds.
 
@@ -2633,7 +2636,7 @@ Nothing in it says that something happened which nobody told, names an illness, 
 Nothing of a section is in the `synapse` schema, so what reads memory needs no rule to leave it out, and a new reader of memory cannot forget one.
 Everything in it is sealed with its own key pair, whose private half only the dream journal's lock opens; the owner's device hands it over while the journal is open, and it is then in the core's memory alone.
 Reading asks for the journal's proof every time. Saving asks for nothing, so a note is kept with the journal shut.
-The therapist's whole interface is `save`, `exploration`, `find`, `threads`, `settle` and `life`; `life` reads ordinary memory and writes the question down nowhere.
+The therapist's whole interface is `save`, `exploration`, `find`, `threads` and `settle`; ordinary memory is read by `rouh/dream_knows.py`, which writes the question down nowhere.
 What moved stays out by its kept key, and a whole chat's messages by a keyed hash that `ingest.store` asks for (`private_moving.kept_out`).
 A job's `database_read` and the sizes of tables say nothing of these tables or of the journal's, not even how many rows they have (`db_read.PRIVATE`).
 A talk about a dream that is not locked is kept under Rouh's own key, so that it works with no lock; once the therapist was given earlier therapy for it (`private` in the talk), it is read, gone on with and learned from only with the journal open.
