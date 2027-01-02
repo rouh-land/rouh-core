@@ -4,12 +4,12 @@
   "stopped": "",
   "said": "",
   "reached": "Rouh's own check (rouh doctor)",
-  "install_seconds": 138,
-  "reply_seconds": 204,
-  "reply": "348",
+  "install_seconds": 144,
+  "reply_seconds": 201,
+  "reply": "372",
   "enter_pressed": 1,
-  "cost_usd": 0.069898,
-  "month_usd": 0.483061,
+  "cost_usd": 0.068609,
+  "month_usd": 0.55167,
   "model_calls": [
     {
       "purpose": "key_check_anthropic",
@@ -48,15 +48,6 @@
       "usd": 0.001218
     },
     {
-      "purpose": "brief_world",
-      "model": "claude-haiku-4-5",
-      "status": "ok",
-      "http_status": 200,
-      "read": 1507,
-      "wrote": 20,
-      "usd": 0.001607
-    },
-    {
       "purpose": "synapse_embed_passages",
       "model": "voyage-4-nano",
       "status": "ok",
@@ -80,58 +71,40 @@
       "status": "ok",
       "http_status": 200,
       "read": 4043,
-      "wrote": 488,
-      "usd": 0.006483
-    },
-    {
-      "purpose": "synapse_embed_xray",
-      "model": "voyage-4-nano",
-      "status": "ok",
-      "http_status": 200,
-      "read": 62,
-      "wrote": 0,
-      "usd": 0
-    },
-    {
-      "purpose": "synapse_embed_passages",
-      "model": "voyage-4-nano",
-      "status": "ok",
-      "http_status": 200,
-      "read": 11,
-      "wrote": 0,
-      "usd": 0
+      "wrote": 539,
+      "usd": 0.006738
     },
     {
       "purpose": "synapse_map_areas",
       "model": "claude-haiku-4-5",
       "status": "ok",
       "http_status": 200,
-      "read": 331,
-      "wrote": 23,
-      "usd": 0.000446
+      "read": 327,
+      "wrote": 26,
+      "usd": 0.000457
     },
     {
       "purpose": "chat, by Claude Code",
       "model": "claude-haiku-4-5-20251001",
       "status": "ok",
       "http_status": 200,
-      "read": 47649,
+      "read": 47691,
       "wrote": 60,
-      "usd": 0.05985875
+      "usd": 0.05991125
     }
   ],
   "broken_on_purpose": "",
-  "seconds": 235,
+  "seconds": 229,
   "steps": [
     {
       "name": "Start the installer",
       "ok": true,
-      "seconds": 2
+      "seconds": 1
     },
     {
       "name": "Check the server",
       "ok": true,
-      "seconds": 1
+      "seconds": 2
     },
     {
       "name": "Install what is missing",
@@ -141,12 +114,12 @@
     {
       "name": "Check the signatures",
       "ok": true,
-      "seconds": 1
+      "seconds": 2
     },
     {
       "name": "Install Docker",
       "ok": true,
-      "seconds": 24
+      "seconds": 28
     },
     {
       "name": "Get the updater",
@@ -161,12 +134,12 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 100
+      "seconds": 103
     },
     {
       "name": "Setup opens",
       "ok": true,
-      "seconds": 6
+      "seconds": 5
     },
     {
       "name": "Setup, first question",
@@ -181,17 +154,17 @@
     {
       "name": "The first page, in a browser",
       "ok": true,
-      "seconds": 5
+      "seconds": 15
     },
     {
       "name": "Your details are taken",
       "ok": true,
-      "seconds": 5
+      "seconds": 4
     },
     {
       "name": "The emailed code",
       "ok": true,
-      "seconds": 11
+      "seconds": 10
     },
     {
       "name": "The account and the birth",
@@ -216,23 +189,23 @@
     {
       "name": "The first AI reply",
       "ok": true,
-      "seconds": 38
+      "seconds": 19
     },
     {
       "name": "Rouh's own check (rouh doctor)",
       "ok": true,
-      "seconds": 10
+      "seconds": 6
     }
   ],
   "stops_at": "one AI reply in the chat: no plan for the agents, no phone, no second day",
   "installer": "rouh.land's own install.sh",
   "base": "1.0.33",
   "release": "20261231175151",
-  "commit": "6e24798f5b",
+  "commit": "968b4d4088",
   "v": 1,
   "result": "success",
-  "why": "Rouh 1.53.1 came out",
-  "at": "2027-01-02T08:34:35Z",
+  "why": "Rouh 1.56.0 came out",
+  "at": "2027-01-02T16:00:23Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/53271738436"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/53319416296"
 }
