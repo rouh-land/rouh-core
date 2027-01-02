@@ -143,7 +143,7 @@ def on(name: str, org_id: str | None = None) -> bool:
 #: Switches that are off until a person turns them on, whatever Rouh itself wrote: Petar, 22 December 2026, of
 #: the line under a chat's earlier messages: "Remove the 'everything above is from earlier' line. If that's a
 #: gene toggle it off without deleting."
-OFF_UNTIL_CHOSEN = frozenset({"earlier_when"})
+OFF_UNTIL_CHOSEN = frozenset({"earlier_when", "midnight_yellow"})
 #: How `changed_by` begins when Rouh, and no person, wrote a switch.
 ROUHS_OWN = ("night ", "registered", "Mutations: on by default", "on by itself", "off by itself", "on again:")
 
@@ -204,6 +204,8 @@ CREATOR_OWN = {"orb_cornfield": "The open orb's music as Cornfield Chase, Hans Z
                "active_clear": "Active in its clearer look: a bar for every job under its picture, and room for the name",
                # The owner, 1 January 2027 (task 259): theirs first, other people's once they have used it.
                "midnight_look": "Rouh at midnight: the midnight blue look on every general screen (off is the black one)",
+               # The owner asked about it on 2 January 2027 and has not said yes: off until they turn it on (`OFF_UNTIL_CHOSEN`).
+               "midnight_yellow": "The Chats button in yellow, as the main button, while Chats is not the screen you are on",
                # The owner, 2 January 2027: the method has met few real Notions and still misses private pages, so it is theirs
                # until they say otherwise. Then this line goes, and every Rouh has it (`rouh/notion_read.py`).
                "notion_understands": "Import from Notion finds out what your Notion is, thing by thing, for you to check"}

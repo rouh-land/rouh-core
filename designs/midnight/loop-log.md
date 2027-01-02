@@ -24,3 +24,7 @@ The 17 words, labels and buttons stay: see above.
 ## Darker, 2 January 2027
 
 ‹owner›, on a phone: "I would make it slightly darker night. I feel more comfortable reading stuff on the top". The foot of the screen was three to five times as light as its top, so the top became the measure: sky, hills, message box, side strip and bar came down to it, and every other dark blue a step with them. The hills are now told apart by their ridges. The message box stands out more than before, because what is behind it came down further than it did. Words, buttons' light blue, amber and every position are unchanged. A subtraction round then asked for the hills' lines behind words to go; they stayed, a step fainter.
+
+## Chats in yellow, asked and not decided, 2 January 2027
+
+‹owner›: "the important buttons maybe need to be yellow? As primary buttons? Just asking", and then "For example - the chats button in the menu. This is the most important button." Built behind its own switch, `midnight_yellow`, off until they turn it on: yellow while another screen is open, the light blue of what is open on Chats. What waits stays a thin bar, an outline or a small mark in amber, never a filled button. The phone's bottom bar was drawn in yellow too and left blue: two filled buttons side by side hide which side is open.

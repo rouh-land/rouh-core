@@ -16,6 +16,9 @@ from functools import lru_cache
 from pathlib import Path
 
 NAME = "midnight_look"
+#: Chats, the main button, in yellow. Only asked about by the owner (2 January 2027: "For example - the chats button in the
+#: menu. This is the most important button."), so it is off until they turn it on.
+YELLOW = "midnight_yellow"
 _STATIC = Path(__file__).resolve().parent / "static"
 
 
@@ -46,6 +49,22 @@ def _on(request) -> bool:
             return False
         switches.register(NAME, switches.CREATOR_OWN[NAME], org_id=org)
         return switches.on_for(NAME, me)
+    except Exception:  # noqa: BLE001 - a look is never worth a broken page
+        return False
+
+
+def yellow(request) -> bool:
+    """Whether the main button, Chats, is yellow on this page: at midnight only, and only once a person turned it on."""
+    if not on(request):
+        return False
+    try:
+        from . import switches
+        from .web.common import who
+
+        me = who(request)
+        org = getattr(me, "org_id", None) or None
+        switches.register(YELLOW, switches.CREATOR_OWN[YELLOW], org_id=org, on=False, why="off by itself: only asked about")
+        return switches.on_for(YELLOW, me)
     except Exception:  # noqa: BLE001 - a look is never worth a broken page
         return False
 

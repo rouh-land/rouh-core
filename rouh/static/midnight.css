@@ -75,6 +75,14 @@ h1, h2, .run-heading h3 { font-family: var(--display); letter-spacing: -.02em; }
 :root[data-active-look="clear"] .sb-tab[aria-selected="true"] { background: #eef1fb; }
 :root[data-active-look="clear"] .sb-tab[aria-selected="true"], :root[data-active-look="clear"] .sb-tab[aria-selected="true"] .sb-tab-glyph { color: #0f1945; }
 #generalRow.sb-do, #feedbackBtn.sb-do { background: #222e6f; color: var(--text); }
+/* The main button, Chats, in yellow: only where its own switch is on (`midnight_yellow`, off until the owner says yes). A whole
+   filled button with its word is what they press to go there; what waits for them keeps its thin bar, its words and its red
+   number. On Chats it is the light blue of what is open, as everywhere. */
+:root[data-main="yellow"]:not(.chats-list) #generalRow.sb-do { background: #ffd04a; color: #1d1402; font-weight: 700; }
+:root[data-main="yellow"]:not(.chats-list) #generalRow.sb-do:hover { background: #ffdb73; }
+:root[data-main="yellow"].chats-list #generalRow.sb-do { background: var(--accent); color: var(--accent-ink); }
+:root[data-main="yellow"] #generalRow.sb-do .sb-row-name { color: inherit; }
+:root[data-main="yellow"] #generalRow .sb-row-dot { box-shadow: 0 0 0 2px #1d1402; }
 #sbAvatar { background: var(--accent); color: var(--accent-ink); }
 .sb-scrim { background: rgb(4 8 30 / .6); }
 .orb-menu-close { background: #222e6f; border-color: transparent; }

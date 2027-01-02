@@ -1944,6 +1944,7 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "ACTIVE_CLEAR": _active_clear(request),
         # The midnight look of every general screen, on the Creator Rouh first (`rouh/midnight.py`).
         "MIDNIGHT": midnight.on(request),
+        "MAIN_YELLOW": midnight.yellow(request),
         # When the chats have no AI service at all, the standard chat says so in plain words, with
         # one button to set it up and what it costs (`providerkeys.chat_setup`, review 51).
         "CHATS_NEED_KEY": _chats_need_key(request),
