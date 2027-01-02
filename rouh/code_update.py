@@ -1561,6 +1561,10 @@ def note(last: dict) -> str:
                 if len(purposes) > 5:
                     text += f"; and {len(purposes) - 5} more"
                 text += "."
+        own = last.get("aside") or []
+        if own:
+            text += (" Set aside for now, because it and the release change the same places: " + "; ".join(f"“{p}”" for p in own[:5])
+                     + ". Nothing it kept is lost, and Rouh puts it back by itself.")
         stop = last.get("stopped_at") or {}
         if stop:
             others = max(0, len(last["waiting"]) - 1)
@@ -1601,6 +1605,16 @@ def wire(say) -> None:
     _say = say
 
 
+async def _say_in_updates(text: str) -> None:
+    """One line in the standing chat for Rouh's own updates: it was General until 17 December 2026."""
+    from . import conversations
+
+    if _say is not None:
+        with contextlib.suppress(Exception):
+            chat = await asyncio.to_thread(conversations.standing, "updates", "\N{CLOCKWISE DOWNWARDS AND UPWARDS OPEN CIRCLE ARROWS} Rouh updates")
+            await _say(chat, text)
+
+
 async def tell() -> None:
     """Say the last update's outcome in General once, and as a notice when it did not happen."""
     s = state()
@@ -1612,7 +1626,7 @@ async def tell() -> None:
         # The walk ended inside a run: the run says how it went (update_done), and the note follows
         # it once, with its link; a run that never says is written down by check_run.
         return
-    from . import conversations, notices, rescuepage
+    from . import notices, rescuepage
 
     if last.get("ok"):
         # Done means that a browser opened the screen on it, not that the server answers (Petar, 26 December
@@ -1636,11 +1650,7 @@ async def tell() -> None:
             text = f"{text} {await asyncio.to_thread(update_report.owner_line)}".rstrip()
     if last.get("run"):
         text += f" [The update's run, step by step]({run_url(last['run'])})."
-    if _say is not None:
-        with contextlib.suppress(Exception):
-            # Said in the standing chat for Rouh's own updates: it was General until 17 December 2026.
-            chat = await asyncio.to_thread(conversations.standing, "updates", "\N{CLOCKWISE DOWNWARDS AND UPWARDS OPEN CIRCLE ARROWS} Rouh updates")
-            await _say(chat, text)
+    await _say_in_updates(text)
     if not last.get("ok") and not last.get("noticed"):
         with contextlib.suppress(Exception):
             await notices.notify(title="Rouh did not update itself", body=text[:900],
@@ -1805,6 +1815,10 @@ async def _ride_once() -> str:
         with contextlib.suppress(guardface.Refused, guardface.Unavailable, Refused):
             back = await asyncio.to_thread(code_evolution.put_back_own)
             if back:
+                return back
+            back = await asyncio.to_thread(code_evolution.give_back)
+            if back:
+                await _say_in_updates(back)
                 return back
     continuation = s.get("continue_update")
     retry = s.get("retry_release") if time.time() >= float(s.get("retry_at") or 0) else None

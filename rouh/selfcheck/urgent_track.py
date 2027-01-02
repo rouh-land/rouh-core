@@ -144,25 +144,37 @@ class Rouh:
 
     def update(self, commit: str) -> dict:
         """The walk to a release, started again after each undo point as the real one is; the ledger after it."""
-        from rouh import code_evolution as ev
         from rouh import code_update as u
-        from rouh import guardface
 
         def no_model(*_a, **_k):
             raise u.Refused("no model in this check")
 
-        kept = {k: os.environ.get(k) for k in ("ROUH_APP_DIR", "ROUH_CODE_UPDATE_DIR", "ROUH_CODE_MASTER")}
-        real = {(o, k): getattr(o, k) for o, k in ((guardface, "ask"), (ev, "_newer"), (ev, "fit"), (ev, "model_pick"), (u, "_backup"))}
-        start, end = list(ev._START), list(ev._END)
-        os.environ.update(ROUH_APP_DIR=str(self.code), ROUH_CODE_UPDATE_DIR=str(self.folder), ROUH_CODE_MASTER=str(self.w.main))
-        guardface.ask, ev._newer, ev.fit, ev.model_pick, u._backup = self.ask, lambda *_: None, no_model, lambda *_a, **_k: None, lambda *_a: {}
-        try:
+        with self.running(fit=no_model) as ev:
             for _ in range(5):
                 was = len(self.taken)
                 ev.advance({"commit": commit, "released_at": "", "notes": []}, "the check", self.folder / "work")
                 if len(self.taken) == was:
                     return ev.ledger()
             raise AssertionError("the update went round in a circle")
+
+    @contextlib.contextmanager
+    def running(self, **stand_ins):
+        """The real update step over this Rouh, with what it asks of a model stood in for (`fit`, `adapt`)."""
+        from rouh import code_evolution as ev
+        from rouh import code_update as u
+        from rouh import guardface
+
+        kept = {k: os.environ.get(k) for k in ("ROUH_APP_DIR", "ROUH_CODE_UPDATE_DIR", "ROUH_CODE_MASTER")}
+        put = {(guardface, "ask"): self.ask, (ev, "_newer"): lambda *_: None, (ev, "model_pick"): lambda *_a, **_k: None,
+               # Never the answer of the Rouh whose database this runs on a copy of.
+               (u, "_backup"): lambda *_a: {}, (u, "on_its_own"): lambda: False, **{(ev, k): v for k, v in stand_ins.items()}}
+        real = {(o, k): getattr(o, k) for o, k in put}
+        start, end = list(ev._START), list(ev._END)
+        os.environ.update(ROUH_APP_DIR=str(self.code), ROUH_CODE_UPDATE_DIR=str(self.folder), ROUH_CODE_MASTER=str(self.w.main))
+        for (o, k), v in put.items():
+            setattr(o, k, v)
+        try:
+            yield ev
         finally:
             for (o, k), v in real.items():
                 setattr(o, k, v)
@@ -231,14 +243,23 @@ def urgent_reaches_a_stuck_rouh() -> None:
         expect(len(stuck.taken) == 1 and stuck.has("rouh/mend.py", GOOD) and stuck.has("rouh/list.py", clash[1]),
                f"the repair did not go in by itself, once, on a stuck Rouh: {stuck.taken} {[x.get('reason') for x in doc['changes']]}")
         expect(doc["through"] == w.old, "a stuck Rouh says that it has a release it does not have")
-        stuck.update(urgent)
-        expect(len(stuck.taken) == 1, "the repair was taken a second time")
-        # Its owner's line goes: the rest comes in, on top of the repair.
-        path = stuck.code / "rouh/list.py"
-        path.write_text(path.read_text().replace(clash[1], clash[0], 1))
-        _git(stuck.code, "commit", "-qam", "my line taken back")
+        # The next look takes the release itself, without the one own line that does not fit (one_release.py), and the
+        # repair is not proposed by itself again.
+        doc = stuck.update(urgent)
+        expect(doc["through"] == urgent and len(stuck.taken) == 2 and "mend" not in stuck.taken[1].split(";")[0],
+               f"after the repair the release it was stopped at did not go in, or the repair was taken a second time: {stuck.taken}")
         doc = stuck.update(_git(w.main, "rev-parse", "main"))
         expect(w.tree("HEAD", stuck.code) == w.tree("main"), f"unstuck, it is not the newest release: {[(x['status'], x.get('reason')) for x in doc['changes']]}")
+    with tempfile.TemporaryDirectory(prefix="rouh-check-urgent-") as tmp:
+        w = World(Path(tmp))
+        # On a Rouh whose owner chose their own path nothing is set aside: the repair still goes in, and only once.
+        alone = Rouh(w, "alone", w.old, {"rouh/list.py": clash})
+        (alone.folder / "settings.json").write_text('{"mode": "own"}')
+        alone.update(w.out)
+        urgent = w.urgent()
+        alone.update(urgent)
+        alone.update(urgent)
+        expect(len(alone.taken) == 1 and alone.has("rouh/list.py", clash[1]), f"the repair was taken a second time: {alone.taken}")
     with tempfile.TemporaryDirectory(prefix="rouh-check-urgent-") as tmp:
         w = World(Path(tmp))
         # The release it is stopped at changed the mended file too: the repair may count on that, so it waits.

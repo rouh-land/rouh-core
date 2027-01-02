@@ -31,6 +31,27 @@ def answer(body: dict) -> str:
     except (ValueError, TypeError):
         return json.dumps({"waiting": "The stand-in received no change context."})
     purpose = context.get("change", {}).get("purpose", "")
+    parts = [p for p in purpose.split("; ") if p]
+    return _one(context, purpose) if len(parts) < 2 else _joined([json.loads(_one(context, p)) for p in parts])
+
+
+def _joined(plans: list[dict]) -> str:
+    """One answer for a release whose clash several of its changes brought, as the update asks it: a hole open before
+    is said first, and what the finished code does is tested only once it is closed."""
+    if any(p.get("waiting") for p in plans):
+        return json.dumps(next(p for p in plans if p.get("waiting")))
+    out: dict = {"reason": " ".join(p["reason"] for p in plans), "files": {}, "edits": {}, "proof": ""}
+    for p in plans:
+        out["files"].update(p.get("files") or {})
+        out["edits"].update(p.get("edits") or {})
+        if p.get("database_plan"):
+            out["database_plan"] = p["database_plan"]
+    plans.sort(key=lambda p: "ROUH-SECURITY" not in p["proof"])
+    out["proof"] = "\n".join(p["proof"].replace("raise SystemExit(1 if v else 0)", "if v: raise SystemExit(1)") for p in plans)
+    return json.dumps(out)
+
+
+def _one(context: dict, purpose: str) -> str:
     if purpose == "Stack release 1":
         local = context["local_files"]["README.md"]
         return json.dumps({"reason": "Kept this Rouh's own title and added the release's purpose below it.",

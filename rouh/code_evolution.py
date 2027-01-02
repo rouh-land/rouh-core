@@ -19,12 +19,21 @@ database rehearsal and real migration; from core 1.1 it checks every exact copy 
 release commit itself, and then a security change copied exactly needs no model's proof.
 
 **All or nothing** (26 December 2026). A release goes in as ONE undo point and one restart, or not at
-all. Every change of it is prepared in a copy beside the running Rouh (``take_all``), in the order shared
-main had them, and only the finished whole goes to the protected core. A change that cannot be fitted
-stops the preparing, and the Rouh runs on, whole, on the version it had. Until then each change went live
-by itself, so an update could end part way: a Rouh was left with 26 of a release's 75 changes. What is
-prepared is kept (``PREPARED``), so a restart, a power cut or a slow model goes on where it was, and a
-newer release goes on from there too. A release put back is set aside, and the next one is taken.
+all. It is prepared in a copy beside the running Rouh (``take_all``), and only the finished whole goes to the
+protected core; until that is live, the Rouh runs on, whole, on the version it had. Until then each change went
+live by itself, so an update could end part way: a Rouh was left with 26 of a release's 75 changes. What is
+prepared is kept (``PREPARED``), so a restart or a power cut goes on where it was. A release put back is set
+aside, and the next one is taken.
+
+**As it ends, and never held by one change** (2 January 2027). ‹owner›, of a release of 32 changes that waited
+behind one: "one feature shouldn't stop everything ... Th root cause needs to be found and we need to resolve this
+for all kinds of situations". The root cause: each change was fitted by itself, on the code as it was at that
+change, with a test of it as it was then, and all those tests ran on the finished release. Where a later change of
+the release had reworked an earlier one, no answer could pass, however often a model was asked. So now the release
+is fitted once, as the one change it is from the release this Rouh has to the finished one (``one_change``): a model
+sees and writes only the files that clash, and its test is of the code that will run. And when that cannot be done
+either, the release goes in all the same with only the clashing change of this Rouh's own set aside, whole
+(``set_aside``), which is then put back by itself, one at a time (``give_back``).
 
 **In order, never around a waiting change** (19 November 2026; ``repair_alone`` is the one exception). Taking a later change past one that
 waits made mixes of code that never ran anywhere, and installed Rouhs broke. A database change copied
@@ -598,7 +607,7 @@ def _tree_without(work: Path, commit: str) -> str:
             return r.stdout.strip()
 
         git("read-tree", commit)
-        git("rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", *TOOLING)
+        git("rm", "-r", "-f", "-q", "--cached", "--ignore-unmatch", "--", *TOOLING)    # Of an index of its own, never a file.
         tree = git("write-tree")
         return git("commit-tree", tree, "-m", f"{commit[:12]} without its release tooling")
 
@@ -634,7 +643,11 @@ def own_commits(work: Path, through: str, *files: str) -> list[str]:
                *("--grep=" + x for x in RELEASED_COMMIT), "HEAD", "^" + through, "--", *files, cwd=work)
     if r.returncode:
         raise u.Refused("this Rouh's own commits could not be read: " + (r.stderr or "").strip()[-300:])
-    return r.stdout.split()
+    # One set aside is in the history and not in the code: laid over a release again in part, it would be half a change.
+    # Put back to the undo point before that release, it is in the code again, and counted again.
+    off = {c["master"] for c in (ledger().get("set_aside") or {}).get("commits", [])
+           if u._git("merge-base", "--is-ancestor", c["release"], through, cwd=work).returncode == 0}
+    return [c for c in r.stdout.split() if c not in off]
 
 
 def brought_back(work: Path, through: str, f: str) -> bool:
@@ -672,7 +685,7 @@ def _settled(work: Path, through: str, release: str, base: str) -> tuple[str, di
     return _tree_with(work, "HEAD", {**ours, **{f: _have(work, base, f) for f in later}}), later
 
 
-def _fit_file(work: Path, f: str, through: str, base: str, ours: str, theirs: str) -> str:
+def _fit_file(work: Path, f: str, through: str, base: str, ours: str, theirs: str, but: frozenset = frozenset()) -> str:
     """"mode blob" of one file whose lines git calls a clash, fitted with no model, or "" when they truly are one:
     both sides' additions kept (`_merge`), else this Rouh's own commits of it laid over the release's file one by
     one, every one of them or none. That second way leaves behind what an earlier fit wrote and keeps all this
@@ -693,7 +706,7 @@ def _fit_file(work: Path, f: str, through: str, base: str, ours: str, theirs: st
     merged = _merge(work, h.split()[1], b.split()[1], t.split()[1], f)
     if merged is not None:
         return f"{mode} {blob(merged)}"
-    now, own = t.split()[1], own_commits(work, through, f) if through else []
+    now, own = t.split()[1], [c for c in own_commits(work, through, f) if c not in but] if through else []
     for commit in own:
         before, after = _blob_id(work, commit + "^", f), _blob_id(work, commit, f)
         merged = _merge(work, now, before, after, f) if before and after else None
@@ -714,7 +727,7 @@ def whole_merge(work: Path, through: str, release: str) -> tuple[str, list[str]]
     return (_tree_with(work, merged, later) if merged and later else merged), stopped
 
 
-def _merged(work: Path, base: str, ours: str, theirs: str, through: str = "") -> tuple[str, list[str]]:
+def _merged(work: Path, base: str, ours: str, theirs: str, through: str = "", but: frozenset = frozenset()) -> tuple[str, list[str]]:
     """What `ours` changed since `base`, laid over `theirs`: (the tree, []), or ("", the files that truly clash)."""
     stopped: list[str] = []
     # A file the release took out is first merged as taken out, and its own lines follow its code (`carry`); then
@@ -726,7 +739,7 @@ def _merged(work: Path, base: str, ours: str, theirs: str, through: str = "") ->
         if r.returncode not in (0, 1) or not lines:
             raise u.Refused("git could not merge the release: " + (r.stderr or r.stdout).strip()[-300:])
         clashes = sorted({f for f in lines[1:] if f.strip()}) if r.returncode else []
-        fitted = _fit_all(work, clashes, lines[0].strip(), base, ours, theirs, through)
+        fitted = _fit_all(work, clashes, lines[0].strip(), base, ours, theirs, through, but)
         if all(x is not None for x in fitted.values()):
             return _tree_with(work, lines[0].strip(), fitted) if fitted else lines[0].strip(), []
         stopped = stopped or [f for f in clashes if fitted[f] is None]
@@ -742,10 +755,11 @@ def _write(work: Path, mode: str, data: bytes | None) -> str:
     return f"{mode} {r.stdout.decode().strip()}"
 
 
-def _fit_all(work: Path, clashes: list[str], tree: str, base: str, ours: str, theirs: str, through: str) -> dict:
+def _fit_all(work: Path, clashes: list[str], tree: str, base: str, ours: str, theirs: str, through: str,
+             but: frozenset = frozenset()) -> dict:
     """{path: "mode blob", or "" for none} of every file to put over git's merge `tree`: each clash fitted with no
     model (`_fit_file`, `carry`) and each file that a carried line now stands in. None for a clash that is one."""
-    fitted: dict = {f: _fit_file(work, f, through, base, ours, theirs) or None for f in clashes}
+    fitted: dict = {f: _fit_file(work, f, through, base, ours, theirs, but) or None for f in clashes}
     now: dict = {}
 
     def read(f: str) -> bytes | None:
@@ -2450,7 +2464,8 @@ def brief(row: dict, work: Path) -> dict:
     readable = [f for f in row.get("all_files", row["files"]) if f not in whole]
     full_diff = _git("diff", "--no-ext-diff", row["parent"], row["master"], "--", *readable) if readable else ""
     catalogue = u._git("show", row["master"] + ":CONTAINERS.md", cwd=master).stdout
-    return {"change": {k: v for k, v in row.items() if k != "parts"}, "commit_message": _git("show", "-s", "--format=%B", row["master"]),
+    return {"change": {k: v for k, v in row.items() if k not in ("parts", "last_proof", "message", "asked", "answer")},
+            "commit_message": row.get("message") or _git("show", "-s", "--format=%B", row["master"]), **(WHOLE_SAID if row.get("whole") else OWN_SAID if row.get("own") else {}),
             "master_diff": full_diff[:100000], "master_diff_complete": len(full_diff) <= 100000,
             "master_tests": master_tests, "master_test_info": master_info,
             "master_readme": readme(u._git("show", row["master"] + ":README.md", cwd=master).stdout),
@@ -2485,6 +2500,25 @@ def brief(row: dict, work: Path) -> dict:
                                      "closed after. Set not_applicable only when the code before this change is "
                                      "already safe, and then the same checks must pass before and after.")},
             "files_to_adapt": row.get("to_adapt", row["files"]), **_left_to_carry(row, work)}
+
+
+#: What a model is told when the changes of a release are fitted as one.
+WHOLE_SAID = {"how_this_goes_in": (
+    "The released changes named in change.changes go in together, as the finished release. master_diff goes from the release this Rouh "
+    "has to the finished one, and shows only files_to_adapt, where this Rouh's own lines and the release's are at the same place. Every "
+    "other file is in place already, as the finished release has it, with this Rouh's own lines beside it. So write only files_to_adapt: "
+    "keep what the release does there and what this Rouh's own lines do. The proof runs on the finished code and nothing earlier. Read "
+    "with inspect how that code really behaves before you assert it, prove the release's lines and this Rouh's own lines in "
+    "files_to_adapt, and never pin the words, order or counts of a feature that lives in other files: the release's own tests "
+    "cover those.")}
+
+
+#: What a model is told of a change of the owner's own that a release went in without (`give_back`).
+OWN_SAID = {"how_this_goes_in": (
+    "This is no released change: it is one this Rouh's owner asked for. A release went in without it, because both changed the same "
+    "places. change and master_diff are that own change as it was first made; local_files are the finished release, which runs now. "
+    "Put the whole of the change back in files_to_adapt, so that it does for the owner what it did, and keep everything the release "
+    "does there. Its other files are in place already. If the release now does the same by itself, say so as waiting.")}
 
 
 def _left_to_carry(row: dict, work: Path) -> dict:
@@ -2592,6 +2626,10 @@ class Unusable(u.Refused):
     """A model answered, and its answer could not be used."""
 
 
+class Exhausted(u.Refused):
+    """A model was asked as often as it ever is, and no answer did."""
+
+
 class Waits(Unusable):
     """A model answered that this change must wait, and why: asking it again at once says nothing new."""
 
@@ -2599,20 +2637,25 @@ class Waits(Unusable):
 def _question(row: dict, work: Path, files: list[str]) -> str:
     """What a question to the adapting job is about: the change, and this Rouh's own version of each file it must
     fit. The rest of this Rouh's code may move on (a night's feature, the update step) without making it new."""
-    about: list = [row["master"], [(f, _blob_id(work, "HEAD", f)) for f in sorted(files)]]
+    if row.get("whole"):
+        # A newer release that leaves these files as they are asks nothing new, and the answer there is still fits.
+        about: list = ["whole", [[_blob_id(work, rev, f) for rev in (row["parent"], "HEAD", row["master"])] + [f] for f in sorted(files)]]
+    else:
+        about = [row["master"], [(f, _blob_id(work, "HEAD", f)) for f in sorted(files)]]
     return hashlib.sha256(json.dumps(about + (["carried"] if row.get("parts") else [])).encode()).hexdigest()
 
 
 def _asked(row: dict, key: str, said: str) -> None:
     """Writes down that an answer to this question did not do, and why."""
     was = row.get("asked") or {}
+    gave = ((row.get("answer") or {}).get("plan") or {}).get("proof") or (was.get("proof") if was.get("key") == key else "")
     row["asked"] = {"key": key, "times": (int(was.get("times") or 0) if was.get("key") == key else 0) + 1,
-                    "said": said[:1200], "at": time.time()}
+                    "said": said[:1200], "proof": str(gave or "")[:20000], "at": time.time()}
     row.pop("answer", None)
 
 
 def _answers(row: dict) -> str:
-    return "refs/rouh/answers/" + row["master"][:16]
+    return "refs/rouh/answers/" + ("whole" if row.get("whole") else row["master"][:16])
 
 
 def _keep_answer(row: dict, key: str, plan: dict, before: str, work: Path) -> None:
@@ -2648,6 +2691,17 @@ def _forget_answer(row: dict) -> None:
         u._git("update-ref", "-d", _answers(row), cwd=master_repo())
 
 
+def check_only_its_own(view: dict, before: str, work: Path) -> None:
+    """Of a release fitted as one, a model writes the files that clash and no other that is in place already."""
+    if not view.get("whole"):
+        return
+    u._git("add", "-A", cwd=work, check=True)
+    changed = u._git("diff", "--name-only", "-z", "--no-renames", "--diff-filter=MD", before, _git("write-tree", cwd=work), cwd=work, check=True).stdout
+    other = sorted(set(filter(None, changed.split("\0"))) - set(view["to_adapt"]))
+    if other:
+        raise Unusable("These files are in place already, whole, and are not yours to change: " + ", ".join(other[:6]) + ". Write only files_to_adapt.")
+
+
 def fit(row: dict, view: dict, work: Path, feedback: str = "") -> dict:
     """The adapting job's answer for one change, never asked the same thing twice (28 December 2026: a Rouh
     whose change could not be fitted asked the same question at every retry and every release, several a day)."""
@@ -2662,12 +2716,14 @@ def fit(row: dict, view: dict, work: Path, feedback: str = "") -> dict:
     elif asked.get("key") == key:
         feedback = asked["said"]
     if (row.get("asked") or {}).get("key") == key and row["asked"]["times"] >= MOST_ASKED:
-        raise u.Refused(f"A model was asked {MOST_ASKED} times to fit this change to this Rouh's own lines, and it is not asked "
+        raise Exhausted(f"A model was asked {MOST_ASKED} times to fit this change to this Rouh's own lines, and it is not asked "
                         "the same again. The last answer did not do: " + row["asked"]["said"][:500])
     while True:
+        view["last_proof"] = (row.get("asked") or {}).get("proof") or ""
         try:
             plan = adapt(view, work, feedback)
             check_carried(view, plan, work)
+            check_only_its_own(view, before, work)
             break
         except Unusable as exc:
             # Told at once what was wrong with its answer, not at the next try, a day later (30 December 2026).
@@ -2689,6 +2745,8 @@ def adapt(row: dict, work: Path, feedback: str = "") -> dict:
         raise u.Refused(NO_PLAN)
     context = brief(row, work)
     context["previous_check"] = feedback
+    if feedback and row.get("last_proof"):
+        context["the_proof_that_failed"] = row["last_proof"]
     for turn in range(8):
         raw = json.dumps(context, ensure_ascii=False)
         if len(raw) > 500_000:
@@ -3016,6 +3074,8 @@ def finish(pending: dict, point: dict, start: str = "") -> None:
             through = row["master"]
         doc["through"] = through
         doc.pop("prepared", None)
+        if doc.get("unit"):
+            _forget_answer(doc.pop("unit"))
         save(doc)
     # Which start of Rouh took it: that start runs the code from before the change and is about to be
     # started again on it, so the walk goes on only from the next start (code_update._restarting).
@@ -3026,8 +3086,6 @@ def finish(pending: dict, point: dict, start: str = "") -> None:
 #: What an update has prepared so far, kept beside shared main's own copy, so an update that is cut off
 #: (a power cut, a machine that sleeps, a restart) goes on from it.
 PREPARED = "refs/rouh/prepared"
-#: One pass prepares no longer than this; what it has is kept, and the next pass goes on.
-PREPARE_MOST = float(os.environ.get("ROUH_CODE_UPDATE_PREPARE_MOST", str(2 * 3600)))
 #: The code that runs, which a release is prepared on.
 _START: list = []
 
@@ -3051,6 +3109,55 @@ def _keep(doc: dict, entries: list[dict], work: Path, start: str) -> None:
     save(doc)
 
 
+class OwnFile(u.Refused):
+    """A file only ever copied whole, which this Rouh has a version of its own of."""
+
+
+def one_change(doc: dict, rows: list[dict], work: Path) -> dict:
+    """The changes still to take, as the one change they are: from the release this Rouh has to the finished one.
+
+    They go in as one undo point, so what is fitted is the finished release, once. Until 2 January 2027 each was fitted
+    by itself, in order, on the code as it was then, and the test a model wrote for it ran in the end on the finished
+    release, where a later change of the same release had moved on what the test described. A release whose first change
+    made a packing list and whose ninth put its groups in another order could so never go in on a Rouh with lines of its
+    own beside the first: the code was right, the test was of a stage nobody runs, and no answer could pass it."""
+    if len(rows) == 1:
+        return rows[0]
+    through, end = _through(doc), rows[-1]["master"]
+    if _git_ok("merge-base", "--is-ancestor", through, end) is False:
+        raise u.Refused("The released changes are not a continuation of the release this Rouh has. Nothing was copied.")
+    changed = set(u._git("diff", "--name-only", "-z", "--no-renames", through, end, cwd=master_repo(), check=True).stdout.split("\0"))
+    files = sorted({f for r in rows for f in r["files"]} & changed)
+    was = doc.get("unit") or {}
+    doc["unit"] = {**{k: was[k] for k in ("asked", "answer", "exact_db_refused", "carry_refused") if k in was},
+                   "whole": True, "master": end, "parent": through, "purpose": f"{len(rows)} released changes at once", "files": files,
+                   "opaque": [f for f in files if opaque(master_repo(), end, f) or opaque(master_repo(), through, f)],
+                   "database": any(r.get("database") for r in rows), "security": False, "depends_on": [],
+                   "changes": [{"master": r["master"], "purpose": r["purpose"], "files": r["files"]} for r in rows]}
+    return doc["unit"]
+
+
+def _fit_more(unit: dict, work: Path, sort: dict) -> None:
+    """The clashes that need no model once this Rouh's own commits are laid over the finished release (`_fit_file`)."""
+    for f in [f for f in sort["clash"] if f not in sort["parts"]]:
+        got = _fit_file(work, f, unit["parent"], unit["parent"], "HEAD", unit["master"])
+        if got:
+            sort["merged"][f] = _bytes(work, "cat-file", "blob", got.split()[1])
+            sort["clash"].remove(f)
+    unit["clash"] = sorted({*sort["clash"], *sort["whole"]})
+
+
+def _about(unit: dict, files: list[str]) -> dict:
+    """What a model is told the clash is about: the released changes that touched those files, and whether what they
+    changed there is a matter of security, which then needs its own before and after."""
+    rows = [c for c in unit["changes"] if set(c["files"]) & set(files)]
+    message = "\n\n".join(_git("show", "-s", "--format=%B", c["master"]) for c in rows[:20])
+    return {"changes": [{"master": c["master"], "purpose": c["purpose"]} for c in rows],
+            "purpose": rows[0]["purpose"] if len(rows) == 1 else "; ".join(c["purpose"] for c in rows)[:600] or unit["purpose"],
+            "message": message[:20000], "security": classify(unit["master"], unit["parent"], files, "\n".join(
+                c["purpose"] for c in rows))["security"]}
+
+
 def prepare(row: dict, work: Path, start: str, feedback: str = "") -> dict:
     """One released change committed in `work`, on the ones before it; its record for the ledger and the
     protected core. Raises Refused when it cannot be fitted."""
@@ -3061,8 +3168,10 @@ def prepare(row: dict, work: Path, start: str, feedback: str = "") -> dict:
         # those files, so nothing of this Rouh's code changes and there is nothing to prove.
         return {**entry, "reason": _taken_said(row, {}, {})}
     sort = sort_files(row, work)
+    if row.get("whole"):
+        _fit_more(row, work, sort)
     if sort["whole"]:
-        raise u.Refused("This Rouh has its own version of " + ", ".join(sort["whole"][:3])
+        raise OwnFile("This Rouh has its own version of " + ", ".join(sort["whole"][:3])
                         + (", a file" if len(sort["whole"]) == 1 else ", files")
                         + " that can only be copied whole (a library, a picture or a minified file, not text to"
                           " edit), so the release's version waits rather than replace this Rouh's own.")
@@ -3073,6 +3182,11 @@ def prepare(row: dict, work: Path, start: str, feedback: str = "") -> dict:
     # protected core rehearses it on a full copy of the database with a fixed plan and proof.
     exact_db = bool(row["database"]) and git_only and not _refused_here(row, start) \
         and not any(migration_file(f) for f in sort["merged"]) and not own_schema(row, work)
+    if row.get("whole"):
+        # What a model writes here is the clash and nothing else: the migrations go in exactly as the release has them,
+        # rehearsed on a copy of the database, unless this Rouh's schema is not the release's.
+        exact_db = bool(row["database"]) and core_features().get("exact_copies") == 1 and not _refused_here(row, start) and \
+            not any(migration_file(f) for f in [*sort["clash"], *sort["merged"]]) and not own_schema(row, work)
     needs_model = bool(sort["clash"]) or (row["database"] and not exact_db) or (row["security"] and not git_only)
     if sort["clash"] and not _refused_here(row, start) and not own_commits(work, row["parent"]):
         # The release as it is, or not yet: there is nothing here to fit it to. (A database whose rows the
@@ -3101,12 +3215,14 @@ def prepare(row: dict, work: Path, start: str, feedback: str = "") -> dict:
     if needs_model:
         model_pick()
         open_to = sort["clash"] + [f for f in sort["opened"] if f not in sort["clash"]]
-        view = {**row, "files": open_to, "all_files": row["files"], "to_adapt": open_to, "parts": sort["parts"],
+        view = {**row, "files": open_to, "all_files": open_to if row.get("whole") else row["files"], "to_adapt": open_to, "parts": sort["parts"],
                 "in_place_exact": sorted(copied), "in_place_merged": [f for f in touched if f not in open_to]}
+        if row.get("whole"):
+            view.update(_about(row, open_to), database=bool(row["database"]) and not exact_db)
         plan = fit(row, view, work, feedback)
         row["depends_on"] = view.get("depends_on", row.get("depends_on", []))
         check_exact(work, copied)
-        entry.update(security=bool(row["security"]), proof=str(plan.get("proof") or ""),
+        entry.update(security=bool(view["security"]), proof=str(plan.get("proof") or ""),
                      not_applicable=bool(plan.get("not_applicable")), model=plan.get("model", ""),
                      database_plan=plan.get("database_plan"))
         said = (said + " " if copied or touched else "") + str(plan.get("reason") or "")
@@ -3118,7 +3234,7 @@ def prepare(row: dict, work: Path, start: str, feedback: str = "") -> dict:
     u._git("commit", "-q", "--allow-empty", "-m", "Rouh-master-change: " + row["master"], cwd=work, check=True)
     exact_only = not needs_model and not touched and not sort["clash"]
     return {**entry, "commit": _git("rev-parse", "HEAD", cwd=work), "status": "copied" if exact_only else "adapted",
-            "reason": said, "database": bool(row["database"]), "exact": copied, "merged": touched, "carried": bool(sort["carried"]),
+            "reason": said, "database": bool(row["database"]), "exact_db": exact_db, "exact": copied, "merged": touched, "carried": bool(sort["carried"]),
             "older": sorted(sort.get("older") or [])}
 
 
@@ -3139,50 +3255,75 @@ def _not_taken(doc: dict, row: dict, reason: str, plan_wait: bool = False) -> di
     return row
 
 
+def _stopped_row(rows: list[dict], unit: dict, refused: str = "") -> dict:
+    """The released change a stop is told of: the first one that touches what clashed, else the first that changes the
+    database when that is what was refused, else the last."""
+    clash = set(unit.get("clash") or [])
+    return next((r for r in rows if clash & set(r["files"])), None) or \
+        (next((r for r in rows if r.get("database")), None) if "rehears" in refused or "migrat" in refused else None) or rows[-1]
+
+
+def _each(rows: list[dict], unit: dict, entry: dict) -> list[dict]:
+    """How each released change came in, from how the finished release did; the proof goes with the last one."""
+    if not unit.get("whole"):
+        return [entry]
+    exact, out = set(entry.get("exact") or {}), []
+    for r in rows:
+        same = set(r["files"]) <= exact or not r["files"]
+        out.append({"master": r["master"], "status": "copied" if same else "adapted", "git": True, "database": bool(r.get("database")),
+                    "proof": EXACT_DB_PROOF if r.get("database") and entry.get("exact_db") else "",
+                    "reason": "Copied exactly from the release, with the changes released beside it." if same else entry["reason"]})
+    if entry.get("model"):
+        out[-1].update({k: entry.get(k) for k in ("proof", "model", "security", "not_applicable")},
+                       database_plan=None if entry.get("exact_db") else entry.get("database_plan"))
+    return out
+
+
 def take_all(doc: dict, rel: dict, by: str, work: Path, since: float) -> dict | None:
-    """Every change still to take, prepared in order beside the running Rouh and handed over as one undo
-    point; None when it went, else the change it stopped at, with nothing of the release taken. `since` is
-    when this pass began."""
+    """Every change still to take, prepared as the one change they are (`one_change`) beside the running Rouh and handed
+    over as one undo point; None when it went, else the change it stopped at, with nothing of the release taken.
+    `since` is when this pass began."""
     start = _git("rev-parse", "HEAD", cwd=work)
     rows = [r for r in doc["changes"] if r.get("status") not in TAKEN]
     if not rows:
         return None
-    entries = prepared(doc, rows, work, start)
-    until = time.time() + PREPARE_MOST
-    told: dict = {}         # What the protected core said of a change, for the adapting job's next try.
+    held = next((r for r in rows if was_put_back(r)), None)
+    if held:
+        return held
+    try:
+        unit = one_change(doc, rows, work)
+    except u.Refused as exc:
+        return _not_taken(doc, rows[0], str(exc))
+    got = prepared(doc, [unit], work, start)
+    told = ""               # What the protected core said of it, for the adapting job's next try.
     for attempt in range(3):
-        for row in rows[len(entries):]:
-            if was_put_back(row):
-                return row
-            if time.time() > until:
-                return _not_taken(doc, row, f"Preparing the release took longer than {round(PREPARE_MOST / 3600, 1):g} hours. "
-                                            "What is ready is kept, and the next try goes on from there.")
-            here = _git("rev-parse", "HEAD", cwd=work)
+        if not got:
             try:
-                entry = prepare(row, work, start, told.get(row["master"], ""))
-            except (u.Refused, ValueError) as exc:
-                stopped = _not_taken(doc, row, str(exc), plan_wait=isinstance(exc, PlanWait))
+                got = [prepare(unit, work, start, told)]
             except Exception as exc:  # noqa: BLE001 - said on the row, and the release waits
-                # The model's own words, never the class alone: "BadRequestError" said nothing of why
-                # every adapting job on a Rouh was refused (19 November 2026).
-                u.log.warning("update: the adapting job for %s failed: %s", row["master"][:12], failure_said(exc, 2000))
-                stopped = _not_taken(doc, row, f"The adapting job could not finish: {failure_said(exc)}")
-            else:
-                row.pop("plan_wait", None)
-                entries.append(entry)
-                _keep(doc, entries, work, start)
-                continue
-            u._git("reset", "--hard", here, cwd=work, check=True)
-            u._git("clean", "-fdq", cwd=work, check=True)
-            return stopped
+                u._git("reset", "--hard", start, cwd=work, check=True)
+                u._git("clean", "-fdq", cwd=work, check=True)
+                said = str(exc)
+                if not isinstance(exc, (u.Refused, ValueError)):
+                    # The model's own words, never the class alone: "BadRequestError" said nothing of why
+                    # every adapting job on a Rouh was refused (19 November 2026).
+                    u.log.warning("update: the adapting job for %s failed: %s", unit["master"][:12], failure_said(exc, 2000))
+                    said = f"The adapting job could not finish: {failure_said(exc)}"
+                row = _stopped_row(rows, unit)
+                row["unfit"] = isinstance(exc, (Exhausted, Waits, OwnFile))
+                return _not_taken(doc, row, said, plan_wait=isinstance(exc, PlanWait))
+            _keep(doc, got, work, start)
+        entry = got[0]
+        entries = _each(rows, unit, entry)
         tree = _git("rev-parse", "HEAD^{tree}", cwd=work)
         if tree == _git("rev-parse", start + "^{tree}", cwd=work):
             # Nothing of this Rouh's own code changes (release tooling, or changes it has already).
-            for row, entry in zip(rows, entries):
-                row.update(status="copied", local=start, point=None, at=time.time(), reason=entry["reason"],
+            for row, e in zip(rows, entries):
+                row.update(status="copied", local=start, point=None, at=time.time(), reason=e["reason"],
                            release=rel["commit"], put_back=None, blocked_by=None)
-                _forget_answer(row)
+            _forget_answer(unit)
             doc.pop("prepared", None)
+            doc.pop("unit", None)
             doc["through"] = _through(doc)
             save(doc)
             return None
@@ -3195,32 +3336,297 @@ def take_all(doc: dict, rel: dict, by: str, work: Path, since: float) -> dict | 
             refused = hand_over(doc, rows, entries, rel, by, work, start, tree)
             if refused is None:
                 return None  # A restart may interrupt here. The durable continuation precedes the proposal.
-        # Which change it is about: the one whose proof failed, else the first one a model wrote.
-        named = PROOF_FAILED.search(refused)
-        wrote = [i for i, e in enumerate(entries) if e.get("model")]
-        at = next((i for i, e in enumerate(entries) if named and e["master"] == named[1]), wrote[0] if wrote else None)
-        exact_db = [r for r, e in zip(rows, entries) if e.get("proof") == EXACT_DB_PROOF]
-        if len(exact_db) == 1 and (NOT_EXPANDED in refused or "rehearsal" in refused or CHANGED_ROWS.search(refused)):
+        again = True
+        if entry.get("exact_db") and not PROOF_FAILED.search(refused) and \
+                (NOT_EXPANDED in refused or "rehearsal" in refused or CHANGED_ROWS.search(refused)):
             # Its exact copy did not pass the rehearsal: the next try gives it to the adapting job.
-            exact_db[0]["exact_db_refused"] = start
+            unit["exact_db_refused"] = start
             refused = "Copied exactly, its migration did not pass the protected rehearsal: " + refused
-            at = rows.index(exact_db[0])
-        laid = [i for i, e in enumerate(entries) if e.get("carried") and not e.get("model")]
-        if at is None and laid:
+        elif entry.get("model"):
+            pass            # Asked again, told what did not pass.
+        elif entry.get("carried"):
             # Its own lines were laid where their code went, and that did not pass: a model sees to what is wrong.
-            at = laid[0]
-            rows[at]["carry_refused"] = start
-        blamed = rows[at] if at is not None else rows[-1]
-        if at is None or attempt == 2:
+            unit["carry_refused"] = start
+        else:
+            again = False
+        doc.pop("prepared", None)
+        if not again or attempt == 2:
             # What was prepared did not pass as it is: the next try starts afresh.
-            doc.pop("prepared", None)
-            return _not_taken(doc, blamed, "The release did not pass its checks here: " + refused)
-        # The change whose proof failed is asked again; when nothing says which, every one a model wrote from there.
-        told = {rows[at]["master"]: refused} | ({} if named else {e["master"]: refused for e in entries[at:] if e.get("model")})
-        entries = entries[:at]
-        u._git("reset", "--hard", entries[-1]["commit"] if entries else start, cwd=work, check=True)
+            row = _stopped_row(rows, unit, refused)
+            row["unfit"] = bool(entry.get("model"))     # Every answer there was did not do.
+            return _not_taken(doc, row, "The release did not pass its checks here: " + refused)
+        told, got = refused, []
+        u._git("reset", "--hard", start, cwd=work, check=True)
         u._git("clean", "-fdq", cwd=work, check=True)
     return None
+
+
+# --- One change never holds a release (2 January 2027) --------------------------------------------------
+#
+# ‹owner›, of a release of 32 changes that waited behind one: "one feature shouldn't stop everything. We have been
+# through that." Taking a release without one of its changes is no way out: that made code that never ran anywhere, and
+# broke Rouhs. The other side is: what does not fit is always a place where a change of this Rouh's own and the release
+# meet, and the release runs without that one. So when a model could not fit the two, the release goes in at once, in the
+# same pass, with that own change set aside whole, named, its data kept, and every other own change in place. Then it is
+# put back by itself, one at a time, fitted to the code that now runs (`give_back`), which holds nothing up.
+#
+# Until this day the way out was Unstuck alone, up to an hour later: it starts from the release this Rouh was once
+# installed from rather than the one it has, so it set aside more than had to be, and what it set aside came back only
+# where git could do it alone.
+
+
+def _touched(work: Path, commit: str) -> set[str]:
+    return set(filter(None, u._git("diff", "--name-only", "-z", "--no-renames", commit + "^", commit, cwd=work, check=True).stdout.split("\0")))
+
+
+def _clashing(work: Path, f: str, theirs: str, commits: list[str]) -> set[str]:
+    """Which of this Rouh's own changes to a file do not fit on the release's version of it."""
+    now, out = _blob_id(work, theirs, f), set()
+    for c in commits:
+        before, after = _blob_id(work, c + "^", f), _blob_id(work, c, f)
+        merged = _merge(work, now, before, after, f) if now and before and after else None
+        if merged is None:
+            out.add(c)
+        else:
+            now = _write(work, "100644", merged).split()[1]
+    return out
+
+
+def _without(work: Path, base: str, commits: list[str], touched: dict, out: set[str], clashed: set[str]) -> dict:
+    """{path: "mode blob"} of every file the changes in `out` touched, as it is with this Rouh's other changes only. One
+    that stands on a change set aside goes with it. What says what the database is stays: its tables and rows do."""
+    while True:
+        files: dict = {}
+        for f in sorted({f for c in out for f in touched[c] if f in clashed or not database_file(f)}):
+            have = _have(work, base, f)
+            for c in (c for c in commits if c not in out and f in touched[c]):
+                before, after = _have(work, c + "^", f), _have(work, c, f)
+                if have == before:
+                    have = after
+                    continue
+                merged = _merge(work, have.split()[1], before.split()[1], after.split()[1], f) if have and before and after else None
+                if merged is None:
+                    out.add(c)
+                    break
+                have = _write(work, after.split()[0], merged)
+            else:
+                files[f] = have
+                continue
+            break
+        else:
+            return files
+
+
+def without_clashes(work: Path, through: str, release: str, more: str = "") -> tuple[str, list[str]]:
+    """The release with every change of this Rouh's own that fits beside it, and the ones that do not, oldest first:
+    (tree, commits), or ("", []) when nothing of its own clashes or no such tree can be made. `more`: without those
+    that changed a file the release changes too ("near"), or without any ("all")."""
+    base, theirs = _tree_without(work, through), _tree_without(work, release)
+    settled, later = _settled(work, through, release, base)
+    commits = own_commits(work, through)
+    touched = {c: _touched(work, c) for c in commits}
+    near = set(filter(None, u._git("diff", "--name-only", "-z", "--no-renames", through, release, cwd=work, check=True).stdout.split("\0")))
+    out: set[str] = {c for c in commits if more == "all" or (more == "near" and touched[c] & near)}
+    clashed: set[str] = set()
+    given: dict = _without(work, base, commits, touched, out, clashed) if out else {}
+    for _ in range(len(commits) + 2):
+        ours = _git("commit-tree", _tree_with(work, settled, given) if given else settled, "-p", "HEAD", "-m", "this Rouh's code", cwd=work)
+        tree, clashes = _merged(work, base, ours, theirs, through, frozenset(out))
+        if not clashes:
+            break
+        found: set[str] = set()
+        for f in clashes:
+            here = [c for c in commits if c not in out and f in touched[c]]
+            found |= _clashing(work, f, theirs, here) or set(here)
+        if not found and set(clashes) <= clashed:
+            return "", []       # Neither this Rouh's own changes nor anything an earlier update wrote.
+        clashed |= set(clashes)
+        out |= found
+        given = {**{f: _have(work, base, f) for f in clashed}, **_without(work, base, commits, touched, out, clashed)}
+    else:
+        return "", []
+    if not out:
+        return "", []
+    return _tree_with(work, tree, {**later, **_owned(work, tree)}), [c for c in commits if c in out]
+
+
+def _owned(work: Path, tree: str) -> dict:
+    """The map of whose each file is, with the database files of a change set aside given to the update's own gene."""
+    name = "rouh/genes/owners.json"
+    have = _have(work, tree, name)
+    main = set(_git("ls-tree", "-r", "--name-only", "refs/heads/main").splitlines())
+    own = [f for f in _git("ls-tree", "-r", "--name-only", tree, cwd=work).splitlines() if database_file(f) and f not in main]
+    if not have or not own:
+        return {}
+    doc = json.loads(_bytes(work, "cat-file", "blob", have.split()[1]))
+    listed = {f for g in doc["genes"].values() for f in g.get("files", [])}
+    gene = next((g for g in doc["genes"].values() if UPDATE_STEP[0] in g.get("files", [])), None)
+    left = [f for f in own if f not in listed]
+    if gene is None or not left:
+        return {}
+    gene["files"] += left
+    return {name: _write(work, have.split()[0], (json.dumps(doc, ensure_ascii=False, indent=1) + "\n").encode())}
+
+
+def set_aside(doc: dict, rel: dict, by: str, work: Path) -> bool:
+    """The release now, without the changes of this Rouh's own that could not be fitted to it; True when it went to the
+    protected core. Those whose lines clash first. When that does not pass the checks either, an own change breaks the
+    release without touching its lines, or the release itself is at fault: so without the ones in the files it changed,
+    then without any. Nothing is set aside unless the release passes without it, and each comes back by itself."""
+    tried: list = []
+    for more in ("", "near", "all"):
+        got = _set_aside(doc, rel, by, work, more, tried)
+        if got:
+            return True
+        if got is None:
+            return False        # The protected core itself is not there, or the release cannot be read.
+    return False
+
+
+def _set_aside(doc: dict, rel: dict, by: str, work: Path, more: str, tried: list) -> bool | None:
+    rows = [r for r in doc["changes"] if r.get("status") not in TAKEN]
+    start, through = _START[0], _through(doc)
+    u._git("reset", "--hard", start, cwd=work, check=True)
+    u._git("clean", "-fdq", cwd=work, check=True)
+    u._step("bringing the release in without what does not fit")
+    try:
+        tree, commits = without_clashes(work, through, rows[-1]["master"], more)
+    except (u.Refused, ValueError) as exc:
+        u.log.warning("update: no release without what does not fit: %s", exc)
+        return None
+    if not commits or commits in tried:
+        return False
+    tried.append(commits)
+    was = doc.get("set_aside")
+    new = [{"master": c, "parent": _git("rev-parse", c + "^", cwd=work), "purpose": _git("show", "-s", "--format=%s", c, cwd=work)[:200],
+            "release": rows[-1]["master"]} for c in commits]
+    said = ("Came in with the whole release. Set aside meanwhile, and put back by itself once it is fitted: "
+            + "; ".join(f"“{c['purpose'][:120]}”" for c in new[:6]) + ".")
+    entries = [{"master": r["master"], "status": "adapted", "reason": said, "git": True, "database": bool(r.get("database")),
+                "proof": EXACT_DB_PROOF if r.get("database") else ""} for r in rows]
+    # Written down before it goes: the restart that follows may cut this off.
+    doc["set_aside"] = {"at": time.time(), "commits": [*(c for c in (was or {}).get("commits", []) if c["master"] not in commits), *new]}
+    save(doc)
+    refused = hand_over(doc, rows, entries, rel, by, work, start, tree)
+    if refused is None:
+        return True
+    doc["set_aside"] = was
+    doc["aside_refused"] = refused[:1500]
+    save(doc)
+    u.log.warning("update: the release without what does not fit was refused: %s", refused[:300])
+    return False
+
+
+def aside(doc: dict | None = None) -> list[dict]:
+    """This Rouh's own changes that are set aside now, oldest first."""
+    doc = doc if doc is not None else ledger()
+    here = _through(doc) if doc.get("changes") or doc.get("installed") else ""
+    return [c for c in (doc.get("set_aside") or {}).get("commits", []) if not c.get("back")
+            and here and _git_ok("merge-base", "--is-ancestor", c["release"], here)]
+
+
+#: A change set aside is fitted to each newer release once, this many times in all, and no oftener than this.
+BACK_TRIES, BACK_EVERY = 8, 20 * 3600
+OWN_AGAIN = "Rouh-own-again"
+BACK_SAID = "“{}”, which an update had set aside, is back in this Rouh, fitted to the newest version."
+GIVEN_UP = ("“{}”, which an update had set aside, could not be fitted to the newest version. Its data is kept. Ask for it again here, "
+            "in your own words, and Rouh builds it on the version it has now.")
+
+
+def _keep_aside(change: dict) -> None:
+    """One change set aside, written down in the record as it is now: fitting and checking it takes long, and what an
+    update wrote meanwhile stays."""
+    with _recording():
+        doc = ledger()
+        commits = (doc.get("set_aside") or {}).get("commits", [])
+        commits[:] = [change if c["master"] == change["master"] else c for c in commits]
+        save(doc)
+
+
+def give_back() -> str:
+    """One of this Rouh's own changes that a release went in without, back in its code. What to say of it, or ""."""
+    doc, code = ledger(), u.code_dir()
+    now = time.time()
+    todo = aside(doc)
+    if not todo:
+        return ""
+    for c in todo:
+        if u._git("log", "-1", "--format=%H", f"--grep=^{OWN_AGAIN}: {c['master']}", "HEAD", cwd=code).stdout.strip():
+            _keep_aside({**c, "back": now})     # It went live, and the restart cut off the writing down.
+            return BACK_SAID.format(c["purpose"])
+    change = next((c for c in todo if int(c.get("tries") or 0) < BACK_TRIES and c.get("tried_on") != _through(doc)
+                   and (not c.get("tries") or now - float(c.get("at") or 0) > BACK_EVERY)), None)
+    if change is None or u._git("status", "--porcelain", cwd=code).stdout.strip():
+        return ""
+    change.update(tries=int(change.get("tries") or 0) + 1, tried_on=_through(doc), at=now, said="It was cut off.")
+    _keep_aside(change)
+    try:
+        said = _give_back(change, doc)
+    except PlanWait as exc:
+        change.update(tries=change["tries"] - 1, tried_on="", said=str(exc))
+        said = None
+    except Exception as exc:  # noqa: BLE001 - kept with the change, and tried on the next release
+        said = str(exc) if isinstance(exc, (u.Refused, ValueError)) else failure_said(exc)
+    if said is not None:
+        change.update(said=said[:1500], **({} if said else {"back": time.time()}))
+    _keep_aside(change)
+    u.log.info("update: own change %s: %s", change["master"][:12], change["said"][:300] or "back")
+    if change.get("back"):
+        return BACK_SAID.format(change["purpose"])
+    return GIVEN_UP.format(change["purpose"]) if change["tries"] >= BACK_TRIES else ""
+
+
+def _give_back(change: dict, doc: dict) -> str:
+    """"" when it is live again, else why not."""
+    from . import guardface
+
+    code, commit = u.code_dir(), change["master"]
+    with tempfile.TemporaryDirectory(prefix="rouh-own-", dir=u.folder()) as tmp:
+        work = Path(tmp) / "work"
+        u._git("clone", "-q", "--no-hardlinks", str(code), str(work), cwd=tmp, check=True)
+        u._git("fetch", "-q", str(code), commit, cwd=work, check=True)
+        u._git("fetch", "-q", str(code), f"+{commit}:refs/rouh/own/{commit[:16]}", cwd=master_repo(), check=True)
+        start = _git("rev-parse", "HEAD", cwd=work)
+        tree, clashes = _merged(work, commit + "^", commit, start)
+        if clashes:
+            r = u._git("merge-tree", "--write-tree", "--name-only", "--no-messages", "-X", "no-renames",
+                       f"--merge-base={commit}^", start, commit, cwd=work)
+            tree = r.stdout.splitlines()[0].strip()
+            stopped = sorted({f for f in r.stdout.splitlines()[1:] if f.strip()})
+            fitted = {f: _fit_file(work, f, "", commit + "^", commit, start) for f in stopped}
+            clashes = [f for f in stopped if not fitted[f]]
+            tree = _tree_with(work, tree, {f: fitted[f] or _have(work, start, f) for f in stopped})
+        u._git("read-tree", "-u", "--reset", tree, cwd=work, check=True)
+        if clashes:
+            if any(opaque(work, start, f) or opaque(work, commit, f) for f in clashes):
+                return "it changed a file that is only ever copied whole: " + ", ".join(clashes[:3])
+            files = sorted(_touched(work, commit))
+            fit(change, {"master": commit, "parent": change["parent"], "purpose": change["purpose"], "files": clashes, "all_files": files,
+                         "to_adapt": clashes, "own": True, "database": False, "security": False, "opaque": [], "depends_on": [],
+                         "in_place_merged": [f for f in files if f not in clashes]}, work)
+        join_migrations(work, doc["through"])
+        u._git("add", "-A", cwd=work, check=True)
+        if _git("write-tree", cwd=work) == _git("rev-parse", start + "^{tree}", cwd=work):
+            return ""           # The release does all of it already.
+        genes = [x for x in _git("show", "-s", "--format=%B", commit, cwd=work).splitlines() if x.startswith("Gene: ")]
+        u._git("commit", "-q", "-m", change["purpose"], "-m", "This Rouh's own change, which an update had set aside, fitted to the release that runs now.",
+               "-m", "\n".join([*dict.fromkeys(genes), f"{OWN_AGAIN}: {commit}"]), cwd=work, check=True)
+        new = _git("rev-parse", "HEAD", cwd=work)
+        u._git("fetch", "-q", str(work), "+HEAD:refs/rouh/update/own", cwd=code, check=True)
+    checks_refuse = _newer("codechanges", "checks_refuse")
+    refused = checks_refuse(start, new, skip=("design",), why_skipped="its screens were this Rouh's own before") if checks_refuse else ""
+    if not refused:
+        try:
+            answer = guardface.ask("propose", commit=new, why="This Rouh's own change, put back: " + change["purpose"][:300],
+                                   by="Rouh's update", timeout=3600)
+            refused = "" if answer.get("ok") else str(answer.get("refused") or "the protected core refused it")
+        except guardface.Unavailable:
+            return "Rouh started again while it was checked."
+        except guardface.Refused as exc:
+            refused = str(exc)
+    if refused and change.get("answer"):
+        _asked(change, change["answer"]["key"], refused)
+    return refused
 
 
 # --- What Unstuck left out, put back (30 December 2026) ---------------------------------------------
@@ -3387,6 +3793,9 @@ def advance(rel: dict, by: str, work: Path) -> None:
     if stopped is not None:
         if repair_alone(doc, rel, by, work, stopped):
             return  # Started again on the repair, it takes up the rest of the release once more.
+        if (stopped.get("unfit") or int(stopped.get("tries") or 0) >= 2) and not stopped.get("plan_wait") and not was_put_back(stopped) \
+                and u.mode() != "own" and not getattr(u, "on_its_own", lambda: False)() and set_aside(doc, rel, by, work):
+            return  # The release is in. What did not fit is put back later (`give_back`), and held nothing up.
         hold_after(doc, stopped)
     out = shown()
     earlier = set((doc.get("session") or {}).get("before", []))
@@ -3397,17 +3806,20 @@ def advance(rel: dict, by: str, work: Path) -> None:
     fingerprint = hashlib.sha256(json.dumps([(r["master"], r["status"], r.get("reason"))
                                            for r in doc["changes"]], sort_keys=True).encode()).hexdigest()[:20]
     previous = u.state().get("last") or {}
+    once = stopped is not None and int(stopped.get("tries") or 0) < 2 and not was_put_back(stopped)
     last = {"ok": not waiting, "partial": bool(waiting), "at": time.time(), "release": rel["commit"],
             "label": u.label(rel["commit"], rel), "said": summary, "by": by, "id": fingerprint,
             "stopped_at": {"master": stopped["master"], "purpose": stopped["purpose"],
                            "reason": stopped.get("reason") or ""} if stopped is not None else None,
-            "through": doc.get("through"),
+            "through": doc.get("through"), "aside": [c["purpose"] for c in aside(doc)],
+            # It is tried again within the hour, and then goes in without what does not fit: nothing to alarm anybody with yet.
+            "noticed": once and u.mode() == "ride",
             "told": previous.get("id") == fingerprint and previous.get("told", False),
             "came_in": [{"purpose": r["purpose"], "status": r["status"]} for r in came_in],
             "waiting": [{"purpose": r["purpose"], "reason": r["reason"], "urgent": r["urgent"]} for r in waiting]}
     # An urgent change is tried again in half an hour, a few times; one that keeps failing waits a day
     # like the rest, so a walk (and a restart for each change it takes) does not come every half hour.
     urgent = any(r["urgent"] and int(r.get("tries") or 0) < URGENT_TRIES and not was_put_back(r) for r in waiting)
-    after = PLAN_RETRY if stopped is not None and stopped.get("plan_wait") else 1800 if urgent else 86400
+    after = PLAN_RETRY if stopped is not None and stopped.get("plan_wait") else 1800 if urgent or once else 86400
     u._change(busy=None, pending=None, continue_update=None, last=last, retry_at=time.time() + after,
               retry_release=rel if waiting else None)
