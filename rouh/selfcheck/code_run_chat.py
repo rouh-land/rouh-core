@@ -228,6 +228,12 @@ def run_card() -> None:
     expect(cc.run_of_call("read_card", answer, True) == "", "a call that starts nothing named a run")
     expect(cc.run_of_call("assistant_job", '{"title": "x", "nested": {"id": "not-the-run"}}', True) == "",
            "an id far inside an answer was taken for the run")
+    # A run given more work has its card at that message too, live and read back from what was kept (2 January 2027).
+    sent = json.dumps({"id": "r-4b97cbc3", "where": "the one program", "sent": "x" * 400, "now": "y" * 7000})[:6000]
+    for out in (sent, sent[:160] + "…", "id: r-4b97cbc3"):
+        expect(cc.run_of_call("one_say", out, True) == "r-4b97cbc3", f"no run read off {out[:40]!r}")
+    expect(cc.run_of_call("one_say", "The one program said no: there is no run 'r-4b97cbc3'", True) == "",
+           "words that reached no run named one")
 
 
 @check("code_run_chat", "a chat's work that collides is handed to its session, merged and landed, or said to be not live",

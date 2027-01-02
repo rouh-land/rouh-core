@@ -157,16 +157,16 @@ _RUN_ID = re.compile(r'\{\s*"id"\s*:\s*"([A-Za-z0-9_.:-]{1,80})"')
 
 
 def run_of_call(name: str, out: str, ok: bool, seen: str = "") -> str:
-    """The run a call of one of Rouh's tools started, or "": the one the bridge saw in the tool's own answer
+    """The run a call of one of Rouh's tools started or gave more work to, or "": the one the bridge saw in the tool's own answer
     (`seen`), else read off what Claude Code was handed back, whole or wrapped or cut short."""
-    from .brain import RUN_TOOLS, _run_started
+    from .brain import RUN_TOOLS, SAY_TOOLS, _run_started, run_named
 
-    if not ok or name not in RUN_TOOLS:
+    if not ok or name not in RUN_TOOLS | SAY_TOOLS:
         return ""
     if seen:
         return seen
     text = str(out or "").strip()
-    run = _run_started(name, text, True)
+    run = _run_started(name, text, True) or run_named(name, text)
     if run:
         return run
     # Wrapped in words, or cut short where Claude Code's answer is shortened for the screen: the run's id is the

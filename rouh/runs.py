@@ -1476,6 +1476,33 @@ def rows(only: str | None = None, *, live: Mapping[str, Mapping[str, Any]] | Non
     return out
 
 
+#: What a chat's card says of a run the page's own list no longer holds (`app/build_wait.js`).
+RECORD_FIELDS = ("id", "title", "status", "kind", "detail", "created_at", "updated_at", "finished_at",
+                 "landed", "ended_why", "succeeded_at")
+
+
+def records(ids: Iterable[str]) -> dict[str, dict]:
+    """These runs by id, each as little of its row as its card in a chat needs, in one query. Never raises: a chat is
+    read back without them."""
+    st = store()
+    wanted = sorted({str(i) for i in ids if i})
+    if st is None or not wanted:
+        return {}
+    try:
+        from .runtime import OneFeed
+
+        out = {}
+        for row in st.runs_by_id(wanted):
+            said = OneFeed.runs.get(row.id)
+            whole = task_row(row, live=OneFeed.live_of(said) if said else None, since=0.0, chat="")
+            out[row.id] = {k: whole[k] for k in RECORD_FIELDS if k in whole}
+            out[row.id]["detail"] = out[row.id]["detail"][:400]
+        return out
+    except Exception:
+        log.exception("could not read the runs a chat names")
+        return {}
+
+
 def _older_news(have: set[str]) -> list[objects.Run]:
     """The runs past the newest `LIMIT` whose failure or question the person has never had in front of
     them: being old must not hide those from the chat they belong to."""

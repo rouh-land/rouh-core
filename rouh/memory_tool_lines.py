@@ -15,6 +15,7 @@ import time
 from django.db.models import Max, Q
 
 from . import citing, plan_lines, turnrecords, worklabel
+from .brain_results import run_named
 from .memory_text import _plain
 from .models.memory import RecallTimeline, RouteTimeline, ToolLine, TranscriptMessage
 
@@ -40,10 +41,14 @@ def _input_text(value) -> str:
 
 
 def _line(row: dict) -> dict:
-    """One kept tool line, in the fields `tool_start` and `tool_end` carry."""
+    """One kept tool line, in the fields `tool_start` and `tool_end` carry. A call that gave a run work names it,
+    read off its answer for the lines kept before that was written with them (`brain_results.run_named`)."""
+    results = row["results"] or []
+    if row["done"] and not results and (run := run_named(row["name"], row["summary"], row["ok"])):
+        results = [{"run": run}]
     line = {"id": row["call_id"], "name": row["name"], "plain": worklabel.plain_doing(row["name"]), "input": row["input"],
             "done": row["done"], "ok": row["ok"], "summary": row["summary"],
-            "results": row["results"] or []}
+            "results": results}
     if row["output"] is not None:
         line["output"] = row["output"]
     return line
@@ -218,6 +223,7 @@ class ToolLines:
         out = self._draw_transcript_messages(rows, answers, lines, by_call, loose_first, loose_last, plans)
         self._add_recall_to_transcript(session_id, out)
         self._add_routes_to_transcript(session_id, out)
+        self._add_runs_to_transcript(out)
         for said in out:
             rid = int(said["id"])
             if rid in plans:
@@ -332,6 +338,24 @@ class ToolLines:
             if said is not None:
                 out.append(said)
         return out
+
+    @staticmethod
+    def _add_runs_to_transcript(out: list[dict]) -> None:
+        """Each run named by these rows' lines with how it stands (`runs.records`), on the last line naming it:
+        the page holds only the newest runs (`runs.LIMIT`), and an older chat's card had nothing to say."""
+        named = {}
+        for row in out:
+            for part in row.get("parts") or ():
+                for line in part.get("tools") or ():
+                    if line["results"] and isinstance(line["results"][0], dict) and line["results"][0].get("run"):
+                        named[str(line["results"][0]["run"])] = line
+        if not named:
+            return
+        from . import runs
+
+        for run, record in runs.records(named).items():
+            line = named[run]
+            line["results"] = [dict(line["results"][0], record=record), *line["results"][1:]]
 
     def _add_recall_to_transcript(self, session_id: str, out: list[dict]) -> None:
         """Attach the kept look-up timeline to each visible user message."""

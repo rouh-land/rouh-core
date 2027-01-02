@@ -199,6 +199,10 @@ class Reading:
                 rows = rows.filter(parent_run_id=parent_run_id)
         return [_run(r) for r in _cut(rows.order_by("-started_at", "-id").values(), limit)]
 
+    def runs_by_id(self, run_ids) -> list[Run]:
+        """These runs, in one query; one the register never heard of is left out."""
+        return [_run(r) for r in tables.Run.objects.filter(id__in=list(run_ids)).values()]
+
     def newest_runs_where(self, keep, *, limit: int = 200) -> list[Run]:
         """The runs nobody started, among the newest `limit` of them, for which
         `keep(state, ended_at)` is true, newest first: the same answer as reading every one

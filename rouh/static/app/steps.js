@@ -101,18 +101,22 @@ function toolResult(r) {
   return li;
 }
 
-/** What a call's line says, and the run it started, if it did, for app/build_wait.js. @param {Call} rec */
+/** What a call's line says, and the run it started or gave more work to, if it did, for app/build_wait.js. @param {Call} rec */
 function callSay(rec) {
   rec.line = toolLine(rec);
-  var started = rec.done && rec.ok && rec.results && rec.results[0] && rec.results[0].run;
+  var found = rec.done && rec.ok && rec.results && rec.results[0];
+  var started = found && found.run;
   if (!started) return;
+  // How the run stood when the chat was read, for one older than the page's own list of runs.
+  if (found.record) /** @type {any} */ (rec.chip).__run = found.record;
   if (rec.chip.getAttribute('data-run') !== String(started)) {
     rec.chip.setAttribute('data-run', String(started));
     rec.chip.setAttribute('data-run-tool', rec.name || '');
   }
-  var named = runTitle(rec.summary);
+  var more = rec.name === 'one_say' || rec.name === 'reply_to_task';
+  var named = more ? '' : runTitle(rec.summary);
   if (named) rec.chip.setAttribute('data-run-title', named);
-  rec.line = 'started the run below';
+  rec.line = more ? 'gave more work to the run below' : 'started the run below';
 }
 
 /* ---------- the closed line and what is in it ---------- */

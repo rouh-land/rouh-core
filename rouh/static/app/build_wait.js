@@ -12,6 +12,11 @@
  * Changing, Testing, Going live, read off its latest step's words and its state), that latest step,
  * and Watch it live, its page. Nothing is invented: a run this page has no record of says only where
  * to see it. Nothing is kept: the stage reached is read again from the run.
+ *
+ * Petar, 2 January 2027, of a chat whose two runs he could not find in it: "I should be seeing the code
+ * runs in the chat." A call that gives a run that exists more work (`one_say`, `reply_to_task`) names it the
+ * same way, whichever chat started it. The card is whole once, at the last message that gave the run work, and
+ * one line with its name, how it stands and its page at each message before that (`sweep`).
  */
 import { el, expectedWords } from 'app/helpers.js';
 import { taskRecs, runStopped } from 'app/tasks.js';
@@ -45,6 +50,7 @@ var STYLE = [
   '.build-wait.finished .build-wait-steps li::before { background: var(--good); opacity: 1; }',
   '.build-wait.finished .build-wait-state { color: var(--good); }',
   '.build-wait.stopped .build-wait-state { color: var(--bad); }',
+  '.tools > .build-wait.brief { padding-top: 3px; padding-bottom: 3px; }',
   '.build-wait-again { justify-self: start; min-height: 44px; }',
   '.build-wait-now { margin: 0; color: var(--dim); display: -webkit-box; -webkit-box-orient: vertical;',
   '  -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }',
@@ -155,8 +161,10 @@ function savedNothing(rec) {
  * - `stage`: the furthest of the four stages it reached, 0 to 4; for a stopped run, where it stopped;
  * - `unchanged`: over, and none of its work reached its target.
  * null for a run this page has no record of. @param {string} id @param {string} [tool] */
-export function runCard(id, tool) {
-  var rec = taskRecs[id];
+export function runCard(id, tool) { return cardOf(id, taskRecs[id], tool); }
+
+/** @param {string} id @param {any} rec @param {string} [tool] */
+function cardOf(id, rec, tool) {
   if (!rec) return null;
   var status = String(rec.status || 'starting');
   var over = status === 'done' || status === 'idle' || status === 'reaped';
@@ -216,9 +224,14 @@ function head(title, state, time, expected) {
   return p;
 }
 
-/** @param {HTMLElement} box @param {string} id @param {string} tool @param {string} named */
-function draw(box, id, tool, named) {
-  var rec = taskRecs[id];
+/** Runs older than the page's own list, as they stood when their chat was read (`runs.records`).
+ * @type {Record<string, any>} */
+var past = Object.create(null);
+
+/** @param {HTMLElement} box @param {string} id @param {string} tool @param {string} named
+ *  @param {boolean} brief a message before the last that gave the run work: one line */
+function draw(box, id, tool, named, brief) {
+  var rec = taskRecs[id] || past[id];
   box.textContent = '';
   var top = el('div', 'build-wait-top');
   var title = String((rec && rec.title) || named || '').trim();
@@ -235,7 +248,7 @@ function draw(box, id, tool, named) {
     box.appendChild(top);
     return;
   }
-  var card = /** @type {NonNullable<ReturnType<typeof runCard>>} */ (runCard(id, tool));
+  var card = /** @type {NonNullable<ReturnType<typeof runCard>>} */ (cardOf(id, rec, tool));
   var status = card.status;
   var detail = String(rec.detail || '');
   var finished = card.how === 'finished';
@@ -247,13 +260,22 @@ function draw(box, id, tool, named) {
     : status === 'saving' ? 'Going live'
     : status === 'queued' || (status === 'starting' && /^Queued/.test(detail)) ? 'Waiting its turn'
     : status === 'starting' ? 'Starting'
-    : (tool === 'improve_myself' ? 'Building' : 'Working');
+    : (tool === 'improve_myself' || rec.kind === 'mutation' ? 'Building' : 'Working');
   var start = when(rec.created_at) || rec.at || Date.now();
   // A finished run took as long as its last good turn, not until it was put away: 3f13affa
   // reported at 01:14 and was archived at 01:24.
   var end = finished ? (when(rec.succeeded_at) || when(rec.finished_at) || when(rec.updated_at) || Date.now())
     : stopped ? (when(rec.finished_at) || when(rec.updated_at) || Date.now()) : Date.now();
   box.className = 'build-wait' + (finished ? ' finished' : stopped ? ' stopped' : asking ? ' asking' : '');
+  if (brief) {
+    box.className += ' brief';
+    link.textContent = 'See the run';
+    // Named as an addition, so one run given more work three times does not read as three runs.
+    top.appendChild(head((tool === 'one_say' || tool === 'reply_to_task') && title ? 'Added to ' + title : title, word, ''));
+    top.appendChild(link);
+    box.appendChild(top);
+    return;
+  }
   // A build still going says how long it is expected to take (task 232, problem S6).
   var expected = (finished || stopped || asking) ? '' : expectedWords(Number(rec.expected_min) || 0, (end - start) / 60000);
   top.appendChild(head(title, word, ((finished || stopped) ? 'after ' : '') + took(end - start), expected));
@@ -284,13 +306,21 @@ function draw(box, id, tool, named) {
     line = (line ? line.charAt(0).toUpperCase() + line.slice(1).replace(/\.?$/, '.')
       : 'It ended before it had saved any change.') + ' Nothing was changed.';
   }
-  if (!line && !finished) line = status === 'starting' ? 'Getting its checkout ready' : 'Thinking about its next step';
+  // A stopped run is not thinking: why it ended, or that nobody knows, and whether any of it was kept.
+  var unsaid = !line && stopped;
+  if (unsaid) {
+    line = String(rec.ended_why || '').trim();
+    line = line ? line.charAt(0).toUpperCase() + line.slice(1).replace(/\.?$/, '.') : 'It did not say why it stopped.';
+    if (rec.landed) line += ' What it had saved before that is kept.';
+  }
+  if (!line && !finished && !stopped) line = status === 'starting' ? 'Getting its checkout ready' : 'Thinking about its next step';
   // An ended or waiting run's report opens with its headline and its mark, as Rouh sends it to the
   // phone (`job_phone.page_text`): "✅ Done: <title>". Petar, 13 December 2026, of a card whose line
   // was only `**Needs you:** nothing.`: "The title and a missing and the emoji too".
   var mark = finished ? '\u2705 Done' : stopped ? '\u23f9\ufe0f Stopped' : asking ? '\u26a0\ufe0f Needs you' : '';
   line = plainLine(line, finished, !!mark);
-  if (mark) {
+  // Over its own last words; a line of ours under the card's first one needs no second headline.
+  if (mark && !unsaid) {
     var said = el('p', 'build-wait-said', mark + ': ' + (title || 'this run'));
     box.appendChild(said);
   }
@@ -301,7 +331,7 @@ function draw(box, id, tool, named) {
     now.title = line;
     box.appendChild(now);
   }
-  if (unchanged && stopped && !rec.restarted_as) box.appendChild(againButton(id, title || 'that run'));
+  if (unchanged && stopped && !rec.restarted_as && taskRecs[id]) box.appendChild(againButton(id, title || 'that run'));
 }
 
 /** A run's line in plain words: never Markdown's raw stars, ticks or hashes. A finished run's
@@ -345,20 +375,36 @@ function againButton(id, title) {
   return b;
 }
 
-/** Every line that started a run gets its block, and every block is drawn again. */
+/** Every line that gave a run work gets its block, and every block is drawn again: from the last line up, so
+ * the first one met of a run is its whole card. An answer that gave one run work twice shows it once. */
 function sweep() {
   var chips = document.querySelectorAll('.tool[data-run]');
-  for (var i = 0; i < chips.length; i++) {
-    var chip = /** @type {HTMLElement} */ (chips[i]);
+  /** @type {Record<string, { turn: Element | null }>} the message below this one that gave each run work */
+  var below = Object.create(null);
+  var i, chip;
+  for (i = 0; i < chips.length; i++) {
+    chip = /** @type {any} */ (chips[i]);
+    if (chip.__run) past[String(chip.getAttribute('data-run'))] = chip.__run;
+  }
+  for (i = chips.length - 1; i >= 0; i--) {
+    chip = /** @type {HTMLElement} */ (chips[i]);
     var id = chip.getAttribute('data-run') || '';
     var box = /** @type {HTMLElement | null} */ (chip.nextElementSibling);
-    if (!box || !box.classList.contains('build-wait') || box.getAttribute('data-for') !== id) {
+    if (box && (!box.classList.contains('build-wait') || box.getAttribute('data-for') !== id)) box = null;
+    var turn = chip.closest('.turn'), after = below[id];
+    if (after && turn && after.turn === turn) {
+      if (box) box.remove();
+      continue;
+    }
+    below[id] = { turn: turn };
+    if (!box) {
       box = el('div', 'build-wait');
       box.setAttribute('data-for', id);
-      box.setAttribute('role', 'status');
       chip.insertAdjacentElement('afterend', box);
     }
-    draw(box, id, chip.getAttribute('data-run-tool') || '', chip.getAttribute('data-run-title') || '');
+    // Only the whole card is read out as it moves on.
+    if (after) box.removeAttribute('role'); else box.setAttribute('role', 'status');
+    draw(box, id, chip.getAttribute('data-run-tool') || '', chip.getAttribute('data-run-title') || '', !!after);
   }
 }
 

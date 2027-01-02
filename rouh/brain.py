@@ -65,7 +65,7 @@ from .stopping import STOP_NOTE
 # Not used below: other modules read these here (`rouh/reading.py`, `rouh/call_makeup.py`, `rouh/claude_code_chats.py`).
 from .brain_blocks import _general_summary_block, _inboxes_line, _own_mail, _synapse_block  # noqa: F401
 from .brain_context import TURN_NOTE  # noqa: F401
-from .brain_results import RUN_TOOLS, _run_started  # noqa: F401
+from .brain_results import RUN_TOOLS, SAY_TOOLS, _run_started, run_named  # noqa: F401
 
 log = logging.getLogger("rouh.brain")
 

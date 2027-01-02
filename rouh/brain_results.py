@@ -42,9 +42,30 @@ _FIRST_LINE_SAYS = {rouhlinks.TOOL, "youtube_transcript"}
 RUN_TOOLS = frozenset({"improve_myself", "assistant_job", "delegate_task", "one_start"})
 
 
+#: Rouh's tools that give a run that exists more work. Their answer names the run first too, and is cut when long
+#: (`toolsets.jobs_one`), or kept in fewer characters as `id: <run>` (`toolresults.compact`).
+SAY_TOOLS = frozenset({"one_say", "reply_to_task"})
+
+_RUN_FIRST = re.compile(r'\s*(?:\{\s*"id"\s*:\s*"([A-Za-z0-9_.:-]{1,80})"|id:\s*([A-Za-z0-9_.:-]{1,80})(?:\s|$))')
+
+
+def run_named(name: str, text, ok: bool = True) -> str:
+    """The run a call of `RUN_TOOLS` or `SAY_TOOLS` gave work to, read off the beginning of what it answered, or "".
+
+    The beginning is enough, so it reads what was kept of a call as well as the whole answer: a chat's old lines,
+    kept before the run was named with them, get their card by it (`memory_tool_lines._line`). Petar, 2 January
+    2027: "I should be seeing the code runs in the chat". A call that failed or was refused answers in words."""
+    if not ok or name not in RUN_TOOLS | SAY_TOOLS or not isinstance(text, str):
+        return ""
+    found = _RUN_FIRST.match(text)
+    return (found.group(1) or found.group(2)) if found else ""
+
+
 def _run_started(name: str, payload, ok: bool) -> str:
-    """The id of the run a call started, or "" for any other call, a failed one, or one that only said
-    a run was already there."""
+    """The id of the run a call started or gave more work to, or "" for any other call, a failed one, or one that
+    only said a run was already there."""
+    if name in SAY_TOOLS:
+        return run_named(name, payload, ok)
     if not ok or name not in RUN_TOOLS or not isinstance(payload, str):
         return ""
     try:
