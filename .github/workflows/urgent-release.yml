@@ -16,7 +16,12 @@ on:
     types: [completed]
   schedule:
     - cron: "11,41 * * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      after:
+        description: The run of Tests on main whose end this follows
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -30,7 +35,8 @@ concurrency:
 jobs:
   step:
     name: The next step of an urgent release
-    # Not at every landing: only when one asks for it, when the tests of an urgent release end, and twice an hour.
+    # Not at every landing: only when one asks for it, when the tests of an urgent release end (main-tests.yml,
+    # urgent-next), and twice an hour.
     if: >-
       (github.event_name != 'push' || contains(join(github.event.commits.*.message, ' '), 'Release-urgent: ')) &&
       (github.event_name != 'workflow_run' || startsWith(github.event.workflow_run.head_branch, 'urgent/'))
@@ -41,6 +47,16 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+      - name: Until the tests that started this have ended
+        if: inputs.after != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AFTER: ${{ inputs.after }}
+        run: |
+          for _ in $(seq 1 30); do
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$AFTER" -q .status)" = completed ] && exit 0
+            sleep 10
+          done
       - name: The next step
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -133,6 +133,24 @@ jobs:
     uses: ./.github/workflows/stack-tests.yml
     secrets: inherit
 
+  # GitHub starts no workflow when a run that its own token started ends, and this one is started so for an urgent
+  # release. Left to the half-hourly look, which GitHub ran once in four hours on 2 January 2027, a repair that had
+  # passed waited until somebody pressed. So the end of its tests starts the next step itself, failed or passed.
+  urgent-next:
+    name: The urgent release goes on
+    needs: [test, stack]
+    if: always() && startsWith(github.ref, 'refs/heads/urgent/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      # It asks how this run ended, which GitHub says only a moment after this job has.
+      - name: The next step
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run urgent-release.yml --repo "$GITHUB_REPOSITORY" --ref main -f after="$GITHUB_RUN_ID"
+
   publish:
     name: Tell rouh.land this commit passed
     needs: [test, stack]
