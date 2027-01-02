@@ -109,7 +109,7 @@ class _Tree:
         return out
 
     def pages(self, ns) -> int:
-        return sum(self.kind[n] in ("page", "row") for n in ns)
+        return sum(self.kind.get(n) in ("page", "row") for n in ns)   # what is locked has no kind here
 
 
 def _sealed(imp, key: bytes, said: dict) -> str:

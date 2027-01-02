@@ -236,8 +236,10 @@ def _tree_of_its_owner(me, other, uid: str) -> None:
         sealed = {"key": store.b64(store.shut(store.Store(uid).key(), f"{uid}:{n + 1000} key", key)), "about": store.b64(store.shut(key, f"{uid}:{n + 1000}", b'{"t": "Sauces"}'))}
         other_ = NotionThing.objects.create(made_from=row, n=n + 1000, kind="journal", first="journal", sure=90, pages=1, said="")
         NotionItem.objects.create(made_from=row, n=n + 1000, up=n, last=n + 1000, kind="page", thing=other_.pk, **sealed)
+        NotionItem.objects.create(made_from=row, n=n + 1001, up=n, last=n + 1001, kind="page", apart=True, key="", about="")
         by = lambda got: {x["n"]: x for x in got["nodes"]}  # noqa: E731 - read where it is used
         expect(nt.why(me, uid, n)["why"] == "quartz broth" and "basalt" in nt.page(me, uid, n)["text"] and by(nt.tree(me, uid))[n + 1000]["g"] == "private", "a page does not say why it is what it is, or cannot be read")
+        expect(nt.why(me, uid, n)["under"] == 1 and len(nt.page(me, uid, n)["kids"]) == 2, "a page with a locked one inside does not open, or counts it with the open ones")
         got = nt.decide(me, uid, n, "pages", "marble words")
         expect([by(got)[x]["g"] for x in (n, n + 1000)] == ["pages", "pages"] and by(got)[n + 1000]["d"] == "private", "a word at the top does not hold for what is inside, or hides what was read there")
         expect(nt.why(me, uid, n + 1000)["from"] == n and nt.why(me, uid, n)["from"] is None, "a page does not say which page it follows")
@@ -260,7 +262,7 @@ def _tree_of_its_owner(me, other, uid: str) -> None:
             expect(False, "another person, or somebody without the PIN, reached what a Notion was taken to be")
     NotionRead.objects.filter(made_from=row).delete()
     NotionThing.objects.filter(made_from=row).delete()
-    NotionItem.objects.filter(made_from=row, n=n + 1000).delete()
+    NotionItem.objects.filter(made_from=row, n__in=[n + 1000, n + 1001]).delete()
     row.items.update(thing=0, alone="", into=-1)
 
 
