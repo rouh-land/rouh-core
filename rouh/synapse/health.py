@@ -150,6 +150,7 @@ def measured_badly(before: dict) -> str:
 def bench(who, now: float | None = None) -> list[dict]:
     """The newest measurement: there is one from the last day and a half, it measured, and it did not drift."""
     from . import db
+    from .lab import night
 
     now = now or time.time()
     org, user = str(who.org_id), str(who.user_id)
@@ -163,16 +164,27 @@ def bench(who, now: float | None = None) -> list[dict]:
     title = "Memory's nightly measurement"
     newest = rows[0]
     at = _ts(newest["started_at"]) or 0
+
+    def worded(r: dict) -> str:
+        return night.by_words({**r, "org_id": org, "user_id": user})
+
+    def unfit(r: dict) -> str:
+        return measured_badly(r.get("before") or {}) or worded(r)
+
     bad = measured_badly(newest.get("before") or {}) if newest["outcome"] != "running" else ""
+    by_words = "" if bad or newest["outcome"] not in ("baseline", "kept", "discarded") else worded(newest)
+    bad = bad or by_words
     if newest["outcome"] == "failed":
         out.append(_entry("memory.measure", title, False,
                           f"attempt {newest['number']} failed: {newest['conclusion'] or 'no reason written'}", last_at=at))
         out[-1]["part_of"] = NIGHT
     elif bad:
         out.append(_entry("memory.measure", title, False, f"attempt {newest['number']} did not measure: {bad}", last_at=at))
+        if by_words:
+            out[-1]["part_of"] = "memory.drift"
     elif newest["outcome"] == "held" and not newest.get("before") and now - at <= MEASURE_HOURS * 3600:
         done = [_ts(r["started_at"]) or 0 for r in rows if r["outcome"] not in ("failed", "running")
-                and (r.get("before") or {}).get("recall") is not None and not measured_badly(r["before"])]
+                and (r.get("before") or {}).get("recall") is not None and not unfit(r)]
         ago = _ago(now - max(done)) if done else ""
         long = not done or now - max(done) > HELD_DAYS * 86400
         why = f"attempt {newest['number']}: {newest['conclusion']}"
@@ -186,27 +198,46 @@ def bench(who, now: float | None = None) -> list[dict]:
     else:
         b = newest.get("before") or {}
         out.append(_entry("memory.measure", title, True, last_at=at,
-                          said=f"attempt {newest['number']}: recall {_pct(b.get('recall'))}, answers {_pct(b.get('answer'))}"))
+                          said=f"attempt {newest['number']}: recall {_pct(b.get('recall'))}, answers {_pct(b.get('answer'))}"
+                               + (f"; its questions were asked with {b['_stand_in']}, on this machine, because "
+                                  f"{b.get('_stand_in_why') or 'the usual one refused'}" if b.get("_stand_in") else "")))
     # Drift: the newest good measure against the median of the week of good ones before it.
-    good = [r for r in rows if r["outcome"] in ("baseline", "kept", "discarded") and not measured_badly(r.get("before") or {})]
-    # Like with like: a night answered on the plan (task 85, item 3) is compared only with such nights.
+    good = [r for r in rows if r["outcome"] in ("baseline", "kept", "discarded") and not unfit(r)]
+    # Like with like: a night answered on the plan (task 85, item 3) is compared only with such nights, and one whose
+    # questions another model stood in for (`vectors.stand_in`) with nights it stood in for too. Until there are three of
+    # those, its recall is held to the nights before all the same: which of the two asks moved recall by 0.7 points on
+    # these questions, and answers by 2.8 (20 December 2026), so recall can still be told from a fall and answers not.
+    def how(r: dict) -> tuple:
+        return tuple((r.get("before") or {}).get(k) or "" for k in ("_answered_on", "_stand_in"))
+
+    told = (("wholly_right", "questions wholly right"), ("recall", "recall"), ("answer", "answers"))
     if good:
-        how = (good[0].get("before") or {}).get("_answered_on") or ""
-        good = [r for r in good if ((r.get("before") or {}).get("_answered_on") or "") == how]
-    drift = []
-    for key, name in (("wholly_right", "questions wholly right"), ("recall", "recall"), ("answer", "answers")):
+        good = [r for r in good if how(r)[0] == how(good[0])[0]]
+        same = [r for r in good if how(r) == how(good[0])]
+        if len(same) >= 3 or not how(good[0])[1]:
+            good = same
+        else:
+            told = told[1:2]
+    drift, judged = [], False
+    for key, name in told:
         series = [(r["number"], float((r.get("before") or {})[key])) for r in good
                   if (r.get("before") or {}).get(key) is not None]
         if len(series) < 3:
             continue
+        judged = True
         latest, past = series[0], [v for _, v in series[1:8]]
         mid = statistics.median(past)
         if mid - latest[1] > DRIFT:
             drift.append(f"{name} fell to {_pct(latest[1])} (attempt {latest[0]}) from a median of {_pct(mid)} the week before")
-    if drift:
+    if by_words:
+        # Nothing says recall held, so this is no pass either: it stays failed until a night has measured.
+        out.append(_entry("memory.drift", "Memory's benchmark drift", False,
+                          f"not known: attempt {newest['number']} did not measure, {by_words}", last_at=at))
+    elif drift:
         out.append(_entry("memory.drift", "Memory's benchmark drift", False, "; ".join(drift)))
     elif good:
-        out.append(_entry("memory.drift", "Memory's benchmark drift", True, said="within 3 points of the week before"))
+        out.append(_entry("memory.drift", "Memory's benchmark drift", True, said="within 3 points of the week before" if judged
+                          else "nothing to compare with yet: fewer than three nights were measured the way the newest was"))
     return out
 
 

@@ -120,6 +120,68 @@ def _keep(ds_id: str, key: str, vec) -> None:
             fh.write("\n" * (path.stat().st_size > 0) + json.dumps([key, have[key]]))
 
 
+class NoVector(RuntimeError):
+    """A question's vector could not be made where one is needed (`needed`)."""
+
+
+_here = threading.local()
+_NEEDED: dict[str, int] = {}
+
+
+@contextlib.contextmanager
+def needed(ds_id: str = ""):
+    """A question whose vector cannot be made fails here (`NoVector`) instead of going on with words alone: for a
+    test, which would else take half a search for a measurement (2 January 2027: Voyage refused all 103 questions,
+    and the night was called an 11 point fall in recall). On this thread only, so a chat asking the same memory is
+    still answered; with `ds_id`, for every thread asking that dataset, which only a test may be asking."""
+    if ds_id:
+        with _KEEPING:
+            _NEEDED[str(ds_id)] = _NEEDED.get(str(ds_id), 0) + 1
+    else:
+        _here.needed = getattr(_here, "needed", 0) + 1
+    try:
+        yield
+    finally:
+        if ds_id:
+            with _KEEPING:
+                _NEEDED[str(ds_id)] -= 1
+        else:
+            _here.needed -= 1
+
+
+def _without(ds_id: str, model: str, why: str) -> dict:
+    """No vector for a question: words alone, and why; or `NoVector` where one is needed."""
+    if getattr(_here, "needed", 0) or _NEEDED.get(str(ds_id)):
+        raise NoVector(f"no meaning vector for the question: {why}")
+    return {"vec": None, "model": model, "why": f"{why}: words only"}
+
+
+#: The answers of a company that will not take this key at all, which asking again does not change.
+REFUSED = (401, 402, 403)
+
+
+def stand_in(ds: dict) -> tuple[str, str]:
+    """Before a test asks its questions: (the model to ask them with instead, why), or ("", "") when the one they are
+    asked with answers. Only for a key that is refused, and only by the model on this machine of the same space,
+    so the numbers can still be compared. Anything else that goes wrong is raised: it may be over in a minute."""
+    from . import localembed
+
+    _, model = maker(ds["id"], "query")
+    if ai.is_local(model):
+        localembed.prepare(wait=True)
+        return "", ""
+    try:
+        ai.embed(["Synapse checks that its questions can be asked."], model=model, purpose="voyage_check",
+                 owner={"user_id": ds.get("user_id"), "org_id": ds.get("org_id")}, input_type="query")
+        return "", ""
+    except ai.VoyageError as exc:
+        local = next((m for m in ai.space(model) if ai.is_local(m) and ai.can_embed(m)), "")
+        if exc.status not in REFUSED or not local:
+            raise
+        localembed.prepare(wait=True)
+        return local, str(exc)[:300]
+
+
 def maker(ds_id: str, input_type: str) -> tuple[str, str]:
     """(the dataset's model, the model that makes its `input_type` vectors now)."""
     key = "embed_queries_with" if input_type == "query" else "embed_documents_with"
@@ -199,12 +261,15 @@ def query(ds: dict, text: str, *, trace=None, purpose: str = "embed_query", owne
     if keeping and not keeping[2] and key in keeping[1]:
         return {"vec": keeping[1][key], "model": model, "why": ""}
     if not ai.can_embed(model):
-        return {"vec": None, "model": model, "why": f"no key for {model} on this machine: words only"}
+        return _without(ds["id"], model, f"no key for {model} on this machine")
     try:
         vec = ai.embed([text], model=model, trace=trace, purpose=purpose, owner=owner, input_type="query")[0]
     except Exception as exc:  # noqa: BLE001 - words still answer
-        log.warning("Synapse could not embed a question with %s: %s", model, type(exc).__name__)
-        return {"vec": None, "model": model, "why": f"{type(exc).__name__}: {exc}"[:300] + " - words only"}
+        status = getattr(exc, "status", None)
+        # The company's own words only when it refused the key: any other answer could quote the question.
+        said = f" {exc}"[:300] if status in REFUSED else f" ({status})" if status else ""
+        log.warning("Synapse could not embed a question with %s: %s%s", model, type(exc).__name__, said)
+        return _without(ds["id"], model, f"{type(exc).__name__}: {exc}"[:300])
     if keeping:
         _keep(ds["id"], key, vec)
     return {"vec": vec, "model": model, "why": ""}

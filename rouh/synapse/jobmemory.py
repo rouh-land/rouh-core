@@ -74,7 +74,7 @@ def for_brief(brief: str, org_id: str | None = None, *, unattended: bool = False
     # A run Rouh starts by itself sees only the silos runs may see; the person's own jobs see what they see.
     base = datasets.me(ds)
     asker = silos.asker(silos.for_runs(ds["user_id"], ds["org_id"]), base) if unattended else base
-    got = vectors.query(ds, text[:1000], owner=datasets.me(ds))
+    got = vectors.query(ds, text[:1000], owner=datasets.owner_of(ds))
     found = search.hybrid(ds["id"], text[:1000], got.get("vec"), asker=asker, settings=s,
                           depth=40, model=got.get("model"))
     ids = [f["item_id"] for f in found["items"][:TAKE * 4]]

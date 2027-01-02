@@ -198,12 +198,23 @@ def _measure(org: str, user: str, attempt: dict) -> dict:
     except heldout.Refused:
         plan = False
     judged = plan or _judge_frozen(org, user, code)
-    frozen = evalbench.run(org, user, judge=judged, plan=plan)
+    # Every question is searched by meaning too or fails, and a refused key has them asked with the model on this
+    # machine, as in `night.py`.
+    from ... import lean
+    from .. import vectors
+
+    lean.require("synapse_tests", org)
+    ds = evalbench.frozen(org, user)
+    instead, why_instead = vectors.stand_in(ds)
+    with vectors.needed(ds["id"]), vectors.lab_choice(ds["id"], queries=instead or None):
+        frozen = evalbench.run(org, user, judge=judged, plan=plan)
     # Asked to be judged, but the judge could not answer tonight: run unjudged, with no answers paid for
     # (`evalbench._judge_tonight`, task 182), and said so.
     skipped = judged and not frozen.get("judged")
     judged = bool(frozen.get("judged"))
     before = evalbench.measures(frozen)
+    if instead:
+        before.update(_stand_in=instead, _stand_in_why=why_instead)
     spend = float(frozen.get("spend_usd") or 0)
     lines = [f"Frozen set ({'answered and judged on the Claude plan' if plan else 'judged' if judged else 'not judged'}): "
              + (f"wholly right {_pct(before.get('wholly_right'))}, " if before.get("wholly_right") is not None else "")

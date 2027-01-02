@@ -31,6 +31,12 @@ plan is new again within `ROOM_HOURS`, and else ends at once as held off, with t
 again (`_no_room`). On 31 December 2026 a night tried 18 times in two hours against a plan 65% used, and was then
 called failed. That nothing is measured for too long is still a failure (`health.HELD_DAYS`).
 
+**Every question is searched by meaning too, or it is not measured** (`vectors.needed`). On 2 January 2027 Voyage
+refused the key for every question, each went on with words alone, and the night was taken for an 11 point fall in
+recall and judged an idea by it. A key that is refused now has the whole night asked with the model on this machine,
+of the same space (`vectors.stand_in`), which the attempt says (`_stand_in`) and the drift check compares only with
+nights asked the same way. A night from before that was searched by words alone is no measurement (`by_words`).
+
 The benchmark itself (`evalbench.py`, `evaluate.py`) is used as it is and not changed, so its fingerprint holds.
 """
 from __future__ import annotations
@@ -148,12 +154,28 @@ def put(org: str, user: str, number, **fields) -> dict:
         return now
 
 
+def by_words(row: dict) -> str:
+    """Why this night measured nothing though it has figures, or "": its questions were searched and not one
+    question's vector was ever kept, so every one of them was searched by words alone."""
+    where = folder(row["org_id"], row["user_id"], row["number"])
+    with contextlib.suppress(OSError):
+        kept = where / "vectors.jsonl"
+        if kept.exists() and kept.stat().st_size:
+            return ""
+        if any(k[:2] == ("pack", "before") for k in Rows(where, make=False).rows):
+            return ("its questions were searched by words alone, because no meaning vector could be made for any of "
+                    "them, so its figures are not comparable")
+    return ""
+
+
 class Rows:
     """What the night has measured so far, a line at a time, read back after a restart."""
 
-    def __init__(self, where: Path) -> None:
+    def __init__(self, where: Path, make: bool = True) -> None:
+        """`make` False only reads what is there."""
         self.path = where / "rows.jsonl"
-        where.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if make:
+            where.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.rows: dict[tuple, dict] = {}
         self._lock = threading.Lock()
         cut = False
@@ -164,9 +186,15 @@ class Rows:
                 with contextlib.suppress(ValueError, KeyError):      # a line a restart cut in half
                     r = json.loads(line)
                     self.rows[tuple(r["_key"])] = r
-        if cut:
+        if cut and make:
             with open(self.path, "a") as fh:
                 fh.write("\n")
+
+    def begin_again(self) -> None:
+        """Nothing measured yet: what was asked with one model is never mixed with what is asked with another."""
+        with self._lock:
+            self.path.unlink(missing_ok=True)
+            self.rows.clear()
 
     def get(self, *key) -> dict | None:
         return self.rows.get(tuple(str(k) for k in key))
@@ -207,13 +235,19 @@ def _all(todo: list, one, *, tries: int = TRIES) -> list[str]:
     return why
 
 
+#: The label of a question asked and thrown away (`_warm`).
+WARMING = "warming"
+
+
 def _retrieve(ds: dict, q: dict, override: dict, label: str) -> dict:
-    """One question searched and packed as a chat's `synapse_query` is, and what it handed over."""
-    from .. import recall
+    """One question searched and packed as a chat's `synapse_query` is, and what it handed over. One that is
+    measured fails when its vector cannot be made; one asked only to warm the search up does not."""
+    from .. import recall, vectors
 
     s = datasets.settings(ds, override)
-    row = evaluate.ask_one(ds, s, q, {"label": label, "override": override}, evalbench.MemTrace(ds["id"]),
-                           judge_it=False)
+    with contextlib.nullcontext() if label == WARMING else vectors.needed():
+        row = evaluate.ask_one(ds, s, q, {"label": label, "override": override}, evalbench.MemTrace(ds["id"]),
+                               judge_it=False)
     if row.get("error"):
         raise RuntimeError(row["error"])
     pack = (db.row("SELECT pack FROM synapse.query WHERE id = %s", (row["query"],)) or {}).get("pack") or {}
@@ -244,7 +278,7 @@ def _warm(ds: dict, qs: list[dict]) -> None:
 
     with vectors.lab_choice(ds["id"], queries="voyage-4-nano"):
         for _ in range(2):
-            _all(qs[:: max(1, len(qs) // 12)], lambda q: _retrieve(ds, q, dict(evalbench.PINNED), "warming"), tries=1)
+            _all(qs[:: max(1, len(qs) // 12)], lambda q: _retrieve(ds, q, dict(evalbench.PINNED), WARMING), tries=1)
 
 
 def _questions(ds: dict) -> list[dict]:
@@ -447,14 +481,28 @@ def before(org: str, user: str, number) -> dict:
         put(org, user, number)
 
     todo = [q for q in qs if not rows.get("pack", "before", q["id"], 0)]
+    instead = state(org, user, number).get("stand_in") or ""
+    if todo and not instead:
+        try:
+            instead, why = vectors.stand_in(ds)
+        except Exception as exc:  # noqa: BLE001 - tried again on the next beats, and said when it stays so
+            raise Unmeasured(f"no question can be searched by meaning now: {type(exc).__name__}: {exc}"[:400]) from exc
+        if instead:
+            log.warning("the nightly Synapse attempt %s asks its questions with %s: %s", number, instead, why)
+            rows.begin_again()
+            todo = qs
+            put(org, user, number, stand_in=instead, stand_in_why=why)
     if todo:
         _warm(ds, qs)
         # Made anew here, as every night before made them, and used again when the idea is compared.
-        with vectors.kept(ds["id"], where / "vectors.jsonl", fresh=True):
+        with vectors.lab_choice(ds["id"], queries=instead or None), \
+                vectors.kept(ds["id"], where / "vectors.jsonl", fresh=True):
             _enough(_all(todo, pack), "searched")
     _answers(org, user, number, ds, qs, rows)
     got = measured(ds, qs, rows, "before")
     got.update(_current(org, user, number, rows))
+    if instead:
+        got.update(_stand_in=instead, _stand_in_why=state(org, user, number).get("stand_in_why") or "")
     bad = health.measured_badly(got)
     if bad:
         raise Unmeasured(bad)
@@ -553,7 +601,8 @@ def trying(org: str, user: str, number) -> dict:
                 rows.add(("pack", way, q["id"], n), _retrieve(ds, q, ways[way], "nightly idea"))
         put(org, user, number)
 
-    with vectors.kept(ds["id"], where / "vectors.jsonl"):
+    with vectors.lab_choice(ds["id"], queries=st.get("stand_in") or None), \
+            vectors.kept(ds["id"], where / "vectors.jsonl"):
         # Which goes first is turned about, question by question and round by round, so neither gets the warm seat.
         todo = [(q, n, ("now", "idea") if (k + n) % 2 else ("idea", "now")) for n in range(ROUNDS)
                 for k, q in enumerate(qs) if not (rows.get("pack", "now", q["id"], n) and rows.get("pack", "idea", q["id"], n))]
@@ -574,7 +623,7 @@ def trying(org: str, user: str, number) -> dict:
 def _finish(org, user, number, ds, qs, rows, idea, c, v) -> dict:
     row = improvements.one(org, user, number) or {}
     first, now, after = row.get("before") or {}, measured(ds, qs, rows, "now"), measured(ds, qs, rows, "idea")
-    now.update({k: x for k, x in first.items() if k.startswith("current.")})
+    now.update({k: x for k, x in first.items() if k.startswith(("current.", "_stand_in"))})
     # The speed of what runs now stays the first pass's, which every night before is measured by; the idea's is
     # that and the difference found side by side.
     for k in ("p50_ms", "p95_ms"):
@@ -812,7 +861,8 @@ def read(row: dict) -> str:
     lines += ["", "Earlier attempts, newest first:"]
     for r in improvements.listing(org, user):
         if r.get("chosen") and r["chosen"] not in ("measure only", improvements.HELD) and r["number"] != number:
-            lines.append("- " + improvements.summary_line(r) + (f" {r['conclusion'][:300]}" if r.get("conclusion") else ""))
+            lines.append("- " + improvements.summary_line(r) + (f" {r['conclusion'][:300]}" if r.get("conclusion") else "")
+                         + (f" It counts as not tried: {no}." if (no := by_words(r)) else ""))
     return "\n".join(lines)
 
 

@@ -13,7 +13,9 @@ model so nothing is fetched and no network is used:
 - search compares a question with every vector of its space, voyage-4's and voyage-4-nano's, and
   never with another model's;
 - Tune's move of a dataset to voyage-4-nano finishes even when passages are stored by voyage-4-nano
-  during it, and keeps the old vectors to put back.
+  during it, and keeps the old vectors to put back;
+- a test of memory never takes a search by words alone for a measurement, while a chat is still answered by it
+  (2 January 2027: Voyage refused the key, and the night was called a fall in recall).
 """
 from __future__ import annotations
 
@@ -203,4 +205,52 @@ def move_to_nano() -> None:
                "the dataset does not say its vectors are voyage-4-nano's")
     finally:
         db.run("DELETE FROM synapse.job WHERE dataset_id = %s", (ds["id"],))
+        db.run("DELETE FROM synapse.dataset WHERE id = %s", (ds["id"],))
+
+
+@check("local_embed", "a test of memory never measures a search by words alone",
+       "when Voyage refuses the key a chat is still answered by words, a question a test asks fails and says why, the "
+       "test is asked with voyage-4-nano instead, and trouble that may pass is raised, never stood in for", needs_db=True)
+def measured_by_meaning() -> None:
+    import concurrent.futures
+
+    from rouh.synapse import ai, db, localembed, vectors
+
+    ds = db.row("INSERT INTO synapse.dataset (org_id, user_id, name, vec_model, owner_name) VALUES "
+                "(%s, %s, 'Self-check: measured by meaning', 'voyage-4', 'A. Tester') RETURNING *",
+                (str(uuid.uuid4()), str(uuid.uuid4())))
+    was, status = ai.embed, [403]
+
+    def embed(texts, *, model, **kw):
+        if model == "voyage-4":
+            raise ai.VoyageError(f"Voyage AI answered {status[0]}: no", status[0])
+        return was(texts, model=model, **kw)
+
+    def asked() -> str:
+        try:
+            return "a vector" if vectors.query(ds, "where was it held")["vec"] else "words"
+        except vectors.NoVector as exc:
+            return str(exc)
+
+    ai.embed = embed
+    try:
+        with _Keys("k"), localembed.using(_Stand()), concurrent.futures.ThreadPoolExecutor(1) as chat:
+            expect(asked() == "words", "a chat is not answered by words when Voyage refuses the key")
+            with vectors.needed():
+                expect("403" in asked(), "a test's question went on without its vector, or did not say why")
+                expect(chat.submit(asked).result() == "words", "a test made a chat beside it fail")
+            with vectors.needed(ds["id"]):
+                expect("403" in chat.submit(asked).result(), "a test's other threads went on without the vector")
+            expect(asked() == "words", "a chat after the test is not answered by words")
+            instead, why = vectors.stand_in(ds)
+            expect(instead == "voyage-4-nano" and "403" in why, f"a refused key was stood in for by {instead!r}: {why}")
+            with vectors.needed(), vectors.lab_choice(ds["id"], queries=instead):
+                expect(asked() == "a vector", "the stand-in made no vector")
+            status[0] = 503
+            try:
+                expect(False, f"trouble that may pass was stood in for: {vectors.stand_in(ds)}")
+            except ai.VoyageError:
+                pass
+    finally:
+        ai.embed = was
         db.run("DELETE FROM synapse.dataset WHERE id = %s", (ds["id"],))
