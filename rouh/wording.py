@@ -40,6 +40,9 @@ WHOLE = {
     "Every task in your workspace": "Everything in your workspace",
     "Every task": "All content",
     "Tasks": "Content",
+    "in the task list": "in Content",
+    "Asks for a name, then makes a task with that name: a piece of work with its own folder, steps and chats. Rouh files it into the project it fits by itself, and it appears in the task list.":
+        "Makes an empty page and opens it: type its name, then what it says. It saves itself, and Rouh files it into the project it fits a little later.",
     "What is the task called?": "What is it called?",
     "No tasks yet.": "Nothing here yet.",
     "Make task": "Make it",

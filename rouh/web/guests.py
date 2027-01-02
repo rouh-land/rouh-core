@@ -67,7 +67,7 @@ from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, Streami
 from django.middleware.csrf import get_token
 from django.shortcuts import render
 
-from rouh import (askai, comments, dreamshare, made_by, mailer, modeldefaults, pagehistory, pages,
+from rouh import (askai, comments, content, dreamshare, made_by, mailer, modeldefaults, pagehistory, pages,
                   sharing, taskshare, trialshare)
 from rouh.config import config
 from rouh.tenancy import GUEST_ORG, Identity
@@ -192,7 +192,10 @@ def _letter(owner: str, share: dict, has_account: bool, message: str = "") -> ma
         access = "View and edit" if edit else "View only"
     base = sharing.share_base(config.public_url)
     message = clean_message(message)
-    head = f"{owner} shared {what} with you on Rouh:\n\n  {title}\n  ({access})\n\n"
+    # Where things are called by their own names (`rouh/content.py`), so is this: never "an item", never "a page".
+    named = bool(share["title"]) and content.on() and (taskshare.is_task(share["rel"]) or what == "a page")
+    head = (f"{owner} shared {title} with you on Rouh.\n\n  ({access})\n\n" if named else
+            f"{owner} shared {what} with you on Rouh:\n\n  {title}\n  ({access})\n\n")
     if message:
         head += f"{owner} wrote:\n\n" + "\n".join(
             "  " + line if line else "" for line in message.split("\n")) + "\n\n"
@@ -200,7 +203,7 @@ def _letter(owner: str, share: dict, has_account: bool, message: str = "") -> ma
         link = base + share["path"]
         text = (head + f"You can {can}. Open it here, signed in as {share['email']}:\n\n"
                 f"  {link}\n\nEverything shared with you is at " + base + "/shared\n")
-        button, lead = f"Open the {what.split(" ", 1)[1]}", f"You can {can}."
+        button, lead = "Open it" if named else f"Open the {what.split(" ", 1)[1]}", f"You can {can}."
     else:
         # Through rouh.land (step 176-26): the link is the share on this Rouh's relay address, and
         # opening it asks rouh.land who they are. No account is made here and no form is filled in.
@@ -211,7 +214,7 @@ def _letter(owner: str, share: dict, has_account: bool, message: str = "") -> ma
                 + LAND_SAID.format(email=share["email"]) + "\n\n"
                 f"This invitation is for {share['email']} alone. If you were not expecting "
                 "it, you can ignore this letter.\n")
-        button = f"Open the {what.split(" ", 1)[1]}"
+        button = "Open it" if named else f"Open the {what.split(" ", 1)[1]}"
         lead = f"You can {can}. " + LAND_SAID.format(email=share["email"])
     e = html.escape
     said = ("" if not message else
@@ -222,8 +225,9 @@ def _letter(owner: str, share: dict, has_account: bool, message: str = "") -> ma
     body = (
         '<div style="font:15px/1.55 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;'
         'color:#1b1c1e;max-width:520px">'
-        f"<p>{e(owner)} shared {e(what)} with you on Rouh:</p>"
-        f'<p style="font-size:18px;font-weight:600;margin:14px 0 4px">{e(title)}</p>'
+        + (f'<p style="font-size:18px;font-weight:600;margin:14px 0 4px">{e(owner)} shared {e(title)} with you</p>' if named else
+           f"<p>{e(owner)} shared {e(what)} with you on Rouh:</p>"
+           f'<p style="font-size:18px;font-weight:600;margin:14px 0 4px">{e(title)}</p>') +
         f'<p style="margin:0 0 14px;color:#5d6674;font-size:13px">{e(access)}</p>'
         + said +
         f"<p>{e(lead)}</p>"
