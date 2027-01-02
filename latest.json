@@ -4,12 +4,12 @@
   "stopped": "",
   "said": "",
   "reached": "Rouh's own check (rouh doctor)",
-  "install_seconds": 130,
+  "install_seconds": 128,
   "reply_seconds": 185,
-  "reply": "664",
+  "reply": "762",
   "enter_pressed": 2,
-  "cost_usd": 0.068167,
-  "month_usd": 0.342925,
+  "cost_usd": 0.070238,
+  "month_usd": 0.413163,
   "model_calls": [
     {
       "purpose": "key_check_anthropic",
@@ -71,26 +71,53 @@
       "status": "ok",
       "http_status": 200,
       "read": 4043,
-      "wrote": 501,
-      "usd": 0.006548
+      "wrote": 550,
+      "usd": 0.006793
+    },
+    {
+      "purpose": "synapse_embed_xray",
+      "model": "voyage-4-nano",
+      "status": "ok",
+      "http_status": 200,
+      "read": 62,
+      "wrote": 0,
+      "usd": 0
+    },
+    {
+      "purpose": "synapse_embed_passages",
+      "model": "voyage-4-nano",
+      "status": "ok",
+      "http_status": 200,
+      "read": 11,
+      "wrote": 0,
+      "usd": 0
     },
     {
       "purpose": "synapse_map_areas",
       "model": "claude-haiku-4-5",
       "status": "ok",
       "http_status": 200,
-      "read": 327,
+      "read": 331,
       "wrote": 28,
-      "usd": 0.000467
+      "usd": 0.000471
+    },
+    {
+      "purpose": "brief_world",
+      "model": "claude-haiku-4-5",
+      "status": "ok",
+      "http_status": 200,
+      "read": 1507,
+      "wrote": 20,
+      "usd": 0.001607
     },
     {
       "purpose": "chat, by Claude Code",
       "model": "claude-haiku-4-5-20251001",
       "status": "ok",
       "http_status": 200,
-      "read": 47497,
-      "wrote": 56,
-      "usd": 0.05964875
+      "read": 47657,
+      "wrote": 59,
+      "usd": 0.05986375
     }
   ],
   "broken_on_purpose": "",
@@ -124,7 +151,7 @@
     {
       "name": "Get the updater",
       "ok": true,
-      "seconds": 4
+      "seconds": 5
     },
     {
       "name": "The question about this machine",
@@ -134,7 +161,7 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 93
+      "seconds": 91
     },
     {
       "name": "Setup opens",
@@ -154,7 +181,7 @@
     {
       "name": "The first page, in a browser",
       "ok": true,
-      "seconds": 14
+      "seconds": 10
     },
     {
       "name": "Your details are taken",
@@ -164,7 +191,7 @@
     {
       "name": "The emailed code",
       "ok": true,
-      "seconds": 8
+      "seconds": 9
     },
     {
       "name": "The account and the birth",
@@ -184,7 +211,7 @@
     {
       "name": "Setup finishes",
       "ok": true,
-      "seconds": 7
+      "seconds": 12
     },
     {
       "name": "The first AI reply",
@@ -201,11 +228,11 @@
   "installer": "rouh.land's own install.sh",
   "base": "1.0.33",
   "release": "20261231175151",
-  "commit": "3fce6efe42",
+  "commit": "6e24798f5b",
   "v": 1,
   "result": "success",
-  "why": "Rouh 1.51.0 came out",
-  "at": "2027-01-02T01:38:06Z",
+  "why": "nightly",
+  "at": "2027-01-02T08:28:42Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/53229834395"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/53271633944"
 }
