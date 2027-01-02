@@ -96,7 +96,7 @@ window.RouhCq = cqWatch;
 /* The one main button of a screen (‹owner›, 2 January 2027, task 259: the important or primary button is yellow). Each
    main button draws with --main (midnight.css, part 3), so one alone on a screen is yellow with nothing done here. Where
    several stand together at most one keeps it: the one in the window on top, then the one marked `data-main-btn`, then
-   the one of the form being filled in. Otherwise none is the main step, and all keep the blue (`data-not-main`).
+   the one of the form being filled in, then the only one on the screen that is open beside the chat. Otherwise none is the main step, and all keep the blue (`data-not-main`).
    It runs only where the yellow is on. */
 var MAIN_BTNS = '.primary, .ac-main, .ou-primary, .ct-save, .ab-yes, .pp-go, .ib-step-go, .pe-go, .aps-strong, .bx-primary, .dc-main, '
   + '.dv-primary, .pair-bar-go, .hh-main, .hb2-cta, .inc-primary, .mc-primary, .nf-primary, .off-primary, '
@@ -112,6 +112,9 @@ function mainButton() {
   var from = over.length ? over : all, form = document.activeElement && document.activeElement.closest('form');
   var one = from.length === 1 ? from[0] : from.filter(function (e) { return e.hasAttribute('data-main-btn'); })[0]
     || (form && from.filter(function (e) { return form.contains(e); })[0]) || null;
+  // A screen beside a chat that has one of its own ("Set up chat" before the first key): what was opened goes first.
+  var opened = one ? [] : from.filter(function (e) { return e.closest('#canvasPanel'); });
+  if (opened.length === 1) one = opened[0];
   // The menu open over a screen has its own, Chats: one yellow button in sight, so the screen under it goes blue.
   var chats = document.getElementById('generalRow');
   if (!over.length && chats && chats.getClientRects().length && chats.getBoundingClientRect().right > 0 && mainSeen(chats)

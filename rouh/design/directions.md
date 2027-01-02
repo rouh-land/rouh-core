@@ -93,7 +93,7 @@ Calm, grown-up, never childish. The values are in part 1 of `rouh/static/midnigh
 
 **A change of tones takes nothing away.** ‹owner›, 2 January 2027, after the night was made darker and its hills, stars and dusk sank into it: "you removed a lot of the graphics ... I liked it and I never said remove it ... I just wanted everything to be darker tones". So a request about tones or colours changes those and nothing else. No drawn part goes, moves or fades until it has to be looked for, unless they say so. Set before and after side by side, on a phone, a tablet and a computer, with the lists as long as theirs, and find every part again. This holds for both directions.
 
-**A screen inside Rouh** draws with the names at the top of `rouh/static/app.css` and no fixed grey, black or blue of its own. Where the midnight look is switched on it has the night by itself, and where it is not yet, it matches the screens round it. Look at both. Headlines: `font-family: var(--display, var(--sans))`.
+**A screen inside Rouh** draws with the names at the top of `rouh/static/app.css` and no fixed grey, black or blue of its own. Where the midnight look is switched on it has the night by itself, and where somebody has turned it off, it matches the screens round it. Look at both. Headlines: `font-family: var(--display, var(--sans))`.
 
 **A page that stands alone** carries the values in itself (an explainer, a report), or, when Rouh serves it from a template, has `{% midnight %}` at the end of its head. On a screen it is midnight; for a reader whose device is light, and on paper, the same page is ink on white:
 

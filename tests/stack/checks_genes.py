@@ -252,8 +252,13 @@ def travel_page(s: Stack) -> None:
     belt = things["Belt"]["id"]
     post(s, f"/api/travel/{number}", {"act": "out", "item": belt, "on": True})
     less = post(s, f"/api/travel/{number}", {"act": "group", "group": papers["id"], "on": False})
-    expect([o["words"] for o in less["out"]] == ["Belt"] and [g["name"] for g in less["out_groups"]] == ["Papers"]
-           and papers["id"] not in {g["id"] for g in less["groups"]}, f"what is not needed is not at the end: {less['out']}, {less['out_groups']}")
+    # Since 2 January 2027 a group that is not needed keeps its name, empty, and its things are under what is not needed,
+    # each with a why; what was taken off by hand has none.
+    gone = {o["id"] for o in less["out"] if o["why"]}
+    kept = next((g for g in less["groups"] if g["id"] == papers["id"]), None)
+    expect([o["words"] for o in less["out"] if not o["why"]] == ["Belt"] and kept is not None and not kept["items"]
+           and papers["items"] and {i["id"] for i in papers["items"]} <= gone,
+           f"what is not needed is not at the end: {less['out']}, {kept}")
     whole = {g["id"]: {i["id"] for i in g["items"]} for g in api(s, "/api/travel/list", "groups")["groups"]}
     expect(papers["id"] in whole and belt in whole[clothes["id"]], "taking something off one trip changed the whole list")
     post(s, f"/api/travel/{number}", {"act": "out", "item": belt, "on": False})

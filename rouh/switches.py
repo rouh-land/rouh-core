@@ -202,10 +202,6 @@ CREATOR_OWN = {"orb_cornfield": "The open orb's music as Cornfield Chase, Hans Z
                # The owner, 31 December 2026: on their own Rouh first; on other people's only once they have used it and are
                # happy with it. Then this line goes, and every Rouh has it.
                "active_clear": "Active in its clearer look: a bar for every job under its picture, and room for the name",
-               # The owner, 1 January 2027 (task 259): theirs first, other people's once they have used it.
-               "midnight_look": "Rouh at midnight: the midnight blue look on every general screen (off is the black one)",
-               # The owner, 2 January 2027: "use the yellow buttons for when it is important or primary". Part of midnight.
-               "midnight_yellow": "At midnight, the one main button of a screen in yellow, and Chats in the menu",
                # The owner, 2 January 2027: the method has met few real Notions and still misses private pages, so it is theirs
                # until they say otherwise. Then this line goes, and every Rouh has it (`rouh/notion_read.py`).
                # The owner, 2 January 2027: "okay we go with this. this is our plan. do it". Theirs first; other people's Rouhs, the

@@ -13,4 +13,4 @@
 }
 .np-card, .np input { border-color: transparent; }
 .np input { background: #222e6f; }
-.np-go { border-radius: 14px 14px 5px 14px; }
+.np .np-go { background: var(--main, var(--accent)); color: var(--main-ink, var(--accent-ink)); border-radius: 14px 14px 5px 14px; }

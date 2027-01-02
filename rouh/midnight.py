@@ -8,7 +8,9 @@ sheet in their head (`head`).
 A screen made later has the look by itself when it draws with the names at the top of `rouh/static/app.css` and with no
 fixed grey or black of its own. An app with a look of its own sets its own names inside itself and keeps it.
 
-It is the Creator Rouh's owner's alone (`switches.CREATOR_OWN`) until they say that every Rouh may have it.
+It is every Rouh's since 2 January 2027 (the owner: "And we want this for everybody, not just me"): on for a new one, and
+on for an older one at its next update. Whoever turned it off themselves keeps it off: only an off that Rouh itself wrote,
+while the look was the Creator Rouh's alone, is turned on again (`switches._no_longer_creator_only`).
 """
 from __future__ import annotations
 
@@ -16,9 +18,11 @@ from functools import lru_cache
 from pathlib import Path
 
 NAME = "midnight_look"
+TITLE = "Rouh at midnight: the midnight blue look on every general screen (off is the black one)"
 #: The main button of a screen in yellow, Chats in the menu among them (the owner, 2 January 2027: "Yes, use the yellow buttons
 #: for when it is important or primary"). Part of the look, with a switch of its own.
 YELLOW = "midnight_yellow"
+YELLOW_TITLE = "At midnight, the one main button of a screen in yellow, and Chats in the menu"
 #: The same yellow for the pages that stand alone: what a main button draws with (midnight.css, part 3).
 MAIN = ":root { --main: #ffd04a; --main-ink: #1d1402; }\n"
 _STATIC = Path(__file__).resolve().parent / "static"
@@ -39,17 +43,15 @@ def on(request) -> bool:
 
 def _on(request) -> bool:
     try:
-        from . import creator_marks, switches
+        from . import switches
         from .web.common import who
 
         user = getattr(request, "user", None)
         if user is None or not user.is_authenticated:
-            return creator_marks.here() and switches.on(NAME)
+            return switches.on(NAME)
         me = who(request)
         org = getattr(me, "org_id", None) or None
-        if not creator_marks.here(org):
-            return False
-        switches.register(NAME, switches.CREATOR_OWN[NAME], org_id=org)
+        switches.register(NAME, TITLE, org_id=org)
         return switches.on_for(NAME, me)
     except Exception:  # noqa: BLE001 - a look is never worth a broken page
         return False
@@ -63,9 +65,12 @@ def yellow(request) -> bool:
         from . import switches
         from .web.common import who
 
+        user = getattr(request, "user", None)
+        if user is None or not user.is_authenticated:
+            return switches.on(YELLOW)
         me = who(request)
         org = getattr(me, "org_id", None) or None
-        switches.register(YELLOW, switches.CREATOR_OWN[YELLOW], org_id=org)
+        switches.register(YELLOW, YELLOW_TITLE, org_id=org)
         return switches.on_for(YELLOW, me)
     except Exception:  # noqa: BLE001 - a look is never worth a broken page
         return False

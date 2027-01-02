@@ -6,5 +6,49 @@ strong { color: #eef1fb; }
 a, button.paste { color: #b9d0ff; }
 input { background: #0f1945; border-color: #27336c; color: #eef1fb; }
 input:focus, a:focus-visible, button.paste:focus-visible { outline-color: #dbe6ff; }
-button, .button { background: #a8c4ff; color: #070e2f; border-radius: 14px 14px 5px 14px; }
-button:hover, .button:hover { background: #c2d6ff; }
+button, .button { background: var(--main, #a8c4ff); color: var(--main-ink, #070e2f); border-radius: 14px 14px 5px 14px; }
+button:hover, .button:hover { background: color-mix(in srgb, var(--main, #a8c4ff) 80%, #fff); }
+
+/* The parts the first set-up and the connecting pages (Claude, ChatGPT, a link) draw for themselves. Their own styles are in
+   the body, after this sheet, so each rule here starts from `html body`. */
+html body .kind, html body .tile, html body .note, html body .joined, html body .quiet:not(details),
+html body button.second, html body a.button.second, html body code { background: #0f1945; border-color: #27336c; color: #eef1fb; }
+html body .kind:hover, html body .quiet:not(details):hover, html body button.second:hover, html body a.button.second:hover { background: #16225a; }
+html body .kind.primary, html body .choice { background: #121d52; border-color: #8ba4f0; }
+html body .kind.primary:hover { background: #16225a; }
+html body .kind.soon, html body .kind.soon:hover { background: #0a1236; border-color: transparent; }
+html body .kind .k-go { border-color: #3a4a8c; color: #c9d6ff; border-radius: 14px 14px 5px 14px; }
+html body .kind.primary .k-go { background: var(--main, #a8c4ff); border-color: transparent; color: var(--main-ink, #070e2f); }
+html body .kind.primary:hover .k-go { background: color-mix(in srgb, var(--main, #a8c4ff) 80%, #fff); }
+html body .kind.soon .k-go, html body .kind.soon:hover .k-go { background: none; border-color: transparent; }
+html body .kind .k-what, html body .kind .k-list, html body p.lead, html body .note, html body .guide, html body .tile span,
+html body .agree label, html body .choice ul, html body .saved, html body .bigname { color: #ccd4f2; }
+html body .kind.soon .k-name, html body .kind.soon .k-what, html body .kind.soon .k-list, html body .kind.soon .k-list b,
+html body .kind.soon .k-go, html body .either, html body .small:not(.free), html body .facts dt, html body .facts .soon,
+html body .tile small, html body .opt { color: #a3aed8; }
+html body .dots i { background: #27336c; }
+html body .dots i.on { background: #a8c4ff; }
+html body .tile:focus-visible, html body .kind:focus-visible, html body div.kind:has(button.k-go:focus-visible),
+html body .joined:focus-within { outline-color: #dbe6ff; }
+html body .joined input { background: none; }
+html body .ghost, html body .out-ind button { background: none; color: #b9d0ff; border-radius: 0; }
+html body details.change, html body .out-ind, html body .elsewhere li + li, html body details:not(.brown-toggle) { border-color: #27336c; }
+html body .chats { border-color: transparent; }
+html body input:focus { border-color: transparent; }
+html body label.kindpick { background: #0f1945; border-color: #27336c; }
+html body label.kindpick b { color: #eef1fb; }
+html body label.kindpick span { color: #a3aed8; }
+html body label.kindpick:has(input:checked) { background: #16225a; border-color: #8ba4f0; }
+html body label.kindpick:focus-within { outline-color: #dbe6ff; }
+html body label.way { background: #0f1945; border-color: #27336c; }
+html body label.way:has(input:checked) { background: #16225a; border-color: #8ba4f0; }
+html body label.way .also, html body .checks li:not(.met, .open), html body legend { color: #a3aed8; }
+html body label.way .wl { color: #ccd4f2; }
+html body .opt, html body .k-soon { border-color: #5a69a8; }
+/* Long pages reach down over the hills and the house: there the words' own ground is darker, with no edge, so they stay easy
+   to read. A short one, such as the sign-in, keeps the whole sky. */
+html body main:has(.dots, .chats, .kindpick, ol) { background: rgb(6 10 33 / .88); box-shadow: 0 0 22px 22px rgb(6 10 33 / .88); border-radius: 20px; }
+/* One main button on a page: the key for the chats is the second thing to do there. */
+html body .chats button:not(.quiet) { background: #1c265f; color: #eef1fb; }
+html body .chats button:not(.quiet):hover { background: #27336c; }
+html body ol.ways { color: #b3bcdf !important; }
