@@ -53,3 +53,26 @@ Rouh's draft, from the owner's words. Most frequent: 1, then 2.
 13. **"I added something odd. Is its picture coming?"**
    Starts: adding a thing nobody has a picture of. Answer: at once a brush at work where its picture will be, then the picture, by itself. When none comes, the nearest one stands there and it is said once.
    Target: 0 presses; the sign in under a second; nothing else on the page moves.
+
+## The third round, 2 January 2027
+
+These replace where 5 and 9 start and how 4 takes a thing off.
+
+14. **"Which trips have we got coming?"**
+   Starts: Travel. Answer: every trip ahead as its poster, with its days and what is left. Action: open one. Past trips are on the second tab.
+   Target: 0 presses to see them, 1 to the list of one, 1 to the past ones, and back to the same place.
+
+15. **"Here is the booking. Make the trip."**
+   Starts: Travel, on a phone, with an email just copied or a screenshot just taken. Action: New trip, paste or pick it, Next. Answer: the place, the days, the nights, what it is for and what is to do, each where it can be put right; what was not in it is asked for. Action: Make the list.
+   Target: 3 presses and a paste; under 20 s with the reading; nothing invented.
+
+16. **"We don't need this one. Nor any of the electronics."**
+   Starts: the trip, nothing or something packed. Action: the cross in the corner of the thing, or beside the group's name.
+   Target: 1 press each; never by mistake for packing, never for what is packed already, with Undo; the number left to pack goes down; the master list and every other trip as they were.
+
+17. **"Actually, take the camera."**
+   Starts: the same trip. Answer: what is not needed, half-seen at the end of the list. Action: press it.
+   Target: 0 presses to see it once at the end, 1 to have it back in its group.
+
+18. **"What is on the master list?"**
+   Starts: Travel. Target: 1 press, and 1 back.

@@ -41,8 +41,15 @@ A thing's picture is known by its words, or chosen once by a small model for wor
 
 ## Every trip, copies, things to do, painted things
 
-- **All trips** (`/travel/trips`) is a station, ground `#cfc1e2` (`trips.webp`, `trips-tall.webp`). A trip ahead is a poster with a paper stub; one that is over is its sticker. 40 that are over at a time.
+- **Your trips** (`/travel`, All trips at `/travel/trips` until 2 January 2027) is a station, ground `#cfc1e2` (`trips.webp`, `trips-tall.webp`). A trip ahead is a poster with a paper stub; one that is over is its sticker. 40 that are over at a time.
 - **The sheet** is paper under a brass clip (`clip.webp`): errands, never things. Folded to one line while packing, with what is left as a number, or "All done".
 - **A picture in the making** is a brush (`paintbrush.webp`) over its own stroke (`wash.webp`), 3.2 s a round, and still for who asks for less movement. The page asks every 3 seconds and changes that one picture in place: nothing else moves.
 - **A thing's own picture** is painted from `paint-from.webp` on magenta and cut out to 288 px (`rouh/travel_things.py`).
 - **A sticker on a past trip** is lifted by its own height, so no shape of it reaches the list.
+
+## Trips first, a new trip from anything, not needed this time (2 January 2027)
+
+- **Tabs** (`.trv-tabs`): two halves of one ticket, ink on the one that is open. Each keeps its own place in the list. At the foot, Master list on paper and New trip in red.
+- **A new trip** is the sheet of paper under the brass clip: one field that grows, 20,000 letters, and up to four pictures, made at most 2,000 px wide on the device before they are sent. Then what was read, in the same form as Change place or days. What was not there is a question mark and a line that says so. Pictures and words are kept nowhere.
+- **Not needed** is a plain ink cross, 17 px in a press of 44 by 44, above and outside the top right corner of a thing, and beside the name of a group. It is not there on a thing that is packed; Edit has it there. The thing goes down and fades; the count follows; Undo puts it back as it was.
+- **The end of a trip's list** holds what is not needed, groups first, at half strength with a plus. One press brings it back to its place.

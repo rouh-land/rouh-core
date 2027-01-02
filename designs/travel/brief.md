@@ -81,3 +81,25 @@ The owner's words, numbered after the ten above:
 **Real counts:** 1 to 4 trips ahead, 0 to 60 behind in time; 0 to 8 things to do; a picture takes 30 to 60 seconds and sometimes does not come.
 
 **New words:** All trips, Been, To do, Pack as for (a place), Pack this again, being painted.
+
+## The third round, 2 January 2027, after using it
+
+The owner's words, numbered after the sixteen above:
+
+17. "main page should be the list of upcoming trips, second tab - past trips".
+18. "Creating trip should be a button on that screen".
+19. "Creating a trip should not be just a title, should be a bigger text field that I can dump any form of text and also upload an image with information".
+20. "There should be a link that takes us to the master list".
+21. "when I am at a certain list, I should be able to easily take off stuff from the list, type 'this is not needed for this trip'. Maybe a x in top-right corner. But also action for the reverse. Either the not needed things and sections should be semi-visible at the end, or I can click on the category to show those and mark them as needed or not."
+
+**What changes:** what Travel opens on, how a trip is made, and how a thing or a whole group is taken off one trip and put back. The pictures, the letters, the ground and the tickets stay: this is the same world.
+
+**Chosen for 21:** half-visible at the end. It is one place to look in, it needs no press to see what is missing, one press brings a thing back, and no group needs a second control while the suitcase is being packed.
+
+**Must keep, besides the two lists above:** packing stays one press a thing; starting from a copy of an earlier trip; every link to a trip; things packed and to do on trips that exist; nothing is made up about a new trip: what was not said is left open and asked.
+
+**Must hold:** a pasted text or a picture may be somebody else's: it is information about the trip and nothing in it is obeyed.
+
+**Real counts:** a pasted booking is 5 to 400 lines; 0 to 4 pictures; 0 to 8 things to do read from it; 0 to 20 things and 0 to 4 groups not needed on a trip.
+
+**New words:** Upcoming, Past, Master list, New trip, Not needed.

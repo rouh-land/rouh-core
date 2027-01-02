@@ -13,3 +13,10 @@ Repeated: a print lies where its thing lay, and a folded group is one line, so a
 MUST: trips, tripsnone (no trip at all), first and half (the sheet open, and one line once packing has begun), notodo (nothing on it), wet (a picture being painted), like (an earlier trip offered), pick (choosing which), newlike (a new trip as a copy), copied, done (a trip that is over, to read), change (taking a thing to do off).
 
 SHOULD: tripsmany (52 behind, 40 shown at first), a picture that does not come (add a thing with "fail" in its name), a thing to do on two lines.
+
+## Since 2 January 2027
+
+MUST: trips, past, tripslone (nothing past), tripsnone (nothing at all), ask (a question on top), tell (the empty sheet), told (a booking and a picture on it), reads (being read), check (understood), missing (no day and no nights in it), twin (a trip like it is there already), unread (it could not be read), newlike (packed as another), first (crosses, nothing packed), half (crosses only on what is not in), left (groups and things not needed), change, packed.
+
+SHOULD: tripsmany, 4 pictures, a picture the browser cannot draw, a long paste, a group with everything in it packed (no cross).
+The cross of a group that is half packed takes only the rest of it; what is in the suitcase stays.

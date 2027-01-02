@@ -232,7 +232,7 @@
   },
   "nav:travel": {
    "name": "Travel",
-   "say": "Opens the packing list of your next trip: what to take for that place, that weather and that many nights, and what to check at the door.",
+   "say": "Opens the trips you have ahead, each with its packing list: what to take for that place, that weather and that many nights, and what to check at the door. Trips that are over are on the second tab.",
    "guide": [
     "travel"
    ],
@@ -258,7 +258,7 @@
     "#travelView .trv-tag[data-pack]"
    ],
    "name": "Packed",
-   "say": "Marks this as in the suitcase, or done at the door. Press it again to take it out. Your whole list stays as it is.",
+   "say": "Marks this as in the suitcase, or done at the door. Press it again to take it out. Your master list stays as it is.",
    "guide": [
     "travel"
    ],
@@ -266,7 +266,7 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Marks this as in the suitcase, or done at the door. Press it again to take it out. Your whole list stays as it is."
+    "say": "Marks this as in the suitcase, or done at the door. Press it again to take it out. Your master list stays as it is."
    }
   },
   "tv-switch": {
@@ -305,14 +305,14 @@
     "#travelView .trv-round.dots"
    ],
    "name": "More for this trip",
-   "say": "Copy the list of an earlier trip, change where or when you go, take everything out of the suitcase, open your whole list, or say that you are not going.",
+   "say": "Copy the list of an earlier trip, change where or when you go, take everything out of the suitcase, open your master list, or say that you are not going.",
    "guide": [
     "travel"
    ],
    "area": "pages",
    "where": "on the Travel page",
    "first": {
-    "say": "Copy the list of an earlier trip, change where or when you go, take everything out of the suitcase, open your whole list, or say that you are not going."
+    "say": "Copy the list of an earlier trip, change where or when you go, take everything out of the suitcase, open your master list, or say that you are not going."
    }
   },
   "tv-days": {
@@ -365,14 +365,14 @@
     "#travelView [data-act=\"change\"]"
    ],
    "name": "Change what is on the list",
-   "say": "Shows plus and minus on the numbers and a cross on each thing, to leave it out of this trip only. Press again when you are done.",
+   "say": "Shows plus and minus on the numbers, and a cross on what is packed and on what is to do as well. Press again when you are done.",
    "guide": [
     "travel"
    ],
    "area": "pages",
    "where": "on the Travel page",
    "first": {
-    "say": "Shows plus and minus on the numbers and a cross on each thing, to leave it out of this trip only. Press again when you are done."
+    "say": "Shows plus and minus on the numbers, and a cross on what is packed and on what is to do as well. Press again when you are done."
    }
   },
   "tv-less": {
@@ -411,8 +411,8 @@
    "at": [
     "#travelView [data-out]"
    ],
-   "name": "Leave out",
-   "say": "Leaves this out of this trip only. It waits under Left out, at the end of the trip, one press from being back.",
+   "name": "Not needed for this trip",
+   "say": "Takes this off this trip only, because you do not need it this time. It waits under Not needed this time, at the end of the list, one press from being back. Your master list stays as it is.",
    "guide": [
     "travel"
    ],
@@ -420,15 +420,31 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Leaves this out of this trip only. It waits under Left out, at the end of the trip, one press from being back."
+    "say": "Takes this off this trip only, because you do not need it this time. It waits under Not needed this time, at the end of the list, one press from being back. Your master list stays as it is."
+   }
+  },
+  "tv-nogroup": {
+   "at": [
+    "#travelView [data-nogroup]"
+   ],
+   "name": "Group not needed for this trip",
+   "say": "Takes this group off this trip only. What is in the suitcase already stays. The rest waits under Not needed this time, at the end of the list, one press from being back.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Takes this group off this trip only. What is in the suitcase already stays. The rest waits under Not needed this time, at the end of the list, one press from being back."
    }
   },
   "tv-in": {
    "at": [
     "#travelView [data-in]"
    ],
-   "name": "Put back",
-   "say": "Takes this after all. If it was left out because you never used it last time, it comes up on every trip again.",
+   "name": "Needed after all",
+   "say": "Takes this after all, back in its group. If it was there because you never used it last time, it comes up on every trip again.",
    "guide": [
     "travel"
    ],
@@ -436,7 +452,23 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Takes this after all. If it was left out because you never used it last time, it comes up on every trip again."
+    "say": "Takes this after all, back in its group. If it was there because you never used it last time, it comes up on every trip again."
+   }
+  },
+  "tv-yesgroup": {
+   "at": [
+    "#travelView [data-yesgroup]"
+   ],
+   "name": "Group needed after all",
+   "say": "Brings this whole group back on this trip, with what was packed of it still packed.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Brings this whole group back on this trip, with what was packed of it still packed."
    }
   },
   "tv-todo": {
@@ -504,10 +536,10 @@
   },
   "tv-trips": {
    "at": [
-    "#travelView [data-go=\"trips\"]"
+    "#travelView .trv-tabs button"
    ],
-   "name": "All trips",
-   "say": "Shows every trip you have ahead and every one you have been on, each with the list it was packed from.",
+   "name": "Upcoming and past trips",
+   "say": "Shows the trips you have ahead, or the ones you have been on, each with the list it was packed from.",
    "guide": [
     "travel"
    ],
@@ -515,7 +547,7 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Shows every trip you have ahead and every one you have been on, each with the list it was packed from."
+    "say": "Shows the trips you have ahead, or the ones you have been on, each with the list it was packed from."
    }
   },
   "tv-copy": {
@@ -581,6 +613,145 @@
     "say": "Begins the new trip with the list of that one, unpacked and with the numbers for the new nights. New list begins with what fits the place instead."
    }
   },
+  "tv-tell": {
+   "at": [
+    "#travelText"
+   ],
+   "name": "What you have of the trip",
+   "say": "Write or paste anything about the trip: a booking, a message, a few words. Rouh finds the place, the days and the nights in it, and you check them. It is read for this trip only and not kept.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Write or paste anything about the trip: a booking, a message, a few words. Rouh finds the place, the days and the nights in it, and you check them. It is read for this trip only and not kept."
+   }
+  },
+  "tv-picture": {
+   "at": [
+    "#travelView .trv-photo",
+    "#travelView .trv-photo input"
+   ],
+   "name": "Add a picture",
+   "say": "Adds up to four pictures with something about the trip on them, such as a screenshot of a booking or a photo of a ticket. Rouh reads them for this trip and does not keep them.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Adds up to four pictures with something about the trip on them, such as a screenshot of a booking or a photo of a ticket. Rouh reads them for this trip and does not keep them."
+   }
+  },
+  "tv-nopic": {
+   "at": [
+    "#travelView [data-nopic]"
+   ],
+   "name": "Take the picture away",
+   "say": "Takes this picture off the new trip before Rouh reads it. The picture on your device stays.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Takes this picture off the new trip before Rouh reads it. The picture on your device stays."
+   }
+  },
+  "tv-next": {
+   "at": [
+    "#travelFoot [form=\"travelTell\"]"
+   ],
+   "name": "Next",
+   "say": "Has Rouh read what you gave it. Then you see what it understood, and can change any of it before the trip is made.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Has Rouh read what you gave it. Then you see what it understood, and can change any of it before the trip is made."
+   }
+  },
+  "tv-byhand": {
+   "at": [
+    "#travelView [data-act=\"byhand\"]"
+   ],
+   "name": "Fill it in myself",
+   "say": "Stops waiting for Rouh and opens the empty form: where, which day and how many nights.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Stops waiting for Rouh and opens the empty form: where, which day and how many nights."
+   }
+  },
+  "tv-retell": {
+   "at": [
+    "#travelView [data-act=\"retell\"]"
+   ],
+   "name": "Back to what you wrote",
+   "say": "Goes back to the sheet with your words and pictures as you left them, so you can add to them and have them read again.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Goes back to the sheet with your words and pictures as you left them, so you can add to them and have them read again."
+   }
+  },
+  "tv-for": {
+   "at": [
+    "#travelView [data-for]"
+   ],
+   "name": "What the trip is for",
+   "say": "Takes this group of your list on the new trip, or leaves it at home. Rouh ticked what fits the place, the season and what you wrote.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Takes this group of your list on the new trip, or leaves it at home. Rouh ticked what fits the place, the season and what you wrote."
+   }
+  },
+  "tv-told-todo": {
+   "at": [
+    "#travelView .trv-errand"
+   ],
+   "name": "To do before you go",
+   "say": "One thing to do before the trip, as Rouh read it or as you write it. Change the words here, or press Enter for the next one.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on a new trip, on the Travel page",
+   "first": {
+    "say": "One thing to do before the trip, as Rouh read it or as you write it. Change the words here, or press Enter for the next one."
+   }
+  },
+  "tv-told-notodo": {
+   "at": [
+    "#travelView [data-notodo]"
+   ],
+   "name": "Take off",
+   "say": "Takes this off what is to do before the new trip. The other lines stay.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on a new trip, on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Takes this off what is to do before the new trip. The other lines stay."
+   }
+  },
   "tv-all": {
    "at": [
     "#travelView [data-act=\"all\"]"
@@ -631,10 +802,10 @@
   },
   "tv-go": {
    "at": [
-    "#travelView [data-go]:not([data-go=\"trips\"])"
+    "#travelView [data-go]:not([role=\"tab\"])"
    ],
    "name": "Open",
-   "say": "Goes to this page of Travel: a trip, what to check at the door, a new trip, or your whole list.",
+   "say": "Goes to this page of Travel: your trips, one of them, what to check at the door, a new trip, or your master list.",
    "guide": [
     "travel"
    ],
@@ -642,7 +813,7 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Goes to this page of Travel: a trip, what to check at the door, a new trip, or your whole list."
+    "say": "Goes to this page of Travel: your trips, one of them, what to check at the door, a new trip, or your master list."
    }
   },
   "tv-add": {
@@ -650,14 +821,14 @@
     "#travelView .trv-add input"
    ],
    "name": "Add",
-   "say": "Type something and press Enter. On a trip it is for this trip only, until you press Keep for next trips. On your whole list it is there for every trip.",
+   "say": "Type something and press Enter. On a trip it is for this trip only, until you press Keep for next trips. On your master list it is there for every trip.",
    "guide": [
     "travel"
    ],
    "area": "pages",
    "where": "on the Travel page",
    "first": {
-    "say": "Type something and press Enter. On a trip it is for this trip only, until you press Keep for next trips. On your whole list it is there for every trip."
+    "say": "Type something and press Enter. On a trip it is for this trip only, until you press Keep for next trips. On your master list it is there for every trip."
    }
   },
   "tv-never": {
@@ -789,10 +960,10 @@
   "tv-make": {
    "at": [
     "#travelView .trv-form [type=\"submit\"]",
-    "#travelFoot [type=\"submit\"]"
+    "#travelFoot [form=\"travelForm\"]"
    ],
    "name": "Make the list",
-   "say": "Makes the trip and its packing list. The basics are there at once; what fits the place comes a few seconds later.",
+   "say": "Makes the trip and its packing list from what you see here. If a day or the number of nights is missing, it takes you to it.",
    "guide": [
     "travel"
    ],
@@ -800,7 +971,7 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Makes the trip and its packing list. The basics are there at once; what fits the place comes a few seconds later."
+    "say": "Makes the trip and its packing list from what you see here. If a day or the number of nights is missing, it takes you to it."
    }
   },
   "tv-edit": {
@@ -876,7 +1047,7 @@
     "travel"
    ],
    "area": "pages",
-   "where": "in an open thing of your whole list, on the Travel page",
+   "where": "in an open thing of your master list, on the Travel page",
    "first": {
     "say": "Choose where this belongs, such as Clothes or Winter. It then comes along whenever that part of your list does."
    }
@@ -931,14 +1102,14 @@
     "#travelView [data-remove]"
    ],
    "name": "Remove",
-   "say": "Takes this off your whole list, for every trip. Undo puts it back where it was.",
+   "say": "Takes this off your master list, for every trip. Undo puts it back where it was.",
    "guide": [
     "travel"
    ],
    "area": "pages",
    "where": "on the Travel page",
    "first": {
-    "say": "Takes this off your whole list, for every trip. Undo puts it back where it was."
+    "say": "Takes this off your master list, for every trip. Undo puts it back where it was."
    }
   },
   "tv-drop": {
@@ -966,7 +1137,7 @@
     "travel"
    ],
    "area": "pages",
-   "where": "in an open thing of your whole list, on the Travel page",
+   "where": "in an open thing of your master list, on the Travel page",
    "first": {
     "say": "Closes this small form and goes back to your list. Every change was saved as you made it, so nothing is lost."
    }
@@ -1022,7 +1193,7 @@
     "#travelView #travelToast button"
    ],
    "name": "Undo or keep",
-   "say": "Does what it says to the last thing you changed: takes it back, or keeps it on your whole list.",
+   "say": "Does what it says to the last thing you changed: takes it back, or keeps it on your master list.",
    "guide": [
     "travel"
    ],
@@ -1030,7 +1201,7 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Does what it says to the last thing you changed: takes it back, or keeps it on your whole list."
+    "say": "Does what it says to the last thing you changed: takes it back, or keeps it on your master list."
    }
   },
   "tv-past": {
@@ -33658,7 +33829,7 @@
     "#travelView [data-off]"
    ],
    "name": "Take it off",
-   "say": "Takes this off your whole list again. It was put there because you said you missed it on this trip.",
+   "say": "Takes this off your master list again. It was put there because you said you missed it on this trip.",
    "guide": [
     "travel"
    ],
@@ -33666,7 +33837,7 @@
    "where": "on the Travel page",
    "own_name": true,
    "first": {
-    "say": "Takes this off your whole list again. It was put there because you said you missed it on this trip."
+    "say": "Takes this off your master list again. It was put there because you said you missed it on this trip."
    }
   }
  },

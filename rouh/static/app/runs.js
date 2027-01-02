@@ -17860,7 +17860,7 @@ window.RouhGreetingsHost = { close: greetingsClose, go: greetingsOpen };
 
 /* ------------------------------------------------------------------ travel
 
-   A packing list for each trip (`rouh/travel.py`), at `/travel`, `/travel/<n>`, `/travel/<n>/door`, `/travel/trips`, `/travel/new` and
+   A packing list for each trip (`rouh/travel.py`), at `/travel`, `/travel/<n>`, `/travel/<n>/door`, `/travel/past`, `/travel/new` and
    `/travel/list`, drawn by `travelpage.js`. This is the layer's side. */
 
 var TRAVEL = { open: false, view: '' };

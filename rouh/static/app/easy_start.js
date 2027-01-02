@@ -142,7 +142,8 @@ function homeCalm() {
   // Never over a page where a setting, a choice or a question is being read: Settings, Evolution,
   // Decisions, notifications and mail (trial 1584: it came over the Gene Pool's question to someone
   // reading slowly, with no press for 20 seconds). It waits until they are somewhere else.
-  if (/^\/(anatomy|evolution|decisions|notifications|mail|approvals)(\/|$)/.test(location.pathname)) return 5000;
+  // Nor over Travel, where it lay on the name and the days of a trip through a whole packing (problem 35317).
+  if (/^\/(anatomy|evolution|decisions|notifications|mail|approvals|travel)(\/|$)/.test(location.pathname)) return 5000;
   // Never while a message is being written or answered (`rouh/first_known.py`, home_calm, problems 11418,
   // 16168, 25911): a pause to think over the words is not a calm moment.
   if (window.RouhKnown && window.RouhKnown.on('home_calm')) {

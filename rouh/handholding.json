@@ -3093,13 +3093,25 @@
      "title": "Pack without thinking",
      "minutes": 2,
      "summary": [
-      "Travel has a packing list ready for each trip in your calendar: the basics, and the groups that fit, such as Winter or Beach, with as many socks and T-shirts as the nights need. It is in the menu, under Other."
+      "Travel opens on the trips you have ahead, each with its packing list ready: the basics, and the groups that fit, such as Winter or Beach, with as many socks and T-shirts as the nights need. Trips that are over are on the second tab. It is in the menu, under Other."
      ],
      "sections": [
       {
+       "title": "Make a new trip",
+       "text": [
+        "Press New trip and write or paste whatever you have: a booking, a message, a few words, or a picture of a ticket. Rouh finds the place, the days, the nights and what is to do, and shows them for you to put right. What is not there it leaves open and asks for. Your text and pictures are read for this trip only and not kept."
+       ]
+      },
+      {
        "title": "Pack",
        "text": [
-        "Press each thing as it goes in the suitcase, and its print stays where it lay. The groups at the top switch on and off. Type at the end of a group to add something for this trip only: a brush shows while its picture is being painted, in about half a minute. Press Edit to take more or fewer of something, or to leave it out. Press Last check as you leave: passport, wallet, heating off."
+        "Press a trip to open its list, and press each thing as it goes in the suitcase: its print stays where it lay. The groups at the top switch on and off. Type at the end of a group to add something for this trip only: a brush shows while its picture is being painted, in about half a minute. Press Edit to take more or fewer of something. Press Last check as you leave: passport, wallet, heating off."
+       ]
+      },
+      {
+       "title": "Not needed this time",
+       "text": [
+        "Press the small cross in the corner of a thing, or beside the name of a group, when you do not need it on this trip. It moves to the end of the list, under Not needed this time, and no longer counts as left to pack. Press it there to have it back. Your master list and your other trips stay as they are."
        ]
       },
       {
@@ -3109,21 +3121,15 @@
        ]
       },
       {
-       "title": "All your trips",
+       "title": "Every trip keeps its list",
        "text": [
-        "Press All trips for every trip ahead and every one you have been on. Each keeps its own list: what you change on one stays on that one, and you can read it years later."
+        "Upcoming has every trip ahead and Past every one you have been on. Each keeps its own list: what you change on one stays on that one, and you can read it years later."
        ]
       },
       {
        "title": "Pack as for an earlier trip",
        "text": [
-        "When a trip is like one before it, Rouh offers that list. Press Copy it, or pick any trip with Copy an earlier trip, in the corner of a trip. Nothing is packed, and the numbers follow the new nights."
-       ]
-      },
-      {
-       "title": "A trip that is not in your calendar",
-       "text": [
-        "Press Another trip in the corner of a trip, or Add a trip under All trips, and write where, when and for how many nights. Rouh looks at the weather there and picks the groups."
+        "When a trip is like one before it, Rouh offers that list. Press Copy it, or pick any trip with Copy an earlier trip, in the corner of a trip. A new trip can begin as a copy too. Nothing is packed, and the numbers follow the new nights."
        ]
       },
       {
@@ -3133,9 +3139,9 @@
        ]
       },
       {
-       "title": "Your list",
+       "title": "The master list",
        "text": [
-        "Everything Rouh packs from is under Your list, in your own words. Change a thing, a group or a number there, and every new trip starts from it. A trip you have begun to pack keeps its own list, and packing never changes this one."
+        "Everything Rouh packs from is under Master list, in your own words. Change a thing, a group or a number there, and every new trip starts from it. A trip you have begun to pack keeps its own list, and packing never changes this one."
        ]
       }
      ],

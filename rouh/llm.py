@@ -382,7 +382,8 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
               org_id: str | None = None, cfg=None, purpose: str | None = None,
               session_id: str = "", subject: str = "", read_only: bool = False,
               timeout: float | None = None, on_text=None, required_tier: str = "",
-              past_refusal: bool = False, chat_extra: dict | None = None, on_chunk=None) -> Answer:
+              past_refusal: bool = False, chat_extra: dict | None = None, on_chunk=None,
+              private: bool = False) -> Answer:
     """Ask the model the Models page has for `use` one question, and give back its answer.
 
     `messages` is a string (one question) or messages in Anthropic's shape, text
@@ -412,7 +413,10 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
     function handed every raw chunk of the stream as it comes, are for a use whose model is asked
     through Chat Completions: a background job's Claude Code on a model of your own server, which
     needs the model's tool calls as they are written (`rouh/local_runs.py`). Any other model is
-    `Cannot`."""
+    `Cannot`.
+
+    `private` writes the call down without a word of it, as for a use that is private itself (`Use.private`): what
+    somebody pasted for one trip (`rouh/travel_told.py`)."""
     from . import modeldefaults
     from .config import config as _config
 
@@ -455,7 +459,7 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
         # everywhere, the uses marked `claude_code_on_plan` on every Rouh whose own Claude Code is on a
         # Claude plan, and the uses marked `claude_code_on_own` on the owner's own Rouh only.
         said_by = {"purpose": purpose or use, "subject": subject, "org_id": org or "",
-                   "user_id": str(getattr(who, "user_id", "") or ""), "session_id": session_id or ""}
+                   "user_id": str(getattr(who, "user_id", "") or ""), "session_id": session_id or "", "private": private}
         got = await ask_claude_code(pair.model, pair.effort, system=system, messages=messages,
                                     timeout=timeout, use=use, subject=subject, said=said_by)
         if past_refusal and refused(got):
@@ -485,6 +489,8 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
         said["session_id"] = session_id
     if subject:
         said["subject"] = subject
+    if private:
+        said["private"] = True
     with llmlog.about(who, **said):
         asking = ask_model(pair.model, pair.effort, system=system, messages=messages,
                            max_tokens=max_tokens, cfg=cfg, org_id=org, on_text=on_text,

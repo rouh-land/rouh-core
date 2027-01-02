@@ -215,14 +215,31 @@
 .trv-like h3 { font-size: 26px; }
 .trv-like p { margin-top: 6px; }
 .trv-like .trv-btn.quiet { text-decoration: underline; text-underline-offset: 4px; padding: 0 12px; }
-.trv-like .trv-btn:not(.quiet)::before { background: var(--ink); }
-.trv-like .trv-btn:not(.quiet) { color: var(--paper); }
+.trv-like .trv-btn:not(.quiet, .go)::before { background: var(--ink); }
+.trv-like .trv-btn:not(.quiet, .go) { color: var(--paper); }
+/* not needed this time: a small cross at a thing's corner, gone once the thing is in */
+.trv-things > li { position: relative; }
+.trv-things > .goes, .trv-group.goes { pointer-events: none; opacity: 0; transform: translateY(18px) scale(.86); transition: opacity .28s, transform .28s ease-in; }
+.trv-group.goes { transform: translateY(18px); }
+.trv-thing[aria-pressed="true"] + .trv-off { visibility: hidden; }
+.trv-group > h3:has(> .trv-round) { display: flex; align-items: center; justify-content: space-between; }
+.trv-group > h3 > .trv-round { margin: -14px -11px -8px 0; }
+.trv-things .trv-ico, .trv-group > h3 > .trv-round .trv-ico { flex: none; }
+.trv-view .trv-left > :is(.trv-switches, .trv-things, h3) + .trv-things { margin-top: 26px; }
+.trv-switch.off { padding-right: 12px; }
+.trv-switch.off .trv-pic { opacity: .5; }
+.trv-switch.off > span:not(.trv-pic) { text-align: left; line-height: 1.2; }
+.trv-switch.off > .trv-ico { margin-left: 4px; }
+.trv-body:not([data-cq~="trv-max-720"]) .trv-group > h3:has(> .trv-round) { justify-content: flex-start; gap: 4px; }
+:is(.trv-thing + .trv-off, .trv-thing.change .trv-off) { top: -21px; right: calc(50% - 69px); }   /* clear of the thing itself and of its neighbour: a thumb that packs does not take off */
+:is(.trv-thing + .trv-off, .trv-thing.change .trv-off) span { background: none; }
+:is(.trv-thing + .trv-off, .trv-thing.change .trv-off) .trv-ico { width: 17px; height: 17px; stroke-width: 2.8; opacity: .8; }
 /* changing the list */
 .trv-thing.change.in .trv-pic::before, .trv-thing.change.in .trv-pic > .trv-ico { opacity: 1; transform: none; }
 .trv-thing.change.in .trv-pic > i { opacity: 0; }
-.trv-off { position: absolute; top: -12px; right: calc(50% - 62px); width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; }
-.trv-off span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--paper); }
-.trv-off .trv-ico { width: 17px; height: 17px; stroke-width: 3; }
+.trv-off { position: absolute; top: -14px; right: calc(50% - 66px); width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; }
+.trv-off span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--paper); }
+.trv-off .trv-ico { width: 15px; height: 15px; stroke-width: 3.2; }
 .trv-more { display: flex; align-items: center; justify-content: center; margin-top: 2px; }
 .trv-more button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; }
 .trv-more .trv-n { background: none; min-width: 24px; padding: 2px 0 0; }
@@ -254,7 +271,7 @@
 
 /* other trips, and the suitcase with its stickers */
 .trv-rest { padding-top: 36px; }
-.trv-poster + .trv-rest { padding-top: 24px; }
+.trv-tabs + div > section { padding-top: 24px; }
 .trv-rest ul { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
 .trv-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; width: 100%; min-height: 132px; padding: 18px; border: 0; border-radius: 12px; overflow: hidden; text-align: left; background: var(--ink); }
 .trv-card > * { position: relative; display: block; color: #fff4dc; }
@@ -268,22 +285,26 @@
 .trv-card:has(em) { min-height: 196px; padding-bottom: 88px; }
 .trv-card > em { position: absolute; inset: auto 0 0; padding: 11px 18px 12px; background: var(--paper); color: var(--ink); font-style: normal; font-size: 17px; line-height: 1.35; font-weight: 500; }
 .trv-card strong { display: block; font-weight: 700; }
-.trv-all { margin-top: 12px; }
-.trv-view .trv-words > .trv-all { margin-top: 12px; color: var(--ink); font-size: 17px; }
-.trv-all .trv-btn { min-height: 44px; padding: 0 16px; }
-.trv-been h3 + ul { --w: 110px; display: grid; gap: 14px 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); margin-top: 16px; }
-.trips + .trv-rest ul { gap: 16px 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
-.trips + .trv-rest .trv-card { min-height: 260px; }
-.trips + .trv-rest .trv-card b { font-size: 46px; }
-[data-cq~="trv-max-720"] .trips + .trv-rest .trv-card { min-height: 196px; }
-[data-cq~="trv-max-720"] .trips + .trv-rest .trv-card b { font-size: 36px; }
+.trv-card > em:has(strong:only-child) { display: grid; align-content: center; min-height: 70px; }
+/* the trips ahead and the ones behind: two halves of one ticket */
+.trv-page > .trv-tabs { z-index: 2; display: flex; width: min(440px, calc(100% - 2 * var(--gap))); border-radius: 10px; }
+.trv-tabs button { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; padding: 3px 12px 0; border: 0; background: rgba(255, 248, 230, .42); font: 900 29px/1 var(--poster); text-transform: uppercase; }
+.trv-tabs button:first-child { border-radius: 10px 0 0 10px; }
+.trv-tabs button:last-child { border-radius: 0 10px 10px 0; }
+.trv-tabs [aria-selected="true"] { background: var(--ink); color: var(--paper); }
+.trv-none p { margin-top: 10px; max-width: 34em; }
+.trv-none .trv-acts { margin-top: 20px; }
+.trv-been > ul { --w: 110px; display: grid; gap: 14px 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+#travelTrips > .trv-rest ul { gap: 16px 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+#travelTrips > .trv-rest .trv-card { min-height: 260px; }
+#travelTrips > .trv-rest .trv-card b { font-size: 46px; }
+[data-cq~="trv-max-720"] #travelTrips > .trv-rest .trv-card { min-height: 196px; }
+[data-cq~="trv-max-720"] #travelTrips > .trv-rest .trv-card b { font-size: 36px; }
 .trv-been li > button { display: flex; align-items: center; gap: 16px; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
 .trv-been .trv-sticker { flex: none; }
 .trv-been li > button > span:last-child { display: grid; gap: 1px; min-width: 0; font-size: 16px; line-height: 1.3; }
 .trv-been li b { font-size: 19px; font-weight: 720; overflow-wrap: anywhere; }
 .trv-case { display: grid; gap: 20px; padding-top: 52px; }
-.trv-end { display: grid; grid-template-columns: minmax(0, 620px) minmax(260px, 420px); justify-content: start; align-items: start; gap: 0 48px; }
-.trv-end > .trv-rest { order: 1; padding-top: 82px; }
 .trv-suits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 620px)); gap: 20px 40px; }
 .trv-suit { --w: 196px; position: relative; }
 .trv-suit > img { display: block; width: 100%; height: auto; }
@@ -311,14 +332,56 @@
 .trv-poster + .trv-group { padding-top: 0; }
 .trv-group h3 > label { display: block; text-wrap: balance; }
 
-/* a new trip */
+/* a new trip: whatever there is of it, on one sheet, with its pictures pinned under the words */
+.trv-page > .trv-tell { max-width: 680px; }
+.trv-body:not([data-cq~="trv-max-720"]) > .trv-page > .trv-poster + .trv-tell { margin-top: calc(84px - 12%); z-index: 2; }
+.trv-view .trv-tell { display: block; padding: 34px 20px 20px; border: 0; }
+.trv-view .trv-tell > label { display: block; min-height: 0; font-size: 20px; font-weight: 680; }
+.trv-tell > textarea { display: block; width: 100%; min-height: 148px; max-height: 46vh; field-sizing: content; margin: 8px 0 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 18px; line-height: 1.45; resize: none; }
+.trv-tell > textarea::placeholder { color: inherit; opacity: .66; }
+.trv-view .trv-tell > textarea:focus-visible { outline: none; }
+.trv-snaps { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 16px; }
+.trv-snap { position: relative; width: 92px; height: 104px; }
+.trv-snap > :is(img, i) { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; border: 5px solid #fff; border-radius: 2px; background: #ece3d2; box-shadow: 0 1px 5px rgba(27, 21, 48, .34); transform: rotate(-2deg); font-style: normal; font-size: 14px; overflow: hidden; overflow-wrap: anywhere; }
+.trv-snap:nth-child(even) > :is(img, i) { transform: rotate(1.6deg); }
+.trv-snap > .trv-off { top: -16px; right: -18px; }
+.trv-snap > .trv-off span { background: var(--ink); color: var(--paper); }
+.trv-view .trv-photo { position: relative; flex: 0 1 auto; display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 18px 0 14px; border-radius: 9px; background: #ece3d2; font-weight: 640; cursor: pointer; }
+.trv-snap + .trv-photo { align-self: center; }
+.trv-photo > .trv-ico { width: 26px; height: 26px; stroke-width: 2; }
+.trv-view .trv-photo input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; cursor: pointer; }
+.trv-photo:focus-within { outline: 3px solid var(--ink); outline-offset: 3px; }
+/* Rouh goes over it line by line */
+.trv-tell.reads > textarea { -webkit-mask: linear-gradient(#000 40%, #0009 50%, #000 60%) 0 0 / 100% 300%; mask: linear-gradient(#000 40%, #0009 50%, #000 60%) 0 0 / 100% 300%; animation: trv-reads 2.6s linear infinite; }
+.trv-tell.reads .trv-snap > img { animation: trv-looks 2.6s ease-in-out infinite alternate; }
+@keyframes trv-reads { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+@keyframes trv-looks { to { opacity: .55; } }
+.trv-form legend > small { display: block; margin-top: 2px; font-size: 16px; font-weight: 500; }
+.trv-form > div, .trv-page > .trv-form:has(> div) { display: grid; gap: 28px; align-content: start; min-width: 0; }
+.trv-page > .trv-form:has(> div) { max-width: 1240px; }
+.trv-form .trv-paper { position: relative; width: 100%; max-width: 560px; margin-top: 30px; }
+.trv-form .trv-paper li { align-items: flex-start; }
+.trv-form .trv-paper label { flex: 1 1 auto; display: flex; align-items: flex-start; gap: 10px; min-width: 0; margin: 0; }
+.trv-form .trv-paper label .trv-ico { flex: none; margin-top: 14px; }
+.trv-view .trv-errand { flex: 1 1 auto; display: block; width: 100%; min-width: 0; min-height: 50px; padding: 13px 0 11px; border: 0; background: none; color: inherit; font: inherit; font-size: 18px; line-height: 1.35; font-weight: 600; resize: none; overflow: hidden; }
+.trv-errand::placeholder { color: inherit; opacity: .66; }
+.trv-body:not([data-cq~="trv-max-720"]) .trv-page > .trv-form:has(> div) { grid-template-columns: minmax(0, 7fr) minmax(0, 6fr); gap: 28px 56px; }
+.trv-body:not([data-cq~="trv-max-720"]) .trv-form > :is(.trv-like, .trv-as) { grid-column: 1 / -1; }
+.trv-body:not([data-cq~="trv-max-720"]) .trv-poster.trips + .trv-tabs { margin-top: -64px; }
+.trv-body:not([data-cq~="trv-max-720"]) .trv-poster.new + .trv-form { margin-top: calc(58px - 8.5%); }
+.trv-form > .trv-like { display: flex; align-items: center; gap: 18px; padding: 16px; border-radius: 12px; background: var(--paper); --w: 116px; }
+.trv-for .trv-switches { margin-top: 0; }
+[data-cq~="trv-max-720"] .trv-for .trv-switches.row { flex-wrap: nowrap; margin: 0 calc(-1 * var(--gap)); padding: 0 var(--gap); overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.trv-for { min-width: 0; }
+.trv-foot .trv-btn.paper + .wide { flex-shrink: 0; }
 .trv-words textarea { display: block; width: 100%; padding: 4px 0 0; border: 0; border-bottom: 4px solid currentColor; border-radius: 0; background: none; color: inherit; resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; caret-color: currentColor; }
-.trv-words textarea::placeholder { color: inherit; opacity: .55; }
+.trv-words textarea::placeholder { color: inherit; opacity: .72; }
 .trv-view .trv-words textarea:focus-visible { outline: none; border-radius: 0; border-bottom-width: 7px; margin-bottom: -3px; }
 .trv-form { display: grid; gap: 28px; max-width: 740px; }
 .trv-page > .trv-form { margin-top: 20px; }
 .trv-form :is(legend, p > label) { display: block; margin-bottom: 12px; font-size: 20px; font-weight: 680; }
 .trv-days { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; }
+.trv-body:not([data-cq~="trv-max-720"]) .trv-page > .trv-form:has(> div) .trv-days { grid-template-columns: repeat(4, 1fr); max-width: 460px; }
 .trv-days > * { position: relative; display: flex; flex-direction: column; align-items: center; height: 86px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--paper); cursor: pointer; }
 .trv-days small { width: 100%; padding: 4px 0 3px; font-size: 14px; font-weight: 640; line-height: 1.3; text-align: center; background: rgba(27, 21, 48, .12); }
 .trv-days b { margin: auto; font: 900 46px/1 var(--poster); padding-top: 2px; }
@@ -349,10 +412,10 @@ h3 + .trv-panel { margin-top: 20px; }
 
 .trv-away { position: relative; z-index: 2; padding: 10px var(--gap); background: var(--ink); color: var(--paper); font-weight: 560; }
 .trv-away[hidden] { display: none; }
-.trv-toast { position: absolute; z-index: 3; left: 50%; bottom: 112px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; width: max-content; max-width: calc(100% - 32px); min-height: 56px; padding: 6px 8px 6px 20px; border-radius: 12px; background: var(--ink); color: var(--paper); font-weight: 560; }
+.trv-toast { position: absolute; z-index: 3; left: 50%; bottom: 112px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; width: max-content; max-width: calc(100% - 32px); min-height: 56px; padding: 6px 20px; border-radius: 12px; background: var(--ink); color: var(--paper); font-weight: 560; }
 .trv-toast[hidden] { display: none; }
 .trv-toast .trv-btn::before { background: none; }
-.trv-toast .trv-btn { text-decoration: underline; text-underline-offset: 4px; }
+.trv-toast .trv-btn { margin-right: -12px; text-decoration: underline; text-underline-offset: 4px; }
 
 /* as narrow as a phone */
 :where([data-cq~="trv-max-720"]) .trv-poster { display: block; aspect-ratio: 3 / 4; color: var(--sky); }
@@ -381,16 +444,15 @@ h3 + .trv-panel { margin-top: 20px; }
 [data-cq~="trv-max-720"] > .trv-page > .trv-poster + .trv-switches.row, [data-cq~="trv-max-720"] .trv-page > .trv-switches.row { flex-wrap: nowrap; margin-right: 0; margin-left: 0; padding: 0 var(--gap); overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding: 0 var(--gap); }
 [data-cq~="trv-max-720"] .trv-switches.row > * { flex: none; }
 [data-cq~="trv-max-720"] .trv-switches.row > .more { position: sticky; right: calc(-1 * var(--gap)); margin-right: calc(-1 * var(--gap)); padding: 0 16px 0 12px; border-radius: 0; background: var(--ground); box-shadow: -10px 0 12px var(--ground); }
-:where([data-cq~="trv-max-720"]) .trv-end { display: block; }
-[data-cq~="trv-max-720"] .trv-end > .trv-rest { padding-top: 36px; }
 [data-cq~="trv-max-720"] > .begun > .trv-poster + * { margin-top: -26%; }
 [data-cq~="trv-max-720"] .begun .trv-group h3 { font-size: 32px; }
 [data-cq~="trv-max-720"] .begun > .trv-small { margin-top: 7px; }
 [data-cq~="trv-max-720"] .begun > .trv-small + .trv-group { padding-top: 13px; }
-[data-cq~="trv-max-720"] .begun .trv-things { margin-top: 6px; }
+[data-cq~="trv-max-720"] .begun .trv-things { margin-top: 18px; }
 [data-cq~="trv-max-720"] .trv-poster.hills:not(.high) { aspect-ratio: 390 / 480; }
 [data-cq~="trv-max-720"] .trv-poster.home:not(.high) { aspect-ratio: 390 / 450; }
 [data-cq~="trv-max-720"] .trv-poster.new { aspect-ratio: 390 / 450; }
+[data-cq~="trv-max-720"] > .trv-page > .trv-poster.new + .trv-form { margin-top: -29%; }   /* what it is for is in sight without a slide */
 :where([data-cq~="trv-max-720"]) .trv-things { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 8px; }
 :where([data-cq~="trv-max-720"]) .trv-door { grid-template-columns: 1fr 1fr; gap: 8px; }
 :where([data-cq~="trv-max-720"]) .trv-tag { gap: 6px; min-height: 64px; padding: 4px 8px 4px 24px; }
@@ -438,3 +500,4 @@ h3 + .trv-panel { margin-top: 20px; }
   .trv-foot .trv-btn.paper, .trv-foot .trv-btn.go { padding: 0 8px; }
   .trv-foot .pen { padding: 0; }
 }
+[data-cq~="trv-max-720"] .trv-group > h3 > [data-nogroup] { transform: translateY(-7px); }   /* clear of the cross of the thing under it */

@@ -103,16 +103,16 @@ def past_said(who) -> str:
     return "\n".join(lines)
 
 
-async def _ask(system: str, question: str, who, subject: str) -> dict | None:
-    """One question, as a dict, or None when it could not be asked or read."""
+async def _ask(system: str, question, who, subject: str, private: bool = False) -> dict | None:
+    """One question, in words or with pictures, as a dict, or None when it could not be asked or read."""
     from . import llm, owner
     from .chief_drafter import read_json
 
     try:
-        got = await llm.ask(USE, system=owner.say(system, who), messages=owner.say(question, who), max_tokens=4000,
-                            who=who, subject=subject, timeout=120)
+        got = await llm.ask(USE, system=owner.say(system, who), messages=owner.say(question, who) if isinstance(question, str) else question,
+                            max_tokens=4000, who=who, subject=subject, timeout=120, private=private)
     except Exception as exc:
-        log.warning("Travel's question could not be asked: %s", exc)
+        log.warning("Travel's question could not be asked: %s", type(exc).__name__ if private else exc)
         return None
     return read_json(got.text)
 
@@ -247,7 +247,11 @@ async def choose(who, number: int) -> None:
 
 async def ready(who, number: int) -> None:
     """Everything of a trip begun or moved by hand that is chosen after: what fits it, then its pictures."""
-    await choose(who, number)
+    row = await asyncio.to_thread(travel.get, who, number)
+    if row.choosing_at:
+        await choose(who, number)
+    else:   # read from what the person wrote, and seen by them
+        await asyncio.to_thread(forecast, who, await asyncio.to_thread(travel.today_of, who), number)
     await pictures(who)
 
 
@@ -484,7 +488,7 @@ async def opened(who, page: dict) -> dict:
     if old and calendar != "off" and user not in Reading.now:
         soon(read(who))
         await asyncio.sleep(0)
-    return {**page, "calendar": calendar, "reading": user in Reading.now and page.get("trip") is None}
+    return {**page, "calendar": calendar, "reading": user in Reading.now and not page.get("ahead")}
 
 
 # --- telling the person --------------------------------------------------------------------------

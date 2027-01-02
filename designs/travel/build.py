@@ -54,23 +54,24 @@ var UMB = {travel_pics.known('umbrella')}, RUN = {travel_pics.known('running kit
 for (var k in ART) document.getElementById('travelBody').dataset[k] = ART[k];
 function copy(x) {{ return JSON.parse(JSON.stringify(x)); }}
 function make(id, place, when, away, nights, scene, weather, on, extra) {{
-  return Object.assign({{ id: id, place: place, when: when, start: '2027-02-06', away: away, nights: nights, scene: scene, weather: weather, state: 'ahead', from: 'calendar', choosing: false, on: on, packed: {{}}, outs: [], adds: [], learned: null, todo: [], like: null, copies: true }}, extra || {{}});
+  return Object.assign({{ id: id, place: place, when: when, start: '2027-02-06', away: away, nights: nights, scene: scene, weather: weather, state: 'ahead', from: 'calendar', choosing: false, on: on, packed: {{}}, outs: [], nog: [], adds: [], learned: null, todo: [], like: null, copies: true }}, extra || {{}});
 }}
 function trip(t) {{
   var gs = copy(GROUPS), pick = function (g) {{ g.items.forEach(function (i) {{ i.in = !!t.packed[i.id]; }}); return g.items.filter(function (i) {{ return !i.unused && t.outs.indexOf(i.id) < 0; }}); }};
   var all = [].concat.apply([], gs.map(function (g) {{ return g.items; }})), used = gs.filter(function (g) {{ return g.when === 'always' || t.on.indexOf(g.name) >= 0; }});
   gs.forEach(function (g) {{ g.items.forEach(function (i) {{ if (i.each) i.n = Math.max(1, Math.round(i.each * Math.min(t.nights + 1, 10))); }}); }});
   return Object.assign({{}}, t, {{ switches: gs.filter(function (g) {{ return g.when === 'switch'; }}).map(function (g) {{ return {{ id: g.id, name: g.name, pic: g.pic, on: t.on.indexOf(g.name) >= 0 }}; }}),
-    groups: used.slice().sort(function (a, b) {{ return (b.when === 'switch') - (a.when === 'switch'); }}).map(function (g) {{ return {{ id: g.id, name: g.name, items: pick(g).concat(t.adds.filter(function (a) {{ return a.group === g.id; }})) }}; }}),
+    groups: used.slice().sort(function (a, b) {{ return (b.when === 'switch') - (a.when === 'switch'); }}).map(function (g) {{ return {{ id: g.id, name: g.name, pic: g.pic, items: pick(g).concat(t.adds.filter(function (a) {{ return a.group === g.id; }})) }}; }}).filter(function (g) {{ return t.nog.indexOf(g.id) < 0; }}),
+    out_groups: gs.filter(function (g) {{ return t.nog.indexOf(g.id) >= 0; }}).map(function (g) {{ return {{ id: g.id, name: g.name, pic: g.pic, many: g.items.length }}; }}),
     door: pick(gs[gs.length - 1]), door_name: gs[gs.length - 1].name, out: all.filter(function (i) {{ return t.outs.indexOf(i.id) >= 0 || i.unused && t.on.indexOf('Ski') >= 0; }}).map(function (i) {{ return {{ id: i.id, words: i.words, pic: i.pic, why: i.unused ? 'unused' : '' }}; }}) }});
 }}
 var mode = location.hash.slice(1) || 'first', T = {{}}, H = {{ reading: false, calendar: 'on' }}, view = '';
 var W = {{ low: -9, high: -1, sky: 'snow', kind: 'usual' }};
 function put(t) {{ T[t.id] = t; return t; }}
-var main = put(make(1, 'Zermatt', 'Sat 6 to Sat 13 February', 36, 7, 'snow', W, ['Winter', 'Ski']));
-put(make(2, 'New York', 'Thu 4 to Tue 9 March', 62, 5, 'city', null, ['Winter', 'City', 'Work']));
+var main = put(make(1, 'Zermatt', 'Sat 6 to Sat 13 February', Math.round((new Date('2027-02-06T12:00') - new Date(new Date().setHours(12, 0, 0, 0))) / 864e5), 7, 'snow', W, ['Winter', 'Ski']));
+put(make(2, 'New York', 'Thu 4 to Tue 9 March', main.away + 26, 5, 'city', null, ['Winter', 'City', 'Work']));
 put(make(3, 'Lisbon', 'Fri 4 to Mon 7 December', -25, 3, 'sun', null, ['Summer'], {{ state: 'done', learned: {{ missed: [{{ id: 'm1', words: 'Plug for two pins', group: 'Electronics', had: false }}], unused: [{{ id: 'u1', words: 'Umbrella', pic: UMB }}, {{ id: 'u2', words: 'Running kit', pic: RUN }}] }} }}));
-[['Naxos', 'sun', '2026-07-03'], ['Ljubljana', 'hills', '2026-05-12'], ['Copenhagen', 'city', '2026-03-20']].forEach(function (p, n) {{ put(make(4 + n, p[0], 'Fri 3 to Fri 10 July', -200 - n, 7, p[1], null, [], {{ state: 'done', start: p[2], learned: {{ missed: [], unused: [] }} }})); }});
+[['Naxos', 'sun', '2026-07-03', 'Fri 3 to Fri 10 July'], ['Ljubljana', 'hills', '2026-05-12', 'Tue 12 to Tue 19 May'], ['Copenhagen', 'city', '2026-03-20', 'Fri 20 to Fri 27 March']].forEach(function (p, n) {{ put(make(4 + n, p[0], p[3], -200 - n, 7, p[1], null, [], {{ state: 'done', start: p[2], learned: {{ missed: [], unused: [] }} }})); }});
 T[3].start = '2026-12-04';
 main.todo = [{{ id: 't1', words: 'Buy ski boots', done: false }}, {{ id: 't2', words: 'Book the transfer from the airport', done: false }}];
 T[3].todo = [{{ id: 't3', words: 'Ask Mira to water the plants', done: true }}];
@@ -87,12 +88,13 @@ if (/lone/.test(mode)) {{ delete T[3]; delete T[4]; delete T[5]; delete T[6]; }}
 if (mode === 'ask') {{ T[3].state = 'back'; T[3].learned = null; }}
 if (mode === 'long') {{ main.place = 'San Cristóbal de las Casas'; main.scene = 'hills'; main.on = ['Summer']; main.weather = {{ low: 9, high: 22, sky: 'rain', kind: 'usual' }}; main.adds = [{{ id: 'x1', group: 'gclothes', words: 'The long waterproof coat with the hood that comes off, and its bag', pic: 18, n: 0, extra: true }}]; }}
 if (mode === 'one') {{ main.weather = {{ low: 1, high: 5, sky: 'rain', kind: 'forecast' }}; main.place = 'Hamburg'; main.scene = 'city'; main.nights = 1; main.away = 1; main.on = ['Work']; main.when = 'Mon 8 to Tue 9 February'; }}
-if (mode === 'left') GROUPS[4].items.forEach(function (i) {{ main.outs.push(i.id); }});
+if (mode === 'left') {{ pack(24); GROUPS[0].items.slice(8, 11).forEach(function (i) {{ main.outs.push(i.id); }}); main.nog = ['gpapers', 'gwinter']; main.on = ['Ski']; }}
 if (mode === 'sun') {{ main.place = 'Naxos'; main.scene = 'sun'; main.on = ['Summer', 'Beach']; main.weather = {{ low: 24, high: 31, sky: 'sun', kind: 'usual' }}; }}
 if (mode === 'choosing') {{ main.choosing = true; main.on = []; main.weather = null; }}
 if (mode === 'none' || mode === 'alone') {{ T = {{ 3: T[3] }}; if (mode === 'alone') {{ T = {{}}; H.calendar = 'off'; }} }}
-if (mode === 'new' || mode === 'newlike') view = 'new';
-if (/^trips/.test(mode)) view = 'trips';
+if (/^(packing|first|half|change|menu|off|packed|left|long|one|sun|choosing|notodo|wet)$/.test(mode)) view = '1';
+if (mode === 'past' || mode === 'tripsmany') view = 'past';
+if (/^(tell|told|reads|new|newlike|check|missing|twin|unread)$/.test(mode)) view = 'new';
 if (mode === 'tripsnone') T = {{}};
 if (mode === 'tripsmany') for (var q = 0; q < 52; q++) put(make(20 + q, ['Oslo', 'Porto', 'Kotor', 'Bath'][q % 4], 'Fri 3 to Mon 6 May 2025', -600 - q, 3, ['city', 'sun', 'hills', 'snow'][q % 4], null, [], {{ state: 'done', start: '2025-05-03' }}));
 if (mode === 'like' || mode === 'copied') view = '2';
@@ -101,14 +103,10 @@ if (mode === 'notodo') main.todo = [];
 if (mode === 'wet') main.adds = [{{ id: 'x1', group: 'gwinter', words: 'Gymnastic rings', pic: PARCEL, n: 0, extra: true, making: true }}];
 T[3] && first.slice(0, 40).forEach(function (i) {{ T[3].packed[i.id] = true; }});
 if (mode === 'list' || mode === 'edit') view = 'list';
-function home() {{
-  var all = Object.keys(T).map(function (k) {{ return trip(T[k]); }}).filter(function (t) {{ return t.state !== 'gone'; }}), ahead = all.filter(function (t) {{ return t.state === 'ahead'; }});
-  ahead.sort(function (a, b) {{ return a.start < b.start ? -1 : 1; }});
-  return Object.assign({{}}, H, {{ trip: ahead[0] || null, others: ahead.slice(1), past: all.filter(function (t) {{ return t.state === 'done'; }}), ask: all.filter(function (t) {{ return t.state === 'back'; }})[0] || null }});
-}}
 var fake = 100, RINGS = {json.dumps("data:image/webp;base64," + base64.b64encode(open(f"{HERE}/a-poster/made.webp", "rb").read()).decode())};
 function line(t) {{ var w = trip(t), b = [].concat.apply([], w.groups.map(function (g) {{ return g.items; }})); return {{ id: t.id, place: t.place, when: t.when, start: t.start, scene: t.scene, state: t.state, nights: t.nights, away: t.away, left: b.filter(function (i) {{ return !i.in; }}).length, took: b.filter(function (i) {{ return i.in; }}).length, todo: t.todo.filter(function (d) {{ return !d.done; }}).length }}; }}
-function every(from) {{ var all = Object.keys(T).map(function (k) {{ return T[k]; }}), over = all.filter(function (t) {{ return t.state === 'done'; }}); return {{ ahead: all.filter(function (t) {{ return t.state === 'ahead'; }}).sort(function (a, b) {{ return a.start < b.start ? -1 : 1; }}).map(line), ask: null, past: over.slice(from, from + 40).map(line), total: over.length }}; }}
+function every(from) {{ var all = Object.keys(T).map(function (k) {{ return T[k]; }}), over = all.filter(function (t) {{ return t.state === 'done'; }}); return {{ ahead: all.filter(function (t) {{ return t.state === 'ahead'; }}).sort(function (a, b) {{ return a.start < b.start ? -1 : 1; }}).map(line), ask: all.filter(function (t) {{ return t.state === 'back'; }}).map(line)[0] || null, past: over.slice(from, from + 40).map(line), total: over.length, calendar: H.calendar, reading: H.reading }}; }}
+var READ = 0;
 function span(s, n) {{ var d = new Date(s + 'T12:00'), e = new Date(s + 'T12:00'); e.setDate(e.getDate() + n); var f = function (x, m) {{ return x.toLocaleDateString('en-GB', m ? {{ weekday: 'short', day: 'numeric', month: 'long' }} : {{ weekday: 'short', day: 'numeric' }}).replace(',', ''); }}; return f(d, d.getMonth() !== e.getMonth()) + ' to ' + f(e, true); }}
 window.fetch = function (path, o) {{
   var p = path.replace('/api/travel', '').slice(1), op = o && o.body ? JSON.parse(o.body) : null, out;
@@ -127,14 +125,18 @@ window.fetch = function (path, o) {{
       if (op.act === 'move') {{ var it = rows(op.item); GROUPS.forEach(function (g) {{ g.items = g.items.filter(function (i) {{ return i !== it; }}); }}); of(op.group).items.push(it); }}
     }}
     out = {{ groups: GROUPS, note: 'Airport transfer: 555 0142', gone: gone }};
-  }} else if (/^trips/.test(p)) out = every(Number((/from=(\\d+)/.exec(p) || [0, 0])[1]));
-  else if (!p && op) out = trip(put(make(++fake, op.place, span(op.start, op.nights), Math.round((new Date(op.start) - new Date(new Date().toDateString())) / 864e5), op.nights, 'city', null, ['City'], {{ from: 'you', start: op.start, on: op.like ? T[op.like].on : ['City'] }})));
-  else if (!p) out = home();
+  }} else if (/^read/.test(p)) out = mode === 'unread' ? {{ failed: true }} : mode === 'reads' || Date.now() - READ < 900 ? {{ reading: true }} : {{
+      place: mode === 'twin' ? 'Zermatt' : 'Lisbon', start: mode === 'missing' ? '' : mode === 'twin' ? '2027-02-06' : '2027-03-12', nights: mode === 'missing' ? null : 3, like: 0, todo: ['Buy sun cream', 'Book the train from the airport'], facts: {{ place: 'Lisbon' }},
+      switches: GROUPS.filter(function (g) {{ return g.when === 'switch'; }}).map(function (g) {{ return {{ id: g.id, name: g.name, pic: g.pic, on: /Work|Beach|City/.test(g.name) }}; }}).sort(function (a, b) {{ return b.on - a.on; }}) }};
+  else if (op && op.act === 'read') {{ READ = Date.now(); out = {{ key: 'k' }}; }}
+  else if (!p && op) out = trip(put(make(++fake, op.place, span(op.start, op.nights), Math.round((new Date(op.start) - new Date(new Date().toDateString())) / 864e5), op.nights, 'city', null, ['City'], {{ from: 'you', start: op.start, todo: (op.todo || []).map(function (w, n) {{ return {{ id: 'r' + n, words: w, done: false }}; }}), on: op.like ? T[op.like].on : op.on ? GROUPS.filter(function (g) {{ return op.on.indexOf(g.id) >= 0; }}).map(function (g) {{ return g.name; }}) : ['City'] }})));
+  else if (!p || p[0] === '?') out = every(Number((/from=(\\d+)/.exec(path) || [0, 0])[1]));
   else {{
     var t = T[parseInt(p, 10)];
     if (op) {{
       if (op.act === 'pack') t.packed[op.item] = op.on;
-      if (op.act === 'group') {{ var nm = GROUPS.find(function (g) {{ return g.id === op.group; }}).name; t.on = t.on.filter(function (x) {{ return x !== nm; }}).concat(op.on ? [nm] : []); }}
+      if (op.act === 'group' && op.items) {{ t.outs = t.outs.filter(function (x) {{ return op.items.indexOf(x) < 0; }}).concat(op.on ? [] : op.items); }}
+      else if (op.act === 'group') {{ var nm = GROUPS.find(function (g) {{ return g.id === op.group; }}).name; t.on = t.on.filter(function (x) {{ return x !== nm; }}).concat(op.on ? [nm] : []); t.nog = t.nog.filter(function (x) {{ return x !== op.group; }}).concat(op.on ? [] : [op.group]); }}
       if (op.act === 'out') {{ t.outs = t.outs.filter(function (x) {{ return x !== op.item; }}).concat(op.on ? [op.item] : []); GROUPS.forEach(function (g) {{ g.items.forEach(function (i) {{ if (i.id === op.item && !op.on) i.unused = false; }}); }}); }}
       if (op.act === 'add') t.adds.push({{ id: 'x' + ++fake, group: op.group, words: op.words, pic: PARCEL, n: 0, extra: true, making: true, born: Date.now() }});
       if (op.act === 'todo') t.todo.forEach(function (d) {{ if (d.id === op.item) d.done = op.on; }});
@@ -168,7 +170,12 @@ setTimeout(function () {{
   if (mode === 'change') click('[data-act="change"]');
   if (mode === 'pick') click('[data-act="copy"]') || (click('[data-act="menu"]'), click('.trv-menu [data-act="copy"]'));
   if (mode === 'copied') click('[data-copy]');
-  if (mode === 'newlike') setTimeout(function () {{ click('[data-like]:not([data-like="0"])'); }}, 200);
+  var write = function (words) {{ var x = document.getElementById('travelText'); x.value = words; x.dispatchEvent(new Event('input', {{ bubbles: true }})); }}, WORDS = 'Your booking is confirmed.\\nHotel Aurora, Lisbon\\nCheck-in Fri 12 March 2027, check-out Mon 15 March 2027, 1 room, 2 guests\\n\\nTwo days of work and a day at the beach. Buy sun cream, and book the train from the airport.';
+  if (/^(told|reads|check|missing|twin|unread|newlike)$/.test(mode)) write(WORDS);
+  if (/^(told|reads)$/.test(mode)) {{ var c = document.createElement('canvas'); c.width = 585; c.height = 900; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 585, 900); g.fillStyle = '#1f5f8b'; g.fillRect(0, 0, 585, 190); g.fillStyle = '#fff'; g.font = '700 64px sans-serif'; g.fillText('Boarding', 40, 120); g.fillStyle = '#222'; g.font = '700 90px sans-serif'; g.fillText('ZRH  LIS', 40, 340); g.font = '44px sans-serif'; g.fillText('12 March, 07:25', 40, 440); g.fillText('Seat 14A', 40, 510);
+    c.toBlob(function (b) {{ var d = new DataTransfer(); d.items.add(new File([b], 'boarding.png', {{ type: 'image/png' }})); var i = document.getElementById('travelPhoto'); i.files = d.files; i.dispatchEvent(new Event('change', {{ bubbles: true }})); if (mode === 'reads') setTimeout(function () {{ click('[form="travelTell"]'); }}, 250); }}); }}
+  if (/^(check|missing|twin|unread|newlike)$/.test(mode)) click('[form="travelTell"]');
+  if (mode === 'newlike') setTimeout(function () {{ click('[data-like]:not([data-like="0"])'); }}, 2000);
   if (mode === 'menu') click('[data-act="menu"]');
   if (mode === 'off') click('[data-pack][aria-pressed="false"]');
   if (mode === 'edit') click('[data-edit]');

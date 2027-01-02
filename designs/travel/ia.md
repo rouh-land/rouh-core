@@ -27,3 +27,18 @@ Names stay as they were: Edit, Last check (the group's own name), Left out, Your
 - From a trip's own page the way back is All trips, and from All trips it is the next trip.
 - The sheet To do lies between what the trip is for and its things. Once packing has begun it is one line with how much is left. With nothing on it, it is only a line to write on.
 - Pack as for (a place) is offered above a trip that is like an earlier one, until something is packed or it is answered. It is also in the trip's corner, and on a new trip.
+
+## Since 2 January 2027 (this replaces what is said above of `/travel`, `/travel/trips` and `/travel/new`)
+
+| Page | Poster | Then | Foot |
+| --- | --- | --- | --- |
+| `/travel` | the station, Your trips; no way back, for it is the first page | Upcoming and Past as two halves of one ticket; the trips ahead as posters with a stub; the suitcase with the last stickers | Master list, New trip |
+| `/travel/past` | the same | the trips that are over, by their stickers, 40 at a time | the same |
+| `/travel/new`, first | the crossroads, New trip | one sheet of paper to write or paste on, its pictures pinned under the words | Next |
+| `/travel/new`, then | the crossroads, the place on its sky, to be changed | the day, the nights, what it is for, what is to do, pack as for another | Make the list |
+| `/travel/<n>` | as before | as before; a cross in the corner of each thing and beside each group; Not needed at the end: groups, then things, half-seen | as before |
+
+- A trip's way back is Your trips, or the past ones when it is over. `/travel/trips` opens `/travel`.
+- From the second step of a new trip the way back is the sheet, with everything on it as it was.
+- Not needed is the same place for what a person took off and for what the last trip taught; the second says so.
+- Edit keeps the numbers, and taking off a thing that is packed.

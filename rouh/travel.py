@@ -183,6 +183,11 @@ def _hold(row, whole) -> None:
         row.kept = copy.deepcopy(whole.groups)
 
 
+def _gone(g: dict, off: set) -> bool:
+    """Whether a whole group is not needed on a trip: its id is then among what is taken off it."""
+    return g["id"] in off and g["when"] != DOOR
+
+
 def _settle(who, whole) -> None:
     """Before the whole list changes: a trip that began before today keeps the list as it was. One that begins today is
     still being packed, so what is added to the whole list this morning is on it."""
@@ -201,12 +206,19 @@ def seen(who, row, whole, today: date) -> dict:
         return {"id": item["id"], "words": item["words"], "b": bool(item.get("b")), "n": count,
                 "in": item["id"] in packed, **travel_things.face(item, g, own)}
 
+    def aside_(item: dict, g: dict) -> dict:
+        return {"id": item["id"], "words": item["words"], "why": "" if item["id"] in off else "unused", **travel_things.face(item, g, own)}
+
     def added(item: dict, g: dict) -> dict:
         return {"id": item["id"], "words": item["words"], "b": False, "n": 0, "in": item["id"] in packed, "extra": True,
                 **travel_things.face(item, g, own)}
 
-    shown, door, out = [], [], []
+    shown, door, out, out_groups = [], [], [], []
     for g in groups:
+        if _gone(g, off):   # the whole of it is not needed this time, with what only this trip has in it
+            held = [i for i in g["items"] if i["id"] not in off and not i.get("unused")] + [x for x in row.extra if x.get("group") == g["id"] and x["id"] not in off]
+            out_groups.append({"id": g["id"], "name": g["name"], "pic": travel_pics.of_group(g), "many": len(held)})
+            continue
         if g["when"] == SWITCH and g["id"] not in on:
             continue
         items = []
@@ -214,18 +226,19 @@ def seen(who, row, whole, today: date) -> dict:
             # Put aside after an earlier trip, unless this one already has it in.
             aside = item.get("unused") and item["id"] not in packed
             if item["id"] in off or aside:
-                out.append({"id": item["id"], "words": item["words"], "why": "" if item["id"] in off else "unused",
-                            **travel_things.face(item, g, own)})
+                out.append(aside_(item, g))
             else:
                 items.append(thing(item, g))
         if g["when"] == DOOR:
             door += items
             continue
-        items += [added(x, g) for x in row.extra if x.get("group") == g["id"]]
-        shown.append({"id": g["id"], "name": g["name"], "items": items})
+        items += [added(x, g) for x in row.extra if x.get("group") == g["id"] and x["id"] not in off]
+        out += [aside_(x, g) for x in row.extra if x.get("group") == g["id"] and x["id"] in off]
+        shown.append({"id": g["id"], "name": g["name"], "pic": travel_pics.of_group(g), "items": items})
     # Something only this trip has, whose group is gone or off since, is still on it.
     placed = {i["id"] for g in shown for i in g["items"]}
-    lost = [x for x in row.extra if x["id"] not in placed]
+    apart = {g["id"] for g in out_groups}
+    lost = [x for x in row.extra if x["id"] not in placed and x["id"] not in off and x.get("group") not in apart]
     if lost and shown:
         shown[0]["items"] += [added(x, shown[0]) for x in lost]
     # What this trip is for comes first, under the switches that brought it; the list itself keeps its own order.
@@ -237,7 +250,7 @@ def seen(who, row, whole, today: date) -> dict:
             "like": similar(who, row, today), "copies": rows(who).exclude(id=row.id).exclude(state=DISMISSED).exists(),
             "switches": [{"id": g["id"], "name": g["name"], "on": g["id"] in on, "pic": travel_pics.of_group(g)} for g in groups if g["when"] == SWITCH],
             "groups": shown, "door": door,
-            "door_name": next((g["name"] for g in groups if g["when"] == DOOR), ""), "out": out, "learned": _learned(row, whole.groups, own)}
+            "door_name": next((g["name"] for g in groups if g["when"] == DOOR), ""), "out": out, "out_groups": out_groups, "learned": _learned(row, whole.groups, own)}
 
 
 def _learned(row, groups: list[dict], own: dict) -> dict | None:
@@ -257,27 +270,16 @@ def one(who, number: int) -> dict:
     return seen(who, get(who, number), the_list(who), today_of(who))
 
 
-def page(who) -> dict:
-    """The trip that matters now, whole, and the others as lines."""
-    today = today_of(who)
-    ahead = list(rows(who).filter(state=OPEN, end__gte=today).order_by("start", "id")[:20])
-    over = list(rows(who).filter(end__lt=today).exclude(state=DISMISSED).order_by("-end", "-id")[:20])
-    states = [(r, state_of(r, today)) for r in over]
-    ask = next((r for r, s in states if s == "back"), None)
-    now = ahead[0] if ahead else None
-    return {"trip": seen(who, now, the_list(who), today) if now else None, "others": [light(r, today) for r in ahead[1:]],
-            "ask": light(ask, today) if ask else None,
-            "past": [light(r, today) for r, s in states if r is not ask and (s == "back" or r.packed)]}
-
-
 # --- every trip, and one as a copy of another -----------------------------------------------------
 
 
 def _bag(row, groups: list[dict]) -> list[str]:
-    """What goes in the suitcase of a trip, the door's things left out."""
+    """What goes in the suitcase of a trip, the door's things and what is not needed this time left out."""
     on, off = set(row.on), set(row.off)
-    return [i["id"] for g in groups if g["when"] != DOOR and (g["when"] != SWITCH or g["id"] in on) for i in g["items"]
-            if i["id"] not in off and (not i.get("unused") or i["id"] in row.packed)] + [x["id"] for x in row.extra]
+    apart = {g["id"] for g in groups if _gone(g, off)}
+    return [i["id"] for g in groups if g["when"] != DOOR and (g["when"] != SWITCH or g["id"] in on) and g["id"] not in apart
+            for i in g["items"] if i["id"] not in off and (not i.get("unused") or i["id"] in row.packed)] \
+        + [x["id"] for x in row.extra if x["id"] not in off and x.get("group") not in apart]
 
 
 def line(row, whole, today: date) -> dict:
@@ -378,14 +380,22 @@ def _find(groups: list[dict], item_id: str) -> tuple[dict, dict]:
     raise Refused("That is not on your list any more.")
 
 
-def begin(who, place, start, n, like=0) -> int:
-    """A trip begun by hand, as a copy of another when one is given. What fits it is chosen after (`travel_read.choose`)."""
+def begin(who, place, start, n, like=0, *, on=None, todo=None, facts=None) -> int:
+    """A trip begun by hand, as a copy of another when one is given. `on` is the groups the person saw and agreed to,
+    `todo` what is to be done before it, and `facts` what Rouh read of the place (`travel_told.facts`). What is not known
+    of it is chosen after (`travel_read.choose`)."""
     from .models import TravelTrip
 
     first = _day(start)
-    row = TravelTrip.objects.create(**_mine(who), source="you", place=_words(place, 80), start=first,
-                                    end=first + timedelta(days=_nights(n)), moved=True, choosing_at=time.time(),
-                                    created_at=time.time())
+    row = TravelTrip(**_mine(who), source="you", place=_words(place, 80), start=first, end=first + timedelta(days=_nights(n)),
+                     moved=True, choosing_at=0 if facts and (like or on is not None) else time.time(), created_at=time.time(), **(facts or {}))
+    if isinstance(on, list):
+        have = {g["id"] for g in the_list(who).groups if g["when"] == SWITCH}
+        row.on, row.chose = [g for g in dict.fromkeys(map(str, on)) if g in have], True
+    for words in (todo if isinstance(todo, list) else [])[:TODO]:
+        if str(words or "").strip():
+            _todo(row, "todo_add", "", {"words": words})
+    row.save()
     if like:
         try:
             copy_of(who, row, int(like), the_list(who))
@@ -429,11 +439,11 @@ def change(who, number: int, op: dict) -> dict:
         elif act == "count":
             row.counts[item] = max(1, min(99, int(op.get("n") or 1)))
         elif act == "out":
-            only_here = _extra(row, item)
-            row.extra = [x for x in row.extra if x["id"] != item]
-            row.off = [i for i in row.off if i != item] + ([item] if op.get("on") and not only_here else [])
+            row.off = [i for i in row.off if i != item] + ([item] if op.get("on") else [])
             row.packed.pop(item, None)
-            if not op.get("on") and row.state != DONE:
+            if _extra(row, item):
+                pass   # only this trip has it, and it waits at the end of this trip's list like the rest
+            elif not op.get("on") and row.state != DONE:
                 _find(mine, item)[1]["unused"] = False
             elif not op.get("on"):
                 _settle(who, whole)
@@ -449,10 +459,15 @@ def change(who, number: int, op: dict) -> dict:
                         _save(whole)
         elif act == "group":
             group = str(op.get("group") or "")
-            if not any(g["id"] == group and g["when"] == SWITCH for g in mine):
+            found = next((g for g in mine if g["id"] == group and g["when"] != DOOR), None)
+            if found is None:
                 raise Refused("That group is not on this trip any more.")
-            row.on = [g for g in row.on if g != group] + ([group] if op.get("on") else [])
-            row.chose, row.choosing_at = True, 0
+            # `items` is the rest of a group that is half packed: those go, and the group stays with what is in.
+            few = [str(i) for i in op["items"][:THINGS]] if isinstance(op.get("items"), list) else None
+            row.off = [i for i in row.off if i != group and i not in (few or ())] + ([] if op.get("on") else [group] if few is None else few)
+            if found["when"] == SWITCH and few is None:
+                row.on = [g for g in row.on if g != group] + ([group] if op.get("on") else [])
+                row.chose, row.choosing_at = True, 0
         elif act == "add":
             if len(row.extra) >= EXTRA:
                 raise Refused("That is as much as one trip can hold.")
@@ -737,4 +752,4 @@ def _restore(groups: list[dict], gone: dict, room) -> None:
         group["items"].insert(at, _clean(gone["item"]))
 
 
-__all__ = ["Refused", "begin", "change", "change_list", "get", "listed", "one", "page", "seen", "the_list", "trips"]
+__all__ = ["Refused", "begin", "change", "change_list", "get", "listed", "one", "seen", "the_list", "trips"]

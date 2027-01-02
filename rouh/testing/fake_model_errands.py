@@ -731,6 +731,44 @@ def a_brief_part(body: dict) -> str:
 
 
 # --------------------------------------------------------------------------
+# Standing in for the reading of a new trip (`rouh/travel_told.py`).
+# --------------------------------------------------------------------------
+#
+# Out of what arrived: the first place of a short list that is named, or else the word after "to" or "in"; the days
+# written as 12 March 2027; "3 nights"; and each "buy" or "check in" as something to do. A picture alone is a booking
+# for Porto. NOT READABLE in the words answers with nothing that can be read.
+
+NEW_TRIP = "Somebody is making a new trip in their packing app"
+NEW_TRIP_FILE = "new-trip-"
+NEW_TRIP_MONTHS = ("january february march april may june july august september october november december").split()
+
+
+def is_new_trip(body: dict) -> bool:
+    return NEW_TRIP in _flat(body.get("system"))
+
+
+def a_new_trip(body: dict) -> str:
+    said = last_user_text(body)
+    given = said.partition("<given>")[2].partition("</given>")[0].strip()
+    if "NOT READABLE" in given:
+        return "I could not make anything of it."
+    if not given:
+        given = "To Porto, 15 April 2027 to 20 April 2027. Check in online the day before."
+    named = re.search(r"\b(Lisbon|Porto|Vienna|Athens|Zermatt|Oslo|Rome)\b", given) or re.search(r"\b(?:[Tt]o|[Ii]n) ([A-Z][a-z]+)", given)
+    days = [f"{y}-{NEW_TRIP_MONTHS.index(m.lower()) + 1:02d}-{int(d):02d}" for d, m, y in
+            re.findall(r"(\d{1,2}) (" + "|".join(NEW_TRIP_MONTHS) + r") (\d{4})", given, re.I)]
+    nights = re.search(r"(\d+) nights?", given)
+    todo = [x[0].upper() + x[1:].strip() for x in re.findall(r"(?i)\b((?:buy|check in) [^.\n,]+)", given)]
+    snow = bool(re.search(r"(?i)zermatt|ski|snow", given))
+    groups = re.findall(r"(?m)^- ([^:\n]+):", said.partition("groups of their packing list:")[2].partition("What is on every trip")[0])
+    fits = [g for g in groups if re.search(r"(?i)cold|ski|winter" if snow else r"(?i)city|abroad", g)]
+    return json.dumps({"place": named[1] if named else "", "map": named[1] if named else "", "start": days[0] if days else "",
+                       "end": days[1] if len(days) > 1 else "", "nights": int(nights[1]) if nights else None,
+                       "low": -8 if snow else 10, "high": 1 if snow else 18, "sky": "snow" if snow else "sun",
+                       "scene": "snow" if snow else "city", "groups": fits, "todo": todo, "like": 0})
+
+
+# --------------------------------------------------------------------------
 # The one table of errands.
 # --------------------------------------------------------------------------
 
@@ -851,6 +889,7 @@ ERRANDS = (
     Errand(is_recall_pick, RECALL_PICK_FILE, a_recall_pick, _recall_wait),   # `rouh/synapse/autorecall.py`
     Errand(is_defining, DEFINE_FILE, _defined, _define_wait),                # `rouh/definitions.py`
     Errand(is_cluster_naming, CLUSTER_FILE, a_cluster_naming),               # `rouh/controlroom.py`
+    Errand(is_new_trip, NEW_TRIP_FILE, a_new_trip),                          # `rouh/travel_told.py`
     Errand(is_shaped, SHAPED_FILE, a_shaped_answer),                         # last: any other JSON asked for
 )
 

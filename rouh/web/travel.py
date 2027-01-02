@@ -1,9 +1,12 @@
 """Travel, at /travel: a packing list for each trip (`rouh/travel.py`, `rouh/travel_read.py`).
 
-    GET  /api/travel          the trip that matters now, whole; the others, the one to ask about, and past ones
-    POST /api/travel          {"act": "new", "place", "start", "nights", "like"}: a trip begun by hand, answered whole;
-                              "like" is the trip whose list it copies
-    GET  /api/travel/trips    every trip: {"ahead", "ask", "past", "total"}; ?from=<n> the next of those that are over
+    GET  /api/travel          every trip: {"ahead", "ask", "past", "total"}, and whether the calendar is being read;
+                              ?from=<n> the next of those that are over
+    POST /api/travel          {"act": "new", "place", "start", "nights", "like", "on", "todo", "facts"}: a trip begun by
+                              hand, answered whole; "like" is the trip whose list it copies, "on" the groups it takes
+                              {"act": "read", "text", "pictures"}: what the person has of a new trip (`rouh/travel_told.py`);
+                              answers {"key"} at once, for a reading takes longer than a phone keeps a connection
+    GET  /api/travel/read/<key>   {"reading": true}, {"failed": true}, or what was understood
     GET  /api/travel/<n>      one trip
     POST /api/travel/<n>      one change of it: pack, count, out, group, add, keep, again, repack, days, dismiss,
                               undismiss, done, reopen, copy, uncopy, unlike, todo, todo_add, todo_out; answers the trip after it
@@ -40,14 +43,23 @@ async def _answer(request, work):
 
 @only("GET", "POST")
 async def page(request: HttpRequest):
-    from rouh import travel, travel_read
+    from rouh import travel, travel_read, travel_told
+
+    try:
+        skip = max(0, min(100_000, int(request.GET.get("from") or 0)))
+    except ValueError:
+        skip = 0
 
     async def read(me):
-        return await travel_read.opened(me, await asyncio.to_thread(travel.page, me))
+        return await travel_read.opened(me, await asyncio.to_thread(travel.trips, me, skip))
 
     async def new(me):
         body = body_of(request)
-        number = await asyncio.to_thread(travel.begin, me, body.get("place"), body.get("start"), body.get("nights"), body.get("like"))
+        if body.get("act") == "read":
+            return {"key": await travel_told.start(me, body.get("text"), body.get("pictures"))}
+        number = await asyncio.to_thread(lambda: travel.begin(
+            me, body.get("place"), body.get("start"), body.get("nights"), body.get("like"), on=body.get("on"),
+            todo=body.get("todo"), facts=travel_told.facts(body.get("facts"), body.get("place"), body.get("start"))))
         travel_read.soon(travel_read.ready(me, number))
         return await asyncio.to_thread(travel.one, me, number)
 
@@ -91,14 +103,13 @@ async def whole(request: HttpRequest):
 
 
 @only("GET")
-async def trips(request: HttpRequest):
-    from rouh import travel
+async def told(request: HttpRequest, key: str):
+    from rouh import travel_told
 
-    try:
-        skip = max(0, min(100_000, int(request.GET.get("from") or 0)))
-    except ValueError:
-        skip = 0
-    return await _answer(request, lambda me: asyncio.to_thread(travel.trips, me, skip))
+    async def work(me):
+        return travel_told.said(me, key)
+
+    return await _answer(request, work)
 
 
 @only("GET")

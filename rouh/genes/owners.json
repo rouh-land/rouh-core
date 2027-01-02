@@ -8580,10 +8580,11 @@
   },
   "travel": {
    "name": "Travel",
-   "what": "A packing list that knows which trip it is for: the trip comes from the calendar or is begun by hand, it takes the basics and the groups that fit, with numbers from the nights, or the list of an earlier trip, which each trip keeps for good, with what is to do before it, a picture painted for each new thing, a last check at the front door, and one question afterwards that makes the next list better.",
+   "what": "A packing list that knows which trip it is for: the trip comes from the calendar or is made from a pasted booking, a few words or a picture, it takes the basics and the groups that fit, with numbers from the nights, or the list of an earlier trip, which each trip keeps for good, with what is not needed this time half-seen at its end, what is to do before it, a picture painted for each new thing, a last check at the front door, and one question afterwards that makes the next list better.",
    "files": [
     "rouh/travel.py",
     "rouh/travel_read.py",
+    "rouh/travel_told.py",
     "rouh/travel_pics.py",
     "rouh/travel_posters.py",
     "rouh/travel_things.py",
