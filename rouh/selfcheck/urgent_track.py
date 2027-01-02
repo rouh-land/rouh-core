@@ -211,6 +211,12 @@ def urgent_reaches_every_rouh() -> None:
         w.put({"rouh/after.py": "LATER = 1\n"})
         after = w.commit("a feature after it")
         with _creator(w) as cr:
+            _git(w.main, "update-ref", cr.UPSTREAM, "main")
+            landed = float(_git(w.main, "show", "-s", "--format=%ct", w.repair))
+            expect(cr.repair_first(w.out, w.feature, landed + 600), "an ordinary release goes out while a repair is tested, which then starts over")
+            expect(not cr.repair_first(w.out, w.more, landed + 600), "a release that holds the repair waits for it")
+            expect(not cr.repair_first(w.out, w.feature, landed + 3 * 3600), "a repair that never goes out holds every release back")
+            expect(not cr.repair_first(urgent, after, landed + 600), "a release waits for a repair that is out already")
             expect(cr.repair(w.out, urgent) == "Numbers come out right again.", "the urgent release does not say that it is a repair")
             expect(cr.notes(w.out, urgent) == ["Mend: twice, not three times"], f"its notes: {cr.notes(w.out, urgent)}")
             expect(not cr.repair(urgent, after), "the next ordinary release is hurried for a repair that is out already")

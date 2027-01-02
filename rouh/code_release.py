@@ -515,6 +515,24 @@ def urgent(rel: dict, since: str, now: float | None = None) -> tuple[dict | None
     return {"commit": commit, "at": at, "n": None, "checked": {"passed": True}, "urgent": True}, ""
 
 
+#: How long an ordinary release waits for a repair that is on its way by itself: its tests take about half an hour.
+REPAIR_FIRST = 90 * 60.0
+
+
+def repair_first(since: str, commit: str, now: float) -> str:
+    """Why an ordinary release waits for a repair that goes out ahead of it, or "". 2 January 2027: a repair's tests took
+    25 minutes, two ordinary releases went out meanwhile, and each time the repair had to be laid on the newer one and
+    tested again. A release that holds the repair itself waits for nothing, and nothing waits longer than REPAIR_FIRST."""
+    try:
+        for c in urgent_release.wanted(_code(), since, UPSTREAM) if since else []:
+            landed = float(_git("show", "-s", "--format=%ct", c).stdout.strip() or 0)
+            if now - landed < REPAIR_FIRST and not _contains(commit, c) and not urgent_release.why_not(_code(), c):
+                return f"the repair {c[:12]} goes out first, and its tests are on their way"
+    except ValueError as exc:
+        log.warning("whether a repair is on its way could not be read: %s", exc)
+    return ""
+
+
 def _when(stamp) -> float:
     try:
         return dt.datetime.strptime(str(stamp), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc).timestamp()
@@ -687,6 +705,8 @@ def once(now: float | None = None, *, force: bool = False) -> dict:
     why = ""
     if point is None:
         point, why = candidate(points, since, now)
+        if point is not None and not force and (first := repair_first(since, point["commit"], now)):
+            point, why = None, first
         why = "; ".join(x for x in (why, held) if x)
     if point is None:
         return _save(tried_at=now, said=f"No new release: {why}.", looked_at=now)
