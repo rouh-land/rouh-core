@@ -77,9 +77,9 @@ STARTER = (
 )
 
 
-def starter() -> list[dict]:
+def starter(made=STARTER) -> list[dict]:
     groups = []
-    for name, when, things in STARTER:
+    for name, when, things in made:
         items = []
         for one in things.split("|"):
             words, _, each = one.lstrip("*").partition("~")
@@ -96,7 +96,8 @@ def _item(words: str, *, b: bool = False, each: float = 0) -> dict:
 
 
 def _mine(who) -> dict:
-    return {"org_id": str(who.org_id or ""), "user_id": str(who.user_id)}
+    # Whoever does not pack for themselves has rows of their own beside the person's (`travel_people.Goer`).
+    return {"org_id": str(who.org_id or ""), "user_id": str(who.user_id), "goer": str(getattr(who, "goer", "") or "")}
 
 
 def rows(who):
@@ -173,8 +174,10 @@ def light(row, today: date) -> dict:
 
 
 def groups_of(row, whole) -> list[dict]:
-    """The list a trip is packed from: its own, or the whole list while nobody has touched the trip."""
-    return whole.groups if row.kept is None else row.kept
+    """The list a trip is packed from: its own, or the whole list while nobody has touched the trip; without the groups
+    somebody else on the trip has as theirs, such as the dog's."""
+    groups = whole.groups if row.kept is None else row.kept
+    return [g for g in groups if g["id"] not in row.lent] if row.lent else groups
 
 
 def _hold(row, whole) -> None:
@@ -286,8 +289,12 @@ def line(row, whole, today: date) -> dict:
     """A trip as it stands among all of them: its days, and how much of it is done."""
     bag = _bag(row, groups_of(row, whole))
     took = sum(1 for i in bag if i in row.packed)
-    return {**light(row, today), "nights": nights(row), "away": (row.start - today).days, "left": len(bag) - took, "took": took,
-            "todo": sum(1 for d in row.todo if not d.get("done"))}
+    # What they bring for everybody counts as on the trip's own page; of a trip somebody shares, as it was last heard.
+    said = row.snap if row.share else {"common": row.common, "todo": row.todo}
+    me = next((p.get("key") for p in said.get("people") or [] if p.get("you")), "") if row.share else "owner"
+    held = [c for c in said.get("common") or [] if me and c.get("by") == me]
+    return {**light(row, today), "nights": nights(row), "away": (row.start - today).days, "left": len(bag) - took + sum(not c.get("in") for c in held),
+            "took": took + sum(bool(c.get("in")) for c in held), "todo": sum(1 for d in said.get("todo") or [] if not d.get("done"))}
 
 
 def trips(who, skip: int = 0) -> dict:
@@ -321,7 +328,7 @@ def similar(who, row, today: date) -> dict | None:
 
 
 #: What a copy replaces, kept for its Undo.
-COPIED = ("kept", "on", "off", "counts", "extra", "packed", "chose", "like")
+COPIED = ("kept", "on", "off", "counts", "extra", "packed", "chose", "like", "common")
 
 
 def copy_of(who, row, number: int, whole) -> None:
@@ -330,7 +337,7 @@ def copy_of(who, row, number: int, whole) -> None:
     if src.id == row.id:
         raise Refused("That is this trip.")
     before = {k: getattr(row, k) for k in COPIED}
-    groups, got = copy.deepcopy(groups_of(src, whole)), src.learned or {}
+    groups, got = copy.deepcopy(whole.groups if src.kept is None else src.kept), src.learned or {}
     held = {i["id"]: i for g in groups for i in g["items"]}
     for u in got.get("unused") or []:
         if u["id"] in held:
@@ -346,6 +353,10 @@ def copy_of(who, row, number: int, whole) -> None:
     row.kept, row.on, row.off, row.extra, row.packed = groups, list(src.on), list(src.off), copy.deepcopy(src.extra), {}
     row.counts = {i: max(1, round(n * will / was)) if (held.get(i) or {}).get("each") else n for i, n in src.counts.items()}
     row.chose, row.like, row.before = True, src.id, before
+    if src.common and not row.share:   # what one of is enough for everybody, beside what this trip has of it already
+        have = {c["words"].casefold() for c in row.common}
+        row.common = row.common + [{"id": _new(), "words": c["words"], **{k: c[k] for k in ("pic", "group") if k in c}}
+                                   for c in src.common if c["words"].casefold() not in have]
 
 
 # --- changing a trip -----------------------------------------------------------------------------

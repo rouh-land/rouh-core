@@ -441,7 +441,7 @@ function addrReadPlace(path, query) {
   if (parts.length <= 2 && '/' + parts[0] === ADDR_BIRTHDAYS && (parts.length === 1 || /^([1-9]\d{0,8}|people)$/.test(parts[1]))) {
     return { kind: '', id: '', chat: chat, birthdays: parts[1] || '' };
   }
-  if ('/' + parts[0] === ADDR_TRAVEL && (parts.length === 1 || /^([1-9]\d{0,8}(\/door)?|new|list|past|trips)$/.test(parts.slice(1).join('/')))) {
+  if ('/' + parts[0] === ADDR_TRAVEL && (parts.length === 1 || /^([1-9]\d{0,8}(\/door|\/with\/(\d{1,12}|all)|\/see\/[a-z0-9]{1,24})?|new|list(\/\d{1,12})?|past|trips)$/.test(parts.slice(1).join('/')))) {
     return { kind: '', id: '', chat: chat, travel: parts.slice(1).join('/') };
   }
   if ('/' + parts[0] === ADDR_RMAIL) {

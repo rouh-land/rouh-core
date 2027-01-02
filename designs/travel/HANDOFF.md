@@ -53,3 +53,16 @@ A thing's picture is known by its words, or chosen once by a small model for wor
 - **A new trip** is the sheet of paper under the brass clip: one field that grows, 20,000 letters, and up to four pictures, made at most 2,000 px wide on the device before they are sent. Then what was read, in the same form as Change place or days. What was not there is a question mark and a line that says so. Pictures and words are kept nowhere.
 - **Not needed** is a plain ink cross, 17 px in a press of 44 by 44, above and outside the top right corner of a thing, and beside the name of a group. It is not there on a thing that is packed; Edit has it there. The thing goes down and fades; the count follows; Undo puts it back as it was.
 - **The end of a trip's list** holds what is not needed, groups first, at half strength with a plus. One press brings it back to its place.
+
+## Several people on one trip (2 January 2027)
+
+- **Everybody's bag** (`.trv-bags`, `bags.webp`, three by two): the old suitcase for whoever made the trip, three more for people, the rucksack with the bear for a child, the carrier for a pet. Under each, the name and what is left. A face sits on the bag of somebody who packs for themselves, and on nobody's own. Alone it is one quiet line, and nothing else on the page is different.
+- **Somebody's own page** has their bag in the picture, standing where the suitcase stood (`--bx`, `--by`, `--bw` for each scene), over the scene that comes with Rouh.
+- **A sheet under the bags** (`.trv-slip`), paper with no clip: who is coming, or what there is to say of one person. One at a time.
+- **What is for everyone** (`.trv-one`, `ours`) stands in the categories of the trip (`home_of`), and all together at `/travel/<n>/with/all`. Nobody yet: I'll bring it, a pill, first in its category. Me: You bring it, with a cross. Somebody else: half strength, their name, last, and not to be pressed on one's own list. Packed: the print, with who packed it. Where a thing stands is settled when the page opens (`rank`), so nothing moves under a finger.
+- **The picnic** (`picnic.webp`, `picnic-tall.webp`) is the painting of For everyone alone, whatever the trip's own scene is. Its ground is `#98d7ca`, and the balloon drifts a little. On a phone its top third is empty sky, for the title and the line under it.
+- **The hamper** (`hamper.webp`) is the last bag of the row, and is there once somebody else packs for themselves. Under it: how many nobody took, or All taken, or All in. With five in a row on a phone they share the line, and Add is in the corner.
+- **One's own bag** opens the one say over one's list: Let the others look at it, off until ticked. Somebody else's sheet then has See the list: the same things with nothing to press.
+- **Once packing has begun** with several people, what is to pack moves up: one line under the name, and the to-do list as a label beside Winter and Ski.
+- **What a browser may keep**: no answer of a shared trip is stored, not even that it is over, or Undo would not reach the other phone.
+- **Two at once**: a page asks every 5 seconds, draws only when something changed, never under a finger, and round a field somebody writes in.

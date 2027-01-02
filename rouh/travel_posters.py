@@ -142,7 +142,8 @@ def _next(who) -> tuple | None:
     if m is None or not dream_pictures._theirs(m, who.user_id):
         return None
     today = travel.today_of(who)
-    for row in travel.rows(who).filter(state=travel.OPEN, end__gte=today, start__lte=today + timedelta(days=AHEAD_DAYS)).order_by("start")[:6]:
+    for row in travel.rows(who).filter(
+            state=travel.OPEN, share="", end__gte=today, start__lte=today + timedelta(days=AHEAD_DAYS)).order_by("start")[:6]:
         art = row.art if (row.art or {}).get("of") == _of(row) else {}
         if travel.choosing(row) or int(art.get("tries") or 0) >= TRIES or time.time() - float(art.get("tried") or 0) < AGAIN:
             continue

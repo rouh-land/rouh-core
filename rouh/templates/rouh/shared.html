@@ -93,7 +93,7 @@
    <a class="row page" href="{{ row.path }}">
     <span class="t">{{ row.title|default:"A page" }}</span>
     <span class="pills">{% if row.role == "edit" or row.role == "decide" %}<span class="pill edit">You can change it</span>{% else %}<span class="pill">You can read it</span>{% endif %}</span>
-    <span class="m">Shared by {{ row.owner_name }}{% if row.in_task %} &middot; in task {{ row.in_task }}{% endif %}</span>
+    <span class="m">Shared by {{ row.owner_name }}{% if row.in_task %} &middot; in task {{ row.in_task }}{% elif row.rel|slice:":6" == "_trip/" %} &middot; a trip, with a packing list of your own{% endif %}</span>
    </a>
   {% endfor %}
   </div>

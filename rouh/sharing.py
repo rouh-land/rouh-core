@@ -499,8 +499,8 @@ def _read_at(share: dict | None) -> dict | None:
     if dreamshare.is_dream(share["rel"]):
         # A row too (`rouh/dreamshare.py`), and as fixed.
         return share
-    if trialshare.is_trial(share["rel"]) or str(share["rel"]).startswith("_watch/"):
-        # A testing run, or a shared watch list (`rouh/watchlist.py`), is rows, not a place on disk,
+    if trialshare.is_trial(share["rel"]) or str(share["rel"]).startswith(("_watch/", "_trip/")):
+        # A testing run, a shared watch list (`rouh/watchlist.py`) or a trip (`rouh/travel_share.py`) is rows, not a place on disk,
         # and never moves.
         return share
     if taskshare.is_task(share["rel"]):

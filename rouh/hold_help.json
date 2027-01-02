@@ -300,6 +300,346 @@
     "say": "Shows the groups of your list that this trip does not take, so you can switch one on."
    }
   },
+  "tv-with-add": {
+   "at": [
+    "#travelView [data-act=\"add\"]"
+   ],
+   "name": "Add who is coming",
+   "say": "Opens a field for a name or an email address. Share the trip with somebody who packs for themselves, or add a child or a pet whose bag you pack.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Opens a field for a name or an email address. Share the trip with somebody who packs for themselves, or add a child or a pet whose bag you pack."
+   }
+  },
+  "tv-with-bag": {
+   "at": [
+    "#travelView [data-go*=\"/with/\"]:not([data-go$=\"/with/all\"])"
+   ],
+   "name": "Their bag",
+   "say": "Opens the packing list of this child, pet or person you pack for. Everybody the trip is shared with can pack it too.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Opens the packing list of this child, pet or person you pack for. Everybody the trip is shared with can pack it too."
+   }
+  },
+  "tv-with-who": {
+   "at": [
+    "#travelView [data-who]"
+   ],
+   "name": "Somebody on the trip",
+   "say": "Who they are on this trip, and how much they have left. Press to copy their link, to see their list if they let you, or to take them off the trip. On your own bag, press to let the others look at your list.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Who they are on this trip, and how much they have left. Press to copy their link, to see their list if they let you, or to take them off the trip. On your own bag, press to let the others look at your list."
+   }
+  },
+  "tv-with-whofield": {
+   "at": [
+    "#travelWho"
+   ],
+   "name": "Who is coming",
+   "say": "Type a few letters of a name from your contacts, or a whole email address. Nobody is told anything until you press Share the trip.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Type a few letters of a name from your contacts, or a whole email address. Nobody is told anything until you press Share the trip."
+   }
+  },
+  "tv-with-bring": {
+   "at": [
+    "#travelView [data-add]"
+   ],
+   "name": "Bring them along",
+   "say": "Puts a pet or a child on this trip with a bag of their own, or opens how to share the trip with somebody who packs for themselves.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Puts a pet or a child on this trip with a bag of their own, or opens how to share the trip with somebody who packs for themselves."
+   }
+  },
+  "tv-with-address": {
+   "at": [
+    "#travelView form[data-share] [name=\"email\"]"
+   ],
+   "name": "Which address",
+   "say": "The trip opens only for whoever signs in with this address, so pick the one they really use.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "The trip opens only for whoever signs in with this address, so pick the one they really use."
+   }
+  },
+  "tv-with-notify": {
+   "at": [
+    "#travelView form[data-share] [name=\"notify\"]"
+   ],
+   "name": "Send the link by email",
+   "say": "Ticked, Rouh writes to them with the link when you press Share the trip. Without it nobody is written to, and you copy the link yourself.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Ticked, Rouh writes to them with the link when you press Share the trip. Without it nobody is written to, and you copy the link yourself."
+   }
+  },
+  "tv-with-share": {
+   "at": [
+    "#travelView form[data-share] [type=\"submit\"]"
+   ],
+   "name": "Share the trip",
+   "say": "Shares this one trip: who is coming, what is for everyone, what is to do, and the bags you pack for others. Your own list and your other trips stay yours.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Shares this one trip: who is coming, what is for everyone, what is to do, and the bags you pack for others. Your own list and your other trips stay yours."
+   }
+  },
+  "tv-with-packfor": {
+   "at": [
+    "#travelView [data-act=\"packfor\"]"
+   ],
+   "name": "I pack for them",
+   "say": "Brings them along without sharing anything: they get a bag here that you pack for them.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Brings them along without sharing anything: they get a bag here that you pack for them."
+   }
+  },
+  "tv-with-allow": {
+   "at": [
+    "#travelView [data-allow]"
+   ],
+   "name": "Can change what you share",
+   "say": "Ticked, they can tick and add things for everyone, what is to do, and the bags of children and pets. Without it they only see those, and pack their own.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Ticked, they can tick and add things for everyone, what is to do, and the bags of children and pets. Without it they only see those, and pack their own."
+   }
+  },
+  "tv-with-link": {
+   "at": [
+    "#travelView [data-link]"
+   ],
+   "name": "Copy the link",
+   "say": "Copies their link to this trip, for you to send. It opens only for the address you shared it with.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Copies their link to this trip, for you to send. It opens only for the address you shared it with."
+   }
+  },
+  "tv-with-unshare": {
+   "at": [
+    "#travelView [data-unshare]"
+   ],
+   "name": "Take off the trip",
+   "say": "The trip is no longer shared with them, and what they were bringing for everyone is free again. Undo puts them back.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "The trip is no longer shared with them, and what they were bringing for everyone is free again. Undo puts them back."
+   }
+  },
+  "tv-with-stays": {
+   "at": [
+    "#travelView [data-act=\"stays\"]"
+   ],
+   "name": "They stay at home",
+   "say": "Takes this bag off the trip. The list stays kept for the next one, and Undo brings it back now.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Takes this bag off the trip. The list stays kept for the next one, and Undo brings it back now."
+   }
+  },
+  "tv-with-leave": {
+   "at": [
+    "#travelView [data-act=\"leave\"]"
+   ],
+   "name": "Leave this trip",
+   "say": "Takes the trip and your list for it away from you. It stays with whoever shared it and with everybody else on it.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Takes the trip and your list for it away from you. It stays with whoever shared it and with everybody else on it."
+   }
+  },
+  "tv-with-all": {
+   "at": [
+    "#travelView [data-all]"
+   ],
+   "name": "Packed for everyone",
+   "say": "One of this is enough for all of you. Press it when it is in somebody's suitcase, and it is packed for everybody, with who packed it.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "One of this is enough for all of you. Press it when it is in somebody's suitcase, and it is packed for everybody, with who packed it."
+   }
+  },
+  "tv-with-take": {
+   "at": [
+    "#travelView [data-take]"
+   ],
+   "name": "I'll bring it",
+   "say": "Says that you bring this one, so that two of you do not. Press it again to leave it to somebody else.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Says that you bring this one, so that two of you do not. Press it again to leave it to somebody else."
+   }
+  },
+  "tv-with-held": {
+   "at": [
+    "#travelView [data-held]"
+   ],
+   "name": "One for everyone, or only mine",
+   "say": "Press it while you edit to move this thing: to the list for everyone, when one is enough for all of you, or back to the list only you can see.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Press it while you edit to move this thing: to the list for everyone, when one is enough for all of you, or back to the list only you can see."
+   }
+  },
+  "tv-with-move": {
+   "at": [
+    "#travelView [data-everyone]",
+    "#travelView [data-alone]"
+   ],
+   "name": "Move it",
+   "say": "Moves this thing between your own list and the one for everyone. It is never on both, and Undo moves it back.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Moves this thing between your own list and the one for everyone. It is never on both, and Undo moves it back."
+   }
+  },
+  "tv-with-nomore": {
+   "at": [
+    "#travelView [data-nomore]"
+   ],
+   "name": "Nobody needs it",
+   "say": "Takes this thing off the list for everyone, on this trip only. The lists people pack from stay as they are, and Undo puts it back.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "own_name": true,
+   "first": {
+    "say": "Takes this thing off the list for everyone, on this trip only. The lists people pack from stay as they are, and Undo puts it back."
+   }
+  },
+  "tv-with-everyone": {
+   "at": [
+    "#travelView [data-go$=\"/with/all\"]"
+   ],
+   "name": "For everyone",
+   "say": "Opens everything one of is enough for, in its categories: who brings what, and what nobody brings yet. The same things stand in the categories of your own list.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Opens everything one of is enough for, in its categories: who brings what, and what nobody brings yet. The same things stand in the categories of your own list."
+   }
+  },
+  "tv-with-open": {
+   "at": [
+    "#travelView [data-open]"
+   ],
+   "name": "Let the others look at it",
+   "say": "Off until you tick it, on this trip only. Ticked, the others can read your list and never change it. They do not see your master list or your other trips.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Off until you tick it, on this trip only. Ticked, the others can read your list and never change it. They do not see your master list or your other trips."
+   }
+  },
+  "tv-with-see": {
+   "at": [
+    "#travelView [data-go*=\"/see/\"]"
+   ],
+   "name": "See the list",
+   "say": "Opens their list for this trip, for you to read. It is there because they let the others look, and it closes when they stop.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Opens their list for this trip, for you to read. It is there because they let the others look, and it closes when they stop."
+   }
+  },
   "tv-dots": {
    "at": [
     "#travelView .trv-round.dots"

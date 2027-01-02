@@ -42,3 +42,23 @@ Names stay as they were: Edit, Last check (the group's own name), Left out, Your
 - From the second step of a new trip the way back is the sheet, with everything on it as it was.
 - Not needed is the same place for what a person took off and for what the last trip taught; the second says so.
 - Edit keeps the numbers, and taking off a thing that is packed.
+
+## Since 2 January 2027: several people on one trip
+
+| Page | Poster | Then | Foot |
+| --- | --- | --- | --- |
+| `/travel/<n>` | as before | everybody's bag and the hamper, then as before; what is for everyone stands in its own category, and what has no category there stands last, as Also for everyone | how much is left for oneself, what one brings for everyone counted in |
+| `/travel/<n>` alone | as before | one line, Add who is coming, until packing begins; then it is in the corner | as before |
+| `/travel/<n>/with/<who>` | the same place, their name on it, their bag standing on its ground | their groups, as on any trip | how much is left for them, Edit |
+| `/travel/<n>/with/all` | For everyone, the hamper flying under a balloon of its own checked cloth, and how many things nobody brings | everything for everyone by category, what nobody brings first, and one place to add at the end (one in each category while editing) | Edit |
+| `/travel/<n>/see/<who>` | their name, their bag standing in the picture | their list, to read | none |
+| `/travel/<n>/door` | as before | what nobody brings first, when there is any, each on a tag that is pressed to bring it; then what is checked there, all of it on one screen | as before |
+| `/travel/list` | as before | as before; whoever comes along has a list of their own, one press from the top | as before |
+| a shared link | as `/travel/<n>`, with no way back, for there is nothing behind it | the same page | the same |
+
+- A bag is pressed to open it. One's own opens the say over who may look at one's list, once somebody else packs too. Somebody who packs for themselves has no list to open: pressing them says what is left and, for whoever made the trip, holds what can be changed about them.
+- Add opens one sheet under the bags: a field, and the people who come to mind first, pets and whoever came before.
+- Moving a thing between one's own list and For everyone is in Edit, where a thing is changed.
+- Whoever a trip is shared with has Leave this trip in the corner in place of Remove, and no days to change.
+
+**The map.** Home is Your trips (`/travel`): it opens first and has no way back. One trip is the second level, and its way back is Your trips. Somebody's bag, For everyone, somebody's list and Last check are parts of that trip, each one press from it and one press back to it; they are pages and not sheets because each is a whole list, packed by somebody with a phone in one hand. For somebody who came by a link the trip is home, for there is nothing of theirs behind it.

@@ -205,6 +205,12 @@ FORMS: dict[str, dict] = {
     "watch.changed": {"token": ("id",)},
     "watch.ended": {"token": ("id",), "why?": T(200)},
     "watch.left": {"token": ("id",)},
+    # A trip one person shares with another's own Rouh (`rouh/travel_link.py`).
+    "travel.offer": {"token": ("id",), "owner_name?": T(80), "role?": ("enum", ("edit", "view")), "facts": ("json", 4000)},
+    "travel.call": {"token": ("id",), "method": ("enum", ("GET", "POST")), "rest": S(60), "body?": ("json", 20000),
+                    "mine?": ("obj", {"left": ("int", 0, 9999), "took": ("int", 0, 9999), "open?": ("bool",), "list?": ("json", 60000)})},
+    "travel.ended": {"token": ("id",)},
+    "travel.left": {"token": ("id",)},
 }
 
 

@@ -87,9 +87,12 @@ def _plain(item: dict, group: dict | None) -> bool:
 
 
 def want(who, item: dict, group: dict | None, *, show: bool = True) -> None:
-    """Asks for the picture of a thing that has none."""
+    """Asks for the picture of a thing that has none; never for somebody the trip is shared with, whose words are not to
+    reach the person's own plan."""
     from .models import TravelThing
 
+    if getattr(who, "quiet", False):
+        return
     if not _plain(item, group) or _rows(who).filter(at=0, tries=0).count() >= WAITING or _rows(who).count() >= MOST or painter(who) is None:
         return
     TravelThing.objects.get_or_create(org_id=str(who.org_id or ""), user_id=str(who.user_id), key=key(item["words"]), defaults={

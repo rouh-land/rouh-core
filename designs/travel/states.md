@@ -20,3 +20,11 @@ MUST: trips, past, tripslone (nothing past), tripsnone (nothing at all), ask (a 
 
 SHOULD: tripsmany, 4 pictures, a picture the browser cannot draw, a long paste, a group with everything in it packed (no cross).
 The cross of a group that is half packed takes only the rest of it; what is in the suitcase stays.
+
+## Since 2 January 2027: several people on one trip
+
+MUST: alone (one quiet line), together (four bags, nothing packed), togetherhalf (packing begun), everyone (a thing nobody takes, one somebody else takes, one I take, one somebody packed), withdog and withchild (their own bag), add (the sheet, nothing typed), found (somebody with two addresses chosen), person (somebody's sheet, with a link not opened yet), member (the page of somebody it is shared with).
+
+SHOULD: six people, a name of 20 letters, somebody who has not opened it, view only, their Rouh off, all packed, moving a thing to everyone in Edit, nobody found.
+
+MUST, since the same night: common (the page For everyone), commonnone (nothing on it yet), togetherhalf and everyone with things for everyone inside the categories, yourlist and yourlistopen (the say over one's own list, off and on), person with See the list, see (somebody's list, to read), doorgap (the last check with something nobody brings), dropped (somebody is not coming any more, and what they were to bring).

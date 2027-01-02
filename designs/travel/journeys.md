@@ -76,3 +76,49 @@ These replace where 5 and 9 start and how 4 takes a thing off.
 
 18. **"What is on the master list?"**
    Starts: Travel. Target: 1 press, and 1 back.
+
+## The fourth round, 2 January 2027: several people on one trip
+
+19. **"Who is coming, and is everybody packed?"** (most frequent of these)
+   Starts: the trip, on a phone. Answer: everybody's bag in a row, with what is left for each. Action: none.
+   Target: 0 presses, without scrolling, 2 s.
+
+20. **"Now the boy's bag. Then the dog's."**
+   Starts: the trip. Action: press the bag; press each thing; back. Both parents can, each on their own phone.
+   Target: 1 press to the list, 1 a thing; the other phone shows it within ten seconds.
+
+21. **"She is coming too. Share it with her."**
+   Starts: the trip. Action: Add, a few letters of her name, her, Share the trip. Rouh says first how it gets to her: into her own Rouh, or a link by email.
+   Target: 4 presses and a few letters; nobody is written to before the last press.
+
+22. **"And the boy, and the dog."**
+   Starts: the trip. Action: Add, and press them. On the next trip they stand first, and their bags start with what they took.
+   Target: 2 presses for a pet or anybody who came before, a few letters more for the rest. What the master list keeps for the dog is in the dog's bag at once, and nowhere twice.
+
+23. **"Do we need two tubes of sunscreen?"**
+   Starts: packing. Answer: what one of is enough for, in its category and in Everyone. Action: write it there, or in Edit move a thing of one's own there; I'll bring it; press it when it is in.
+   Target: 1 press to take it; it is packed for all at once, with who packed it.
+
+24. **"He shared a trip with me."**
+   Starts: an email, or Travel in her own Rouh. Answer: the trip, a list of her own that fits it, what is for everyone. She sees nothing else of his.
+   Target: the first thing packed 1 press after the page is open.
+
+25. **"She is not coming after all."**
+   Starts: the trip. Action: her bag, Take off the trip, with Undo.
+   Target: 2 presses.
+
+26. **"Packing the bathroom things: what of it does somebody else bring?"**
+   Starts: packing. Answer: in the same category, what nobody brings yet, what I bring, and what she brings, faint, with her name.
+   Target: 0 presses; what she brings is not in the number I have left.
+
+27. **"Who brings what, and what has nobody taken?"**
+   Starts: the trip. Action: the hamper, Everyone.
+   Target: the number without a press; 1 press to all of it, by category; 1 press to take a thing.
+
+28. **"Look at my list, tell me what I forgot."**
+   Starts: the trip. Action: my own bag, Let the others look at it. She: my bag, See the list.
+   Target: 2 presses for me, 2 for her. Off until I say so, and gone from her phone within ten seconds of my taking it back.
+
+29. **"We are at the door. What did nobody take?"**
+   Starts: Last check. Answer: Nobody brings, under what is checked there.
+   Target: in sight without a press; 1 press to take it.

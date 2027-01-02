@@ -51,6 +51,7 @@ from rouh.web import calls as calls_web
 from rouh.web import music as music_web
 from rouh.web import greetings as greetings_web
 from rouh.web import travel as travel_web
+from rouh.web import travel_share as travel_share_web
 from rouh.web import ideas as ideas_web
 from rouh.web import shop as shop_web
 from rouh.web import rmail as rmail_web
@@ -642,6 +643,8 @@ urlpatterns = [
     # A shared watch list, for the person it is shared with (`rouh/web/watchlist.py`, step 202-03).
     path("shared/<str:token>/watch", watchlist_web.shared),
     path("shared/<str:token>/watch/<path:rest>", watchlist_web.shared),
+    # A trip, for the person it is shared with (`rouh/web/travel_share.py`).
+    path("shared/<str:token>/travel/<path:rest>", travel_share_web.shared),
     path("shared/<str:token>/list", sharedlist_web.for_shared),
     path("shared/<str:token>/checks", sharedlist_web.checks_shared),
 
@@ -1281,7 +1284,10 @@ urlpatterns = [
     path("api/travel/list", travel_web.whole),
     re_path(r"^api/travel/read/(?P<key>[0-9a-f]{16})$", travel_web.told),
     path("api/travel/thing/<int:number>", travel_web.thing),
+    path("api/travel/people", travel_share_web.people),
     path("api/travel/<int:number>", travel_web.one),
+    path("api/travel/<int:number>/people", travel_share_web.party),
+    re_path(r"^api/travel/(?P<number>[0-9]{1,9})/(?P<rest>with/[0-9]{1,12}|see/[a-z0-9]{1,24}|half/[a-z0-9/]{1,60}|leave)$", travel_share_web.own),
     re_path(r"^api/travel/(?P<number>[0-9]{1,9})/poster/(?P<shape>tall|wide)$", travel_web.poster),
     # Birthdays and name days: ready messages and present ideas (`rouh/web/greetings.py`).
     path("api/greetings", greetings_web.page),
@@ -1460,7 +1466,7 @@ urlpatterns = [
     re_path(r"^" + addressing.RMAIL.lstrip("/") + r"(?:/(?P<rest>[a-z-]{1,20}(?:/.{0,400})?))?$", views.index),
     # Travel (the trips ahead), one trip, its door list, past trips, a new trip and the master list (`rouh/travel.py`).
     path(addressing.TRAVEL.lstrip("/"), views.index),
-    re_path(r"^" + addressing.TRAVEL.lstrip("/") + r"/(?:[1-9][0-9]{0,8}(?:/door)?|new|list|past|trips)$", views.index),
+    re_path(r"^" + addressing.TRAVEL.lstrip("/") + r"/(?:[1-9][0-9]{0,8}(?:/door|/with/(?:[0-9]{1,12}|all)|/see/[a-z0-9]{1,24})?|new|list(?:/[0-9]{1,12})?|past|trips)$", views.index),
     # Birthdays and name days, one person's day, and who Rouh writes for (`rouh/greetings.py`).
     path(addressing.BIRTHDAYS.lstrip("/"), views.index),
     re_path(r"^" + addressing.BIRTHDAYS.lstrip("/") + r"/(?:[1-9][0-9]{0,8}|people)$", views.index),

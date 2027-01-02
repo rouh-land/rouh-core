@@ -335,7 +335,7 @@ def settings_of(user_id: str, org_id: str) -> dict:
     from django.forms.models import model_to_dict
 
     from . import signin
-    from .models import ModelDefaults, TravelList, TravelTrip, User, UserSetting
+    from .models import ModelDefaults, TravelGoer, TravelList, TravelTrip, User, UserSetting
 
     user = User.objects.filter(pk=user_id, org_id=org_id).first()
     account = {}
@@ -351,12 +351,15 @@ def settings_of(user_id: str, org_id: str) -> dict:
         except (TypeError, ValueError):
             mine[s.name] = s.value
     models = ModelDefaults.objects.filter(org_id=str(org_id)).first()
-    packing = TravelList.objects.filter(user_id=str(user_id), org_id=str(org_id)).first()
+    packing = TravelList.objects.filter(user_id=str(user_id), org_id=str(org_id), goer="").first()
     if packing is not None:
+        called = {str(g.id): g.name for g in TravelGoer.objects.filter(user_id=str(user_id), org_id=str(org_id))[:200]}
         mine["travel"] = {"list": packing.groups, "note": packing.note, "trips": [
-            {"place": t.place, "start": t.start.isoformat(), "end": t.end.isoformat(), "list": t.kept, "only on this trip": t.extra,
-             "packed": list(t.packed), "to do": t.todo}
-            for t in TravelTrip.objects.filter(user_id=str(user_id), org_id=str(org_id)).order_by("start")[:1000]]}
+            {"for": called.get(t.goer, "me"), "place": t.place, "start": t.start.isoformat(), "end": t.end.isoformat(), "list": t.kept, "only on this trip": t.extra,
+             "packed": list(t.packed), "to do": t.todo, "for everybody": t.common}
+            for t in TravelTrip.objects.filter(user_id=str(user_id), org_id=str(org_id)).order_by("start")[:1000]],
+            "who comes along": [{"name": called[x.goer], "list": x.groups} for x in TravelList.objects.filter(
+                user_id=str(user_id), org_id=str(org_id), goer__in=list(called))[:200]]}
     return {"account": account, "settings": _plain(mine),
             "models": _plain({k: v for k, v in model_to_dict(models).items() if k != "org_id"}) if models else {}}
 

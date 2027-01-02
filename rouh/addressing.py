@@ -366,7 +366,9 @@ WATCH = "/watch"
 BIRTHDAYS = "/birthdays"
 #: Travel (`rouh/travel.py`): the trips ahead, each with its packing list, at `/travel`, the ones that are over at `/travel/past`, one trip at `/travel/<its number>`,
 #: what is checked at the front door at `/travel/<its number>/door`, a new trip at `/travel/new`, and the master list at
-#: `/travel/list`. `/travel/trips` is an older address of `/travel`. Since 1 January 2027.
+#: `/travel/list`. Whoever comes along and is packed for has their own list for one trip at `/travel/<its number>/with/<theirs>`,
+#: and for every trip at `/travel/list/<theirs>` (`rouh/travel_people.py`). What one of is enough for everybody is at `/travel/<its number>/with/all`,
+#: and the list somebody lets the others look at at `/travel/<its number>/see/<whose>` (`rouh/travel_share.py`). `/travel/trips` is an older address of `/travel`. Since 1 January 2027.
 TRAVEL = "/travel"
 #: Offline (`rouh/offline.py`): what this device keeps for when there is no connection, what
 #: it did offline and what became of it, and everything it holds to read, search and act on

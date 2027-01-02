@@ -34,16 +34,20 @@
       "sends the place and the month of the next trip, with one of its own pictures, to ChatGPT on the person's own plan, once a trip, for a poster of that place; never to a paid service unless they pick one on the Models page",
       "sends the words of a thing the person adds, when none of its own pictures is of it, with one of its own pictures and the name of its group, to ChatGPT on the person's own plan, for a picture of that thing; never to a paid service unless they pick one on the Models page",
       "looks a trip's place up on OpenStreetMap and asks Open-Meteo for its forecast",
-      "tells the person twice a trip at the most: the list is ready, and the one question after it"
+      "tells the person twice a trip at the most: the list is ready, and the one question after it",
+      "shares one trip with the people the person names, by a link only they can open or straight into their own Rouh: who is coming and how much each has left, what is for everyone, what is to do, and the lists of whoever does not pack for themselves; never their own list unless they let the others look at it, never their master list, another trip, or a contact beyond a name and a picture",
+      "writes to somebody a trip is shared with only when the person presses Share the trip with the letter ticked",
+      "reads the person's contacts and pets to find who is coming, by the letters they type"
     ],
     "accounts": [],
     "tables": [
       "travel_list",
       "travel_trip",
       "travel_poster",
-      "travel_thing"
+      "travel_thing",
+      "travel_goer"
     ],
     "jobs": [],
-    "remove": "Delete rouh/travel.py, rouh/travel_read.py, rouh/travel_told.py, rouh/travel_pics.py, rouh/travel_posters.py, rouh/travel_things.py, rouh/web/travel.py and its routes in rouh/project/urls.py, rouh/models/travel.py, addressing.TRAVEL, rouh/static/travelpage.js/.css, rouh/static/travelart/ and their lines and article in rouh/templates/rouh/index.html, the travel layer in app/runs.js, app/address.js, app/cards.js, app/helpers.js and app/globals.d.ts, travel_beat in rouh/runtime.py, the role travel_poster in rouh/media.py, the use travel_trips in rouh/modeldefaults_uses.py and rouh/model_standard.json, the tv- entries and nav:travel in rouh/hold_help.json, the topic travel in rouh/handholding.json and its check in rouh/handholding.py, designs/travel/, and this manifest. Drop the tables travel_thing, travel_poster, travel_list and travel_trip with a migration."
+    "remove": "Delete rouh/travel.py, rouh/travel_read.py, rouh/travel_told.py, rouh/travel_pics.py, rouh/travel_posters.py, rouh/travel_things.py, rouh/travel_people.py, rouh/travel_share.py, rouh/travel_link.py and its trip.* kinds in rouh/link/forms.py, trust.py, wire.py and jobs.py, rouh/web/travel.py, rouh/web/travel_share.py and its routes in rouh/project/urls.py, rouh/models/travel.py, addressing.TRAVEL, rouh/static/travelpage.js/.css, rouh/static/travelshared.js, rouh/templates/rouh/travel_shared.html and travel_view.html, the guest files of a trip in rouh/open_doors.json, the _trip/ lines in rouh/sharing.py and rouh/web/guests.py, rouh/static/travelart/ and their lines and article in rouh/templates/rouh/index.html, the travel layer in app/runs.js, app/address.js, app/cards.js, app/helpers.js and app/globals.d.ts, travel_beat in rouh/runtime.py, the role travel_poster in rouh/media.py, the use travel_trips in rouh/modeldefaults_uses.py and rouh/model_standard.json, the tv- entries and nav:travel in rouh/hold_help.json, the topic travel in rouh/handholding.json and its check in rouh/handholding.py, designs/travel/, and this manifest. Drop the tables travel_goer, travel_thing, travel_poster, travel_list and travel_trip with a migration."
   }
 }

@@ -12,9 +12,10 @@
                               undismiss, done, reopen, copy, uncopy, unlike, todo, todo_add, todo_out; answers the trip after it
     GET  /api/travel/<n>/poster/<tall|wide>   its own poster, a WebP picture
     GET  /api/travel/thing/<n>   the picture painted for one thing of the person's, a WebP picture
-    GET  /api/travel/list     the whole list
+    GET  /api/travel/list     the whole list, and who else there is one for; ?goer=<n> the list of one of them
     POST /api/travel/list     one change of it: add, item, move, remove, drop, restore, rename, when, newgroup, note
 
+Who else is on a trip, and what they share, is `rouh/web/travel_share.py`.
 Only the signed-in person's own, asked for by their organisation and account together.
 """
 from __future__ import annotations
@@ -68,13 +69,15 @@ async def page(request: HttpRequest):
 
 @only("GET", "POST")
 async def one(request: HttpRequest, number: int):
-    from rouh import travel, travel_read, travel_things
+    from rouh import travel_read, travel_things
+
+    from .travel_share import page as trip
 
     async def work(me):
-        if request.method == "GET":
-            return await asyncio.to_thread(travel.one, me, number)
-        op = body_of(request)
-        got = await asyncio.to_thread(travel.change, me, number, op)
+        op = body_of(request) if request.method == "POST" else None
+        got = await trip(me, number, f"/api/travel/{number}", op)   # with who else is on it, and what they share
+        if op is None:
+            return got
         if op.get("act") == "days" and got["choosing"]:
             travel_read.soon(travel_read.ready(me, number))
         elif op.get("act") == "done" and (got.get("learned") or {}).get("sorting"):
@@ -88,13 +91,20 @@ async def one(request: HttpRequest, number: int):
 
 @only("GET", "POST")
 async def whole(request: HttpRequest):
-    from rouh import travel, travel_read, travel_things
+    from rouh import travel, travel_people, travel_read, travel_things
+
+    def read(me, op):
+        goer = request.GET.get("goer") or ""
+        found = travel_people.find(me, goer) if goer.isdigit() else None
+        whose = travel_people.of(me, found.id) if found else me
+        got = travel.listed(whose) if op is None else travel.change_list(whose, op)
+        return {**got, **({"goer": {"id": found.id, "name": found.name, "kind": found.kind}} if found else {"goers": travel_people.everyone(me)})}
 
     async def work(me):
-        if request.method == "GET":
-            return await asyncio.to_thread(travel.listed, me)
-        op = body_of(request)
-        got = await asyncio.to_thread(travel.change_list, me, op)
+        op = body_of(request) if request.method == "POST" else None
+        got = await asyncio.to_thread(read, me, op)
+        if op is None:
+            return got
         if op.get("act") in ("add", "item", "rename", "newgroup"):
             travel_read.soon(travel_things.soon(me))
         return got
@@ -125,6 +135,20 @@ async def thing(request: HttpRequest, number: int):
     return HttpResponse(data, content_type="image/webp", headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
+async def _shared_poster(me, number: int, shape: str):
+    """The poster of a trip somebody else made, from where it is kept."""
+    from rouh import travel
+
+    from .travel_share import theirs
+
+    try:
+        row = await asyncio.to_thread(travel.get, me, number)
+        got = await theirs(me, row, "GET", f"poster/{shape}") if row.share else None
+    except travel.Refused:
+        return None
+    return got["raw"] if isinstance(got, dict) else got
+
+
 @only("GET")
 async def poster(request: HttpRequest, number: int, shape: str):
     from rouh import travel_posters
@@ -133,6 +157,8 @@ async def poster(request: HttpRequest, number: int, shape: str):
     if me is None:
         return refuse("Sign in first.", 401)
     data = await asyncio.to_thread(travel_posters.kept, me, number, shape)
+    if data is None:
+        data = await _shared_poster(me, number, shape)
     if data is None:
         return refuse("This trip has no poster of its own.", 404)
     # Its address changes with it (`travel_posters.address`), and it is this person's alone.

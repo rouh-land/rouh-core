@@ -103,3 +103,36 @@ The owner's words, numbered after the sixteen above:
 **Real counts:** a pasted booking is 5 to 400 lines; 0 to 4 pictures; 0 to 8 things to do read from it; 0 to 20 things and 0 to 4 groups not needed on a trip.
 
 **New words:** Upcoming, Past, Master list, New trip, Not needed.
+
+## The fourth round, 2 January 2027: a trip several people are on
+
+The owner's words, numbered after the twenty-one above:
+
+22. "I should be able to share my trip with someone. Same as tasks same as watch list."
+23. "Now the trip is shared, I have my list, she has her list."
+24. "We may have common items".
+25. "we may have additional contacts attached such as my son and the dog, which exists in my contacts and should be related to this and should be having their own items."
+
+**What is new:** who is coming, a list for each of them, and one list for everyone.
+
+**The picture of it:** luggage waiting on a platform. Everybody on the trip has a bag of their own: the old suitcase with the red tag, a green travelling case, a yellow holdall, a rucksack, a child's rucksack with a bear in it, a pet's bag with its blanket and lead. They stand side by side under the poster, each with its name and how much is still to go in. The face from the contact card, when there is one, hangs on the bag like a label. A bag is pressed to pack it.
+
+**Who packs for whom:** somebody who uses Rouh, or can open a link, packs for themselves from a list of their own. A child, a pet or anybody without an address is packed for.
+
+**What each sees:** of somebody else's own list only how much is left. What is for everyone, what is to do, and the children's and pets' bags are seen and packed by all.
+
+**Must keep, besides the lists above:** a trip with one person on it looks as it did, with one quiet line to add somebody; the first things to pack in sight without scrolling once packing has begun; one press a thing; the owner's other trips, master list and contacts are never in sight of anybody else; nothing is sent before it is said what will be sent.
+
+**Real counts:** 1 to 6 on a trip, mostly 2 to 4; 0 to 12 things for everyone; 14 things for a dog, 20 to 35 for a child; names of 3 to 20 letters, Latin and Cyrillic.
+
+**New words:** Add, For everyone, Mine, takes it, Packed by.
+
+**His answer the same night, which changes the round** (numbered on):
+
+26. "Make it an option everybody can allow sharing theirs. Default is off."
+27. "Things that are shared are in common list, which should have categories like my list. Unless you think each category should have a common list in itself. Would that UX be better?"
+28. "It can appear only if another person joins the trip. You decide. You can imagine the scenarios and imagine best UX".
+
+**What was decided:** both, as one set of things seen in two places. While somebody packs, a thing for everyone stands in its category, where they would otherwise pack their own. To plan together there is one page, For everyone, with the same categories. What nobody brings stands first and strong; what somebody else brings is faint, has their name and is not counted in what is left. Nothing of it is there while one packs alone.
+
+**The picture of it:** a wicker hamper with a checked cloth, the last of the bags in the row.

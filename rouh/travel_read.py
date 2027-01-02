@@ -571,9 +571,11 @@ class Travel:
     def _people(self) -> list[tuple]:
         """Everybody who has opened Travel, with when their calendar was last looked at."""
         from .models import TravelList
+        from .tenancy import GUEST_ORG
 
         out = []
-        for user, read_ in TravelList.objects.values_list("user_id", "read")[:200]:
+        # Not the list of a child or a pet, and not somebody's a trip is shared with, whose calendar is not here.
+        for user, read_ in TravelList.objects.filter(goer="").exclude(org_id=GUEST_ORG).values_list("user_id", "read")[:200]:
             who = self.tenancy.identity_of(str(user))
             if who is not None:
                 out.append((who, float((read_ or {}).get("at") or 0)))

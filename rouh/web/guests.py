@@ -149,7 +149,8 @@ def _what(rel) -> str:
     return ("a task" if taskshare.is_task(rel) else
             "a testing run" if trialshare.is_trial(rel) else
             "a dream reading" if dreamshare.is_dream(rel) else
-            "a watch list" if str(rel or "").startswith("_watch/") else "a page")
+            "a watch list" if str(rel or "").startswith("_watch/") else
+            "a trip" if str(rel or "").startswith("_trip/") else "a page")
 
 
 def _letter(owner: str, share: dict, has_account: bool, message: str = "") -> mailer.Letter:
@@ -174,6 +175,9 @@ def _letter(owner: str, share: dict, has_account: bool, message: str = "") -> ma
                "read it, step by step with its screenshots and the problems it met")
     elif what == "a dream reading":
         can = "read it"
+    elif what == "a trip":
+        can = ("pack for it with a list of your own, and share what one of is enough for everybody" if edit
+               else "pack for it with a list of your own, and see what is shared")
     elif what == "a watch list":
         can = ("keep it together: add films and shows, tick off episodes, and rate them" if edit
                else "see it, and what is on for tonight")
@@ -985,6 +989,13 @@ async def reader_view(request: HttpRequest, kind: str, token: str):
         if member is not None:
             await asyncio.to_thread(_opened, request, token)
             return await watch_page(request, member)
+        # A shared trip: their own suitcase for it, beside what everybody shares.
+        from .travel_share import page_of as trip_page
+
+        trip = await trip_page(request, token)
+        if trip is not None:
+            await asyncio.to_thread(_opened, request, token)
+            return trip
         held = await _trial_held(request, token)
         if held is not None:
             await asyncio.to_thread(_opened, request, token)
@@ -1189,6 +1200,8 @@ def _owners_own(request, token: str) -> str:
         return "/dream-journal"
     if trialshare.is_trial(share["rel"]):
         return trialshare.address(trialshare.number_of(share["rel"]))
+    if str(share["rel"]).startswith("_trip/"):
+        return f"/travel/{str(share['rel'])[6:]}"
     if str(share["rel"]).startswith("_watch/") or not share["rel"]:
         # A watch list is opened by its owner here, as one of its members (`watchlist.member_of`).
         return ""

@@ -76,7 +76,7 @@ def handles(kind: str):
 
 def _load_handlers() -> None:
     from . import cursors, grants, groups, handoff, meeting, pageout, peers, spaces, standin  # noqa: F401 - each registers its kinds
-    from rouh import watch_link  # noqa: F401 - a shared watch list's kinds (watch.*)
+    from rouh import travel_link, watch_link  # noqa: F401 - a shared trip's kinds (travel.*) and a shared watch list's (watch.*)
 
 
 # --- the network -----------------------------------------------------------------------------------

@@ -1,0 +1,33 @@
+{% load rouh_assets %}<!doctype html>
+{% comment %}A trip shared with this person (`rouh/web/travel_share.py`, `page_of`): Travel itself (`travelpage.js`) for that
+   one trip, with the routes of their share and a list of their own. Nothing else of whoever shared it is on the page.{% endcomment %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#0b4aa8">
+<title>{{ place }}</title>
+<link rel="icon" type="image/svg+xml" href="{% asset "favicon.svg" %}">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="stylesheet" href="{% asset "travelpage.css" %}">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; }
+  #travelView { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; height: 100%; }
+  [hidden] { display: none !important; }
+  /* Rouh's own round button is not here, so its place in the foot is not kept. */
+  @media (max-width: 760px) { #travelView .trv-foot { padding-left: 20px; } }
+</style>
+</head>
+<body>
+{% include "rouh/travel_view.html" with guest=True %}
+{{ api|json_script:"travelApi" }}
+{{ base|json_script:"travelBase" }}
+{{ trip|json_script:"travelTrip" }}
+<script src="{% asset "csrf.js" %}"></script>
+<script src="{% asset "travelshared.js" %}"></script>
+<script src="{% asset "travelpage.js" %}"></script>
+</body>
+</html>
