@@ -104,7 +104,7 @@ async def page(who, number: int, base: str, op: dict | None = None) -> dict:
             now = travel_share.learns(row, travel.the_list(who))
             held = [c for c in said.get("common") or [] if c.get("by") == mine["key"]]
             said = {**said, "people": [{**p, "left": now["left"] + sum(not c["in"] for c in held), "took": now["took"] + sum(c["in"] for c in held), "open": bool(now.get("open"))} if p is mine else p for p in said["people"]]}
-        return {**got, **{k: v for k, v in more.items() if k in ("was", "added", "missed")}, "mine": False, "offline": offline,
+        return {**got, **{k: v for k, v in more.items() if k in ("was", "added", "missed", "known", "reset")}, "mine": False, "offline": offline,
                 "party": {k: travel_share.based(said.get(k), base) for k in ("people", "common", "todo")} | {"owner": said.get("owner") or "", "shared": True, "can": bool(said.get("can"))}}
     got = await asyncio.to_thread(put_together)
     if got.get("poster"):
@@ -138,19 +138,20 @@ def _placed(who, row, op: dict) -> dict:
 
 def _for_everyone(who, row, op: dict) -> dict:
     """A thing of somebody's own, as it goes on the list for everybody, or back."""
-    from rouh import travel
+    from rouh import travel, travel_same
 
     item = str(op.get("item") or "")
     if op.get("act") == "alone":
         return {"act": "common_out", "item": item}
     groups = travel.groups_of(row, travel.the_list(who))
-    found, under = next(((i, g["name"]) for g in groups for i in g["items"] if i["id"] == item), (None, ""))
+    at = travel_same.homes(groups, row.extra).get(item) or []
+    live = [g for g in travel_same.active(row, groups) if g in at and g["when"] != "door"] or at   # the groups it is seen in
+    found = next(iter(travel_same.each(groups, item)), None)
     if found is None:
         found = next((x for x in row.extra if x["id"] == item), None)
-        under = next((g["name"] for g in groups if found and g["id"] == found.get("group")), "")
     if found is None:
         raise travel.Refused("That is not on your list any more.")
-    return {"act": "common_add", "item": item, "words": found["words"], **travel._also(found), "group": under, "pic": found.get("pic"), "by": True, "in": item in row.packed}
+    return {"act": "common_add", "item": item, "words": found["words"], **travel._also(found), "group": live[0]["name"] if live else "", "with": [g["name"] for g in live[1:]], "pic": found.get("pic"), "by": True, "in": item in row.packed}
 
 
 def _keepers(who, row, act: str, op: dict) -> dict:
@@ -188,7 +189,7 @@ def _keeper_page(who, number: int, more: dict) -> dict:
     for p in said["people"]:
         if p.get("token") and not p.get("rouh"):   # the link is what they open, where no Rouh of theirs holds it
             p["link"] = _link(f"/shared/{p['token']}")
-    return {**travel.one(who, number), **{k: v for k, v in more.items() if k in ("was", "added", "missed")}, "mine": True, "offline": "",
+    return {**travel.one(who, number), **{k: v for k, v in more.items() if k in ("was", "added", "missed", "known", "reset")}, "mine": True, "offline": "",
             "party": {k: said[k] for k in ("people", "common", "todo", "owner", "shared")} | {"can": True}}
 
 

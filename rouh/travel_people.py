@@ -270,20 +270,26 @@ def same(row, other) -> bool:
 # --- on a trip, and off it ------------------------------------------------------------------------
 
 
-def _hand(one, other, group: dict | None) -> None:
-    """What was done to a group on one list of a trip goes with it to the other."""
+def _hand(one, other, group: dict | None, *, here=(), there=()) -> None:
+    """What was done to a group on one list of a trip goes with it to the other. What is in another group of the person's too
+    (`here` on the list it comes from, `there` on the one it goes to) is theirs as well, and stays as it is with them."""
     if group is None:
         return
     ids = {i["id"] for i in group["items"]} | {x["id"] for x in one.extra if x.get("group") == group["id"]}
     for name in ("packed", "counts"):
-        here, there = getattr(one, name), getattr(other, name)
-        there.update({i: v for i, v in here.items() if i in ids})
-        setattr(one, name, {i: v for i, v in here.items() if i not in ids})
-    other.off = [i for i in other.off if i not in ids] + [i for i in one.off if i in ids]
-    one.off = [i for i in one.off if i not in ids]
+        had, to = getattr(one, name), getattr(other, name)
+        to.update({i: v for i, v in had.items() if i in ids - set(there)})
+        setattr(one, name, {i: v for i, v in had.items() if i not in ids - set(here)})
+    other.off = [i for i in other.off if i not in ids - set(there)] + [i for i in one.off if i in ids - set(there)]
+    one.off = [i for i in one.off if i not in ids - set(here)]
     have = {x["id"] for x in other.extra}
     other.extra = other.extra + [x for x in one.extra if x.get("group") == group["id"] and x["id"] not in have]
     one.extra = [x for x in one.extra if x.get("group") != group["id"]]
+
+
+def _besides(row, whole, group: dict) -> set[str]:
+    """What the person has in their other groups."""
+    return {i["id"] for g in (whole.groups if row.kept is None else row.kept) if g["id"] != group["id"] and g["id"] not in row.lent for i in g["items"]}
 
 
 def _group(row, whole, group_id: str) -> dict | None:
@@ -321,7 +327,7 @@ def add(who, number: int, contact_id: str) -> dict:
         theirs.state = OPEN
         group = _group(row, whole, goer.group)
         if group is not None and group["id"] not in row.lent:
-            _hand(row, theirs, group)
+            _hand(row, theirs, group, here=_besides(row, whole, group))
             row.lent = [*row.lent, group["id"]]
             row.save()
         theirs.save()
@@ -339,7 +345,7 @@ def remove(who, number: int, goer_id: int) -> dict:
             return {"gone": goer.contact_id, "name": goer.name}
         group = _group(row, whole, goer.group)
         if group is not None and group["id"] in row.lent:
-            _hand(theirs, row, group)
+            _hand(theirs, row, group, there=_besides(row, whole, group))
             row.lent = [g for g in row.lent if g != group["id"]]
             row.save()
         theirs.state = DISMISSED

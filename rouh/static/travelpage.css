@@ -146,6 +146,7 @@
 .trv-thing { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; padding: 14px 6px 12px; border: 0; border-radius: 14px; background: var(--pad); text-align: center; }
 .trv-name { margin-top: 6px; max-width: 100%; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; }
 .trv-name small { display: block; font-size: 14px; }
+.trv-name > .trv-with { margin-top: 4px; line-height: 1.25; font-weight: 500; opacity: .8; }
 .trv-name > .trv-also { margin-top: 3px; line-height: 1.25; font-weight: 500; opacity: .8; }
 .trv-n { min-width: 30px; height: 30px; padding: 2px 6px 0; display: inline-grid; place-items: center; border-radius: 15px; background: var(--paper); font: 900 25px/1 var(--poster); }
 .trv-pic > .trv-n { position: absolute; right: -6px; bottom: -2px; }
@@ -236,10 +237,10 @@
 .trv-add input { width: 100%; height: 100%; min-height: 120px; padding: 48px 0 0; border: 0; border-radius: 14px; background: var(--pad); font: inherit; font-size: 16px; font-weight: 600; text-align: center; color: inherit; cursor: pointer; }
 .trv-add input::placeholder { color: inherit; opacity: 1; }
 .trv-add .trv-ico { position: absolute; top: calc(50% - 34px); width: 28px; height: 28px; pointer-events: none; }
-.trv-add:focus-within { grid-column: 1 / -1; }
-.trv-add:focus-within input { width: 100%; height: 56px; min-height: 0; padding: 0 16px; text-align: left; background: var(--paper); cursor: text; }
-.trv-add:focus-within input::placeholder { opacity: 0; }
-.trv-add:focus-within .trv-ico { display: none; }
+.trv-add:is(:focus-within, :has(+ .trv-known)) { grid-column: 1 / -1; }
+.trv-add:is(:focus-within, :has(+ .trv-known)) input { width: 100%; height: 56px; min-height: 0; padding: 0 16px; text-align: left; background: var(--paper); cursor: text; }
+.trv-add:is(:focus-within, :has(+ .trv-known)) input::placeholder { opacity: 0; }
+.trv-add:is(:focus-within, :has(+ .trv-known)) .trv-ico { display: none; }
 
 /* who is coming: everybody's bag stands in a row on the ground, as on a platform */
 .trv-bags { display: flex; flex-wrap: wrap; gap: 14px 12px; align-items: flex-start; }
@@ -479,6 +480,27 @@ h3 + .trv-panel { margin-top: 20px; }
 .trv-panel label { display: block; margin-bottom: 6px; font-weight: 640; }
 .trv-check label { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; }
 .trv-check input { width: 26px; height: 26px; margin: 0; accent-color: var(--red); }
+/* what there is to do with a category, and its way back to the master list */
+.trv-dots { margin: -6px 0 -4px; opacity: .75; }
+.trv-strip > .trv-btn[data-unlink] { order: 4; margin-bottom: 8px; }
+.trv-view .trv-strip > .trv-clear { box-sizing: border-box; max-width: calc(100% - 10px); }
+.trv-page .trv-group > h3:has(> .trv-eye) > .trv-eye { margin-left: auto; }
+.trv-body:not([data-cq~="trv-max-720"]) .trv-group > h3:has(> .trv-eye) > .trv-dots { margin-left: auto; }
+.trv-body:not([data-cq~="trv-max-720"]) .trv-group > h3 > .trv-eye { margin-left: 0 !important; }
+.trv-group > .trv-panel { margin: 8px 0 14px; }
+.trv-reset { display: grid; gap: 12px; background: var(--paper); }
+.trv-reset p { margin: 0; }
+.trv-reset ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.trv-reset li { overflow-wrap: anywhere; line-height: 1.35; }
+.trv-reset li b { display: block; }
+.trv-reset .trv-btn:not(.quiet)::before { background: #ece3d2; }
+/* a thing there is already, while one is typed */
+.trv-known .trv-panel { display: grid; gap: 4px; max-width: none; padding: 12px; background: var(--paper); }
+.trv-known p { margin: 0 4px 6px; font-size: 16px; line-height: 1.3; }
+.trv-known button { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 12px; min-height: 60px; padding: 4px 8px 4px 4px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.trv-known button:is(:hover, :focus-visible) { background: #ece3d2; }
+.trv-known .trv-pic { width: 52px; }
+.trv-known .trv-name { padding: 0; text-align: left; }
 /* another picture of a thing, and the ones it had */
 .trv-redraw { display: grid; gap: 14px; justify-items: start; }
 .trv-redraw p { margin: 0; }

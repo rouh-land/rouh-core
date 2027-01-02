@@ -1451,6 +1451,96 @@
     "say": "A second, quieter line under this thing, for this trip alone. Your master list and your other trips keep theirs."
    }
   },
+  "tv-known": {
+   "at": [
+    "#travelView [data-known]"
+   ],
+   "name": "You have this already",
+   "say": "Puts this very thing in this category too. It stays one thing: packed in one, it is packed in all of them. To have a separate one of the same name, press return instead.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Things you have already that are like what you type. Press one and the same thing is in this category too."
+   }
+  },
+  "tv-unlink": {
+   "at": [
+    "#travelView [data-unlink]"
+   ],
+   "name": "Take it out of this category",
+   "say": "Takes it out of this one category on this trip. It stays in the others it is in. The cross on it is for when you do not need it on this trip at all.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "For a thing that is in several categories: out of this one, and still in the others."
+   }
+  },
+  "tv-sort": {
+   "at": [
+    "#travelView .trv-dots[data-sort]"
+   ],
+   "name": "More for this category",
+   "say": "For a trip made before you changed your master list: from here this part can take the names, pictures and things you have there now.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "What there is to do with one category of a trip."
+   }
+  },
+  "tv-reset": {
+   "at": [
+    "#travelView [data-reset]"
+   ],
+   "name": "Reset to the master list",
+   "say": "Shows what would change if this list, or this category, were as on your master list now. Nothing changes until you press Reset.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "For a trip made before you changed your master list: its names, pictures and things become the ones you have now."
+   }
+  },
+  "tv-reset-do": {
+   "at": [
+    "#travelView [data-act=\"reset\"]"
+   ],
+   "name": "Reset",
+   "say": "Makes it as on your master list now. What is packed stays packed, and what only this trip had waits under the eye. Undo brings all of it back.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Does what is listed above it. Undo brings it all back."
+   }
+  },
+  "tv-reset-no": {
+   "at": [
+    "#travelView [data-act=\"noreset\"]"
+   ],
+   "name": "Leave it",
+   "say": "Closes this without changing anything. The list stays as it is on this trip, and you can come back to it whenever you like.",
+   "guide": [
+    "travel"
+   ],
+   "area": "pages",
+   "where": "on the Travel page",
+   "first": {
+    "say": "Closes this, and nothing changes."
+   }
+  },
   "tv-redraw": {
    "at": [
     "#travelView [data-redraw]"

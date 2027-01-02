@@ -163,6 +163,12 @@ def _also(x: dict) -> dict:
     return {"also": said} if said else {}
 
 
+def _with(x: dict) -> dict:
+    """The other groups a thing is in, as another Rouh says it."""
+    names = [_text(n, 60) for n in x["with"][:travel.GROUPS] if isinstance(n, str)] if isinstance(x.get("with"), list) else []
+    return {"with": names} if names else {}
+
+
 def _each(value, most: int) -> list[dict]:
     return [x for x in value if isinstance(x, dict)][:most] if isinstance(value, list) else []
 
@@ -191,7 +197,7 @@ def clean(h) -> dict:
             "poster": {"at": _count_at(art.get("at")), "have": [s for s in ("tall", "wide") if isinstance(art.get("have"), list) and s in art["have"]]} if art else None,
             "owner": _text(h.get("owner"), 40) or "Somebody", "shared": True, "can": bool(h.get("can")), "people": people,
             "common": [{"id": _id(c.get("id")), "words": _text(c.get("words"), 120), **_also(c), "pic": _pic(c.get("pic")), "in": bool(c.get("in")),
-                        "mine": c.get("mine") is True, "group": _text(c.get("group"), 60), "was": _text(c.get("was"), 40), **{k: _text(c.get(k), 40) for k in ("by", "by_name", "in_by", "in_name")}} for c in _each(h.get("common"), travel_share.COMMON)],
+                        "mine": c.get("mine") is True, "group": _text(c.get("group"), 60), **_with(c), "was": _text(c.get("was"), 40), **{k: _text(c.get(k), 40) for k in ("by", "by_name", "in_by", "in_name")}} for c in _each(h.get("common"), travel_share.COMMON)],
             "todo": _errands(h.get("todo"))}
 
 
@@ -223,7 +229,7 @@ def _clean_one(got) -> dict:
     got = got if isinstance(got, dict) else {}
 
     def things(value) -> list[dict]:
-        return [{"id": _id(i.get("id")), "words": _text(i.get("words"), 120), **_also(i), "pic": _pic(i.get("pic")), "n": _count(i.get("n")), "in": bool(i.get("in")),
+        return [{"id": _id(i.get("id")), "words": _text(i.get("words"), 120), **_also(i), **_with(i), "pic": _pic(i.get("pic")), "n": _count(i.get("n")), "in": bool(i.get("in")),
                  **({"extra": True} if i.get("extra") else {}), **({"why": _text(i.get("why"), 10), "group": _id(i.get("group"))} if "why" in i else {})} for i in _each(value, travel.THINGS)]
 
     def groups(value) -> list[dict]:
@@ -235,7 +241,9 @@ def _clean_one(got) -> dict:
     return {**{k: _text(got.get(k), 120) for k in ("place", "when", "start", "scene", "state", "door_name")}, "id": _count(got.get("id")), "nights": _count(got.get("nights")),
             "away": got.get("away") if isinstance(got.get("away"), int) else 0, "weather": None, "choosing": False, "main": 0,
             "switches": groups(got.get("switches")), "groups": groups(got.get("groups")), "door": [], "out": things(got.get("out")), "out_groups": groups(got.get("out_groups")), "todo": _errands(got.get("todo")),
-            **({"added": _id(got["added"])} if got.get("added") else {}), **({"was": [_id(x) for x in got["was"]][:travel.THINGS]} if isinstance(got.get("was"), list) else {}),
+            **({"added": _id(got["added"])} if got.get("added") else {}),
+            **({"known": [{"id": _id(i.get("id")), "words": _text(i.get("words"), 120), **_also(i), "pic": _pic(i.get("pic")), "groups": [{"id": _id(g.get("id")), "name": _text(g.get("name"), 60)} for g in _each(i.get("groups"), travel.GROUPS)]}
+                          for i in _each(got["known"], travel.THINGS)]} if "known" in got else {}), **({"was": [_id(x) for x in got["was"]][:travel.THINGS]} if isinstance(got.get("was"), list) else {}),
             "goer": {"id": _count(g.get("id")), "key": _id(g.get("key")), "name": _text(g.get("name"), 40), "kind": g.get("kind") if g.get("kind") in ("child", "pet") else "person", "photo": photo}}
 
 

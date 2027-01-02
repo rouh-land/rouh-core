@@ -8599,6 +8599,7 @@
     "rouh/travel_posters.py",
     "rouh/travel_things.py",
     "rouh/travel_people.py",
+    "rouh/travel_same.py",
     "rouh/travel_share.py",
     "rouh/travel_link.py",
     "rouh/migrations/0364_travel_together.py",

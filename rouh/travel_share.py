@@ -53,7 +53,7 @@ ALL_TODO = {f"all_{act}": act for act in TODO}
 ERRANDS_NAME = "To do"
 SHARED = ("common_add", "common_out", "common_back", "common_pack", "common_take", "common_also")
 #: What somebody the trip is shared with may do for a child or a pet; what is remembered for the next trip is the keeper's.
-FOR_THEM = ("pack", "count", "also", "out", "group", "add", "again", "repack", *TODO)
+FOR_THEM = ("pack", "count", "also", "out", "group", "add", "link", "unlink", "known", "again", "repack", *TODO)
 ENDED = "This trip is not shared with you any more."
 
 
@@ -220,7 +220,7 @@ def half(row, me: str) -> dict:
     return {"facts": facts(row, travel.the_list(keeper)), "owner": people[0]["name"], "shared": bool(shares), "people": people,
             "poster": {"at": int((row.art or {}).get("at") or 0), "have": sorted((row.art or {}).get("have") or [])} if travel_posters.address(row) else None,
             "common": [{"id": c["id"], "words": c["words"], **travel._also(c), **_face(c, own_things), "in": bool(c.get("in")), "by": c.get("by") or "", "by_name": called.get(c.get("by"), ""),
-                        "in_by": c.get("in_by") or "", "in_name": called.get(c.get("in_by"), ""), "mine": c.get("from") == me, "group": c.get("group") or "", "was": was.get(c["id"], "")} for c in common],
+                        "in_by": c.get("in_by") or "", "in_name": called.get(c.get("in_by"), ""), "mine": c.get("from") == me, "group": c.get("group") or "", **({"with": c["with"]} if c.get("with") else {}), "was": was.get(c["id"], "")} for c in common],
             "todo": travel.errands(party.get("todo"))}   # of all of them; never `row.todo`, which is the keeper's own
 
 
@@ -299,6 +299,8 @@ def _common(row, me: str, act: str, item: str, op: dict, name=lambda key: "Someb
         new.update(travel._also({"also": travel._line(op.get("also"))}))   # it came with the thing, or was written for all of them
         if op.get("group"):   # the category it stands under, by its name, for every list has its own
             new["group"] = " ".join(str(op["group"]).split())[:60]
+        if isinstance(op.get("with"), list):   # and the others it is in
+            new["with"] = [" ".join(str(x).split())[:60] for x in op["with"][:travel.GROUPS]]
         if op.get("by"):
             new["by"] = new["from"] = me   # off their own list, and can go back to it
         if op.get("in"):
@@ -364,7 +366,7 @@ def with_them(keeper, number: int, goer_id: int, op: dict | None = None, quiet: 
     travel_people.same(row, theirs)
     if op is None:
         got = travel.one(who, theirs.id)
-    elif op.get("act") not in FOR_THEM and (quiet or op.get("act") != "keep"):
+    elif op.get("act") not in FOR_THEM and (quiet or op.get("act") not in ("keep", "reset", "uncopy")):
         raise Refused("That is not something their list can do.")
     else:
         got = travel.change(who, theirs.id, op)
