@@ -8905,6 +8905,8 @@ a.att-name:hover { text-decoration: underline; }
      is a border, so what is inside it keeps its size and nothing moves. */
   html.geometry-refresh { height: calc(100% + 1px); }
   html.geometry-refresh body { height: calc(var(--screen-h, 100dvh) + 1px); border-bottom: 1px solid transparent; }
+  /* The page in the canvas's frame is laid out again with it. Shorter, never taller, so a page scrolled to its end stays there. */
+  html.geometry-refresh .tasks-body:not(.flows) > iframe { height: calc(100% - 1px); align-self: flex-start; }
   html.zoomed, html.zoomed body {
     position: static;
     height: auto;

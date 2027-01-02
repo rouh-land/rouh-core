@@ -2758,6 +2758,10 @@
   buildRows();
   renderBar();
   render(false);
-  q.focus({ preventScroll: true });
+  // Ready to type in at once, where there are keys. Not on a device worked by finger alone: there the cursor can only
+  // call up the on-screen keyboard over the list, and Rouh, told a field is being typed in, leaves room for one.
+  if (!window.matchMedia || !window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(any-pointer: fine)').matches) {
+    q.focus({ preventScroll: true });
+  }
   toRouh({ type: VIEW, ask: true });
 })();

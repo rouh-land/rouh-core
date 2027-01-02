@@ -802,7 +802,10 @@ var TYPED = { here: false, up: false, left: 0 };
     if (up && !foot && !KB.until && KB.full - m.seen > 120) { KB.tall = KB.full - m.seen; KB.none = false; TYPED.up = TYPED.up || document.activeElement === input; }
     if (TYPED.up) TYPED.here = up;
     if (!up) TYPED.up = false;
-    if (root.classList.contains('kb-up') !== up) root.classList.toggle('kb-up', up);
+    if (root.classList.contains('kb-up') !== up) {
+      root.classList.toggle('kb-up', up);
+      if (!up) refreshOnceSettled(AFTER_CHANGE);
+    }
     // How tall the text box is allowed to grow is a share of the screen, and
     // the screen has just changed size.
     growInput();
@@ -865,12 +868,14 @@ var TYPED = { here: false, up: false, left: 0 };
      back: WebKit reads a new page size, works the visible part out again
      and lays the screen out again, which is the whole of what the keyboard
      did. The pixel is below the foot of the glass, inside a document that
-     hides its overflow, so nothing moves on the screen. Not while a field
-     has the focus, when the keyboard's own measuring is in charge, nor
+     hides its overflow, so nothing moves on the screen. Not while a
+     keyboard is up, when its own measuring is in charge, nor
      zoomed in, when the page is not pinned. */
   var refreshing = false;
   function refreshGeometry() {
-    if (refreshing || typingAnywhere() || root.classList.contains('zoomed')) return;
+    // A field with the cursor in it and no keyboard up (one attached, or a page that puts the cursor there itself, as the
+    // task browser did until 2 January 2027) is no reason to wait: only a keyboard that is there or on its way is.
+    if (refreshing || (typingAnywhere() && root.classList.contains('kb-up')) || root.classList.contains('zoomed')) return;
     if (!window.matchMedia || !window.matchMedia('(max-width: 899px)').matches) return;
     refreshing = true;
     setScreenHeight();
@@ -884,15 +889,30 @@ var TYPED = { here: false, up: false, left: 0 };
       });
     });
   }
+  /* And once the keyboard has gone, and once a page in a frame has come.
+
+     Petar, 2 January 2027, on an iPad held upright: "bottom part of the screen is not being used". All tasks was
+     opened from the menu two seconds after typing in a chat; the canvas and the bar at the foot were in their
+     right places, but the framed list was drawn only as far down as the keyboard had left, with the bare
+     background under it. The page's own heights were right by then, so measuring again changed nothing, and the
+     refresh above had been made only at launch and on coming back. Never seen in the simulator, as above. The
+     frame is made a pixel shorter for the same two frames (app.css), so the page inside is laid out again too. */
+  var AFTER_CHANGE = [400, 1200, 3000];
+  /** @type {number[]} */
   var refreshTimers = [];
-  function refreshOnceSettled() {
+  /** @param {number[]} [after] when to, in ms; the launch's own times without it */
+  function refreshOnceSettled(after) {
     refreshTimers.forEach(clearTimeout);
     // Over LTE the page goes on arriving after `load`, and the frame in the
     // canvas later still, so the refresh is made again as it settles.
-    refreshTimers = [0, 1000, 3000, 8000].map(function (ms) { return setTimeout(refreshGeometry, ms); });
+    refreshTimers = (after || [0, 1000, 3000, 8000]).map(function (ms) { return setTimeout(refreshGeometry, ms); });
   }
   if (document.readyState === 'complete') refreshOnceSettled();
-  else window.addEventListener('load', refreshOnceSettled, { once: true });
+  else window.addEventListener('load', function () { refreshOnceSettled(); }, { once: true });
+  // A frame's `load` does not bubble, so it is heard on its way down. Only the canvas's page, not a card's small one.
+  document.addEventListener('load', function (e) {
+    if (e.target instanceof HTMLIFrameElement && e.target.closest('#tasksBody')) refreshOnceSettled(AFTER_CHANGE);
+  }, true);
 
   vv.addEventListener('resize', measureAndSettle);
   vv.addEventListener('scroll', measureAndSettle);
