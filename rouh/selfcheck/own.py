@@ -52,6 +52,7 @@ from .moved_code import (
     left_out_comes_back, long_line_keeps_both_additions, record_keeps_what_went_live, split_leaves_nothing_out_in_silence,
     split_takes_its_own_lines,
 )
+from .one_release import a_change_that_breaks_it_holds_nothing, a_release_is_fitted_as_it_ends, one_change_holds_nothing
 from .urgent_track import urgent_carries_only_the_repair, urgent_reaches_a_stuck_rouh, urgent_reaches_every_rouh
 from .own_telegram import telegram_key_in_every_copy, telegram_only_to_linked
 from .own_tasks import links_name_their_task, made_task_keeps_other_tasks_chats, old_goal_still_listed, one_thing_picker_reads
@@ -290,6 +291,15 @@ _own(urgent_reaches_every_rouh, "an urgent release goes in ahead of the features
 
 _own(urgent_reaches_a_stuck_rouh, "a stuck Rouh gets the repair by itself",
      "when the release as a whole cannot go in, the repair does, once, unless a change that waits touches the same file")
+
+_own(a_release_is_fitted_as_it_ends, "a release is fitted as it ends, not change by change",
+     "one whose later change reworks what an earlier, clashing one brought goes in the first time, with this Rouh's own line")
+
+_own(a_change_that_breaks_it_holds_nothing, "an own change that breaks a release holds nothing back either",
+     "it is set aside like one whose lines clash, and a release that fails by itself takes nothing of this Rouh's own out")
+
+_own(one_change_holds_nothing, "one change never holds a release back",
+     "when no model can fit a clash, the release goes in with only the own change that clashes set aside, and that one comes back by itself")
 
 _own(left_out_comes_back, "what an update left out of this Rouh's own code is put back",
      "a change that Unstuck left out whole is laid where its code now is, once, through the protected core")

@@ -46,6 +46,7 @@ nobody runs it for a change it has nothing to do with.
 from __future__ import annotations
 
 import json
+import sys
 import time
 import traceback
 from dataclasses import dataclass, field
@@ -188,4 +189,8 @@ def run(only: str = "", say=print, db_ready: bool = True) -> Report:
     for name, why in KNOWN_GAPS:
         say(f"gap   {name}: {why}")
     report.seconds = time.monotonic() - began
+    if report.failed:
+        # Last of all, and where the log goes: on a copy of a real database the protected core keeps only the end of what
+        # was said, and on 2 January 2027 that was the log of the checks that passed, with no word of the one that did not.
+        print("What failed: " + "; ".join(f"{f['name']}: {f['why'][:300]}" for f in report.failed[:4]), file=sys.stderr, flush=True)
     return report
