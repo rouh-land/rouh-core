@@ -55,6 +55,7 @@ var STYLE = [
   '.build-wait-now { margin: 0; color: var(--dim); display: -webkit-box; -webkit-box-orient: vertical;',
   '  -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }',
   '.build-wait.finished .build-wait-now { -webkit-line-clamp: 3; line-clamp: 3; }',
+  '.build-wait.stopped .build-wait-now { -webkit-line-clamp: 4; line-clamp: 4; }',
   '.build-wait.asking .build-wait-now { -webkit-line-clamp: 4; line-clamp: 4; color: var(--text); }',
   '.build-wait-now b { color: var(--text); font-weight: 600; }',
   '.build-wait-said { margin: 0; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }',
