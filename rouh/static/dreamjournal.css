@@ -700,3 +700,62 @@ h1.spoken, .t.spoken { font-family: var(--story); font-weight: 600; letter-spaci
 @media (min-width: 1000px) { .how h1 { font-size: clamp(38px, 5vw, 60px); } }
 .kept { scroll-margin-top: 64px; }
 .kept b { text-wrap: pretty; }
+
+/* ---- sharing a reading: the page they get, hung up, and who gets it ---- */
+.gives { flex: 1; display: flex; flex-direction: column; }
+/* On a small screen it hangs from the top, darker than the page it hangs over, so that nobody takes it for the page they are on. */
+.gets { position: relative; flex: none; }
+.leaf { position: relative; background: var(--deep); overflow: hidden;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 57px) no-repeat, var(--drip) -40px 100% / 420px 58px repeat-x;
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - 57px) no-repeat, var(--drip) -40px 100% / 420px 58px repeat-x; }
+.gets .window { display: block; height: 402px; overflow: hidden; background: var(--deep); }
+.gets .window[aria-busy="true"] { opacity: .5; }
+.leaf::after { content: ""; position: absolute; inset: auto 0 0; height: 62px; background: linear-gradient(transparent, var(--deep) 20px); pointer-events: none; }
+.leaf::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 86px; background: linear-gradient(var(--deep) 66%, transparent); opacity: 0; transition: opacity .2s; pointer-events: none; }
+.gets.past .leaf::before { opacity: 1; } .gets.all .leaf::before { content: none; }
+.gets .draw { position: absolute; z-index: 2; right: 16px; bottom: 12px; background: var(--paper); color: var(--paper-ink); white-space: nowrap; }
+.gets.all { background: var(--deep); padding-bottom: 20px; margin-bottom: 30px; } .gets.all .leaf { -webkit-mask: none; mask: none; } .gets.all .leaf::after { content: none; }
+.gets.all .window { height: auto; }
+.gets.all .draw { position: static; display: flex; width: max-content; margin: 16px auto 0; }
+.to-whom { display: flex; flex-direction: column; gap: 40px; padding-top: 0; padding-bottom: 56px; }
+.to-whom > .on-it { margin-bottom: -20px; }
+.to-whom h1 { font-size: 29px; text-wrap: balance; }
+.on-it .small { margin: 12px 0 0; }
+.adds { display: flex; flex-wrap: wrap; gap: 10px; }
+.add-it { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px 1px 13px; border-radius: 24px 21px 26px 20px; background: var(--cloth); font-size: 17px; font-weight: 600; }
+.add-it .ico { width: 20px; height: 20px; color: var(--amber-2); }
+.add-it[aria-pressed="true"] { background: var(--leaf); }
+.behind-now { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 18px; padding: 18px 20px 20px; border-radius: 28px 24px 30px 24px; background: var(--cloth-2); }
+.behind-now p { margin: 0; font-size: 19px; line-height: 1.35; }
+.mail { display: flex; gap: 10px; margin-top: 18px; }
+.mail .field { flex: 1; min-width: 0; padding-inline: 16px; font-size: 17px; }
+.mail .field::placeholder { color: var(--hint); opacity: 1; }
+.mail button { flex: none; min-height: 58px; padding: 0 24px 1px; }
+.who-now .wrong { margin: 12px 0 0; }
+.who-now .small, .whom .small { margin-top: 12px; }
+.whom .acts { margin-top: 16px; }
+.readers-now { list-style: none; margin: 12px 0 0; padding: 0; }
+.readers-now li { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; }
+.readers-now li > div { min-width: 0; }
+.readers-now b { display: block; font-size: 18px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.readers-now .small { display: block; margin: 0; }
+.the-link { margin: 14px 0 0; padding: 14px 20px; border-radius: 26px 22px 28px 22px; background: var(--cloth); color: var(--dim); font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+@media (min-width: 760px) {
+  .gives { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .gets, .gets.all { position: sticky; top: 0; height: 100vh; padding: 0; margin: 0; background: none; } .leaf { background: none; overflow: visible; -webkit-mask: none; mask: none; } .leaf::after { content: none; }
+  .gets .window, .gets.all .window { height: 100vh; border-radius: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+    -webkit-mask: linear-gradient(#000 0 0) 0 0 / calc(100% - 57px) 100% no-repeat, var(--run) 100% 0 / 58px 420px repeat-y;
+    mask: linear-gradient(#000 0 0) 0 0 / calc(100% - 57px) 100% no-repeat, var(--run) 100% 0 / 58px 420px repeat-y; }
+  .gets .draw { display: none; }
+  .leaf::before { inset: 0 57px auto 0; height: 96px; background: linear-gradient(var(--ground) 62%, transparent); }
+  .to-whom > .on-it { margin-bottom: 0; } .to-whom > .who-now { order: -1; }
+  .to-whom { max-width: 680px; padding: 84px clamp(40px, 6vw, 96px) 120px; gap: 52px; }
+  .to-whom h1 { font-size: clamp(36px, 3.5vw, 50px); }
+  .page[data-view="share"] .toast { left: auto; right: clamp(20px, 3vw, 48px); transform: none; max-width: min(420px, 44vw); }
+  .page[data-view="share"] .top { position: fixed; right: auto; }
+}
+@media (max-width: 699px) { .page[data-view="share"] .toast { left: 88px; bottom: 22px; } }
+/* On a small screen a notice on a dream stands on its picture, not on its words. */
+@media (max-width: 759px) {
+  .page[data-view="dream"] .toast { top: 76px; bottom: auto; }
+}

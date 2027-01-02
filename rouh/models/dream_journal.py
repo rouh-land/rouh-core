@@ -130,3 +130,26 @@ class DreamPart(models.Model):
         db_table = "dream_part"
         constraints = [models.UniqueConstraint(fields=["dream", "kind"], condition=models.Q(picture=None), name="dream_part_once"),
                        models.UniqueConstraint(fields=["picture", "kind"], name="dream_picture_part_once")]
+
+
+class DreamShare(models.Model):
+    """What somebody else may read of a dream: its closing reading, as its owner chose to give it (`rouh/dreamshare.py`).
+    A copy in words, sealed with this Rouh's own key, because nobody it is shared with has the journal's. It is made by
+    its owner's press, and gone when nobody can open it, and when the dream is locked or deleted."""
+
+    id = models.BigAutoField(primary_key=True)
+    org_id = models.TextField()
+    user_id = models.TextField()
+    dream = models.OneToOneField(Dream, on_delete=models.CASCADE, related_name="shared")
+    #: What the rows that let people in call it (`sharing.py`): made for this share, and nothing of the dream.
+    ident = models.TextField(unique=True)
+    #: The page itself, sealed, and a mark of it, by which its owner's page knows whether it still shows the same.
+    body = models.TextField()
+    mark = models.TextField()
+    #: What was put with the reading (`dreamshare.PIECES`).
+    pieces = models.JSONField(default=list, blank=True)
+    made_at = models.FloatField()
+    changed_at = models.FloatField()
+
+    class Meta:
+        db_table = "dream_share"

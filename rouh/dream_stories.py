@@ -245,11 +245,12 @@ def leaving(who) -> int:
 def delete(who, proof: str, uid) -> dict:
     from django.db import transaction
 
-    from . import private_memory
+    from . import dreamshare, private_memory
     from .synapse import sleepdreams
 
     with transaction.atomic():
         d = _dream(who, uid, proof, change=True)
+        dreamshare.end([d])   # nobody reads what was shared of it any more
         task = _tasks.pop(_key(d), None)
         if task is not None:
             task.get_loop().call_soon_threadsafe(task.cancel)
@@ -267,9 +268,10 @@ def lock(who, uid) -> dict:
     """Seal an open dream and all it has, and take it out of memory. Needs the journal to have a lock, and nothing opened."""
     from django.db import transaction
 
-    from . import private_memory
+    from . import dreamshare, private_memory
     from .synapse import sleepdreams
 
+    shared = 0
     with transaction.atomic():
         j = _have(who, lock=True)
         if not j.public_key:
@@ -286,10 +288,11 @@ def lock(who, uid) -> dict:
             d.open, d.day, d.rev, d.changed_at = "", plain["date"], d.rev + 1, now
             d.save(update_fields=["open", "day", "sealed", "rev", "changed_at"])
             private_memory.dream_locked(who, d.uid)
+            shared = dreamshare.end([d])   # locked is out of everybody's reach: its owner is told, and may share it anew
         out = sleepdreams.lock_out(who, d.uid)
     if not out:
         _remember()
-    return {**shown(d), "copies": copies(), "left_memory": out}
+    return {**shown(d), "copies": copies(), "left_memory": out, "shared": shared}
 
 
 def copies() -> str:

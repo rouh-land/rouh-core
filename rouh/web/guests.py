@@ -67,7 +67,7 @@ from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, Streami
 from django.middleware.csrf import get_token
 from django.shortcuts import render
 
-from rouh import (askai, comments, made_by, mailer, modeldefaults, pagehistory, pages,
+from rouh import (askai, comments, dreamshare, made_by, mailer, modeldefaults, pagehistory, pages,
                   sharing, taskshare, trialshare)
 from rouh.config import config
 from rouh.tenancy import GUEST_ORG, Identity
@@ -148,6 +148,7 @@ def _what(rel) -> str:
     """What a share is, in the words a letter and a door say it: a task, a testing run or a page."""
     return ("a task" if taskshare.is_task(rel) else
             "a testing run" if trialshare.is_trial(rel) else
+            "a dream reading" if dreamshare.is_dream(rel) else
             "a watch list" if str(rel or "").startswith("_watch/") else "a page")
 
 
@@ -171,6 +172,8 @@ def _letter(owner: str, share: dict, has_account: bool, message: str = "") -> ma
         can = ("read it, step by step with its screenshots and the problems it met, and add your "
                "notes to its problems" if edit else
                "read it, step by step with its screenshots and the problems it met")
+    elif what == "a dream reading":
+        can = "read it"
     elif what == "a watch list":
         can = ("keep it together: add films and shows, tick off episodes, and rate them" if edit
                else "see it, and what is on for tonight")
@@ -918,8 +921,8 @@ async def _reader(request, kind: str, token: str, task: bool = False) -> Reader 
     else:
         found = await asyncio.to_thread(_for_guest, request, token)
     if found is not None and (taskshare.is_task(found.rel) != task
-                              or trialshare.is_trial(found.rel)):
-        # A testing run is read on its own view (`trial_view`), with no page and no Ask AI.
+                              or trialshare.is_trial(found.rel) or dreamshare.is_dream(found.rel)):
+        # A testing run is read on its own view (`trial_view`), with no page and no Ask AI. So is a dream reading.
         return None
     if found is not None and not task and request.GET.get(PART_PARAM):
         # One of the parts of a shared explainer (`pages.explainer_parts`): sharing its
@@ -971,6 +974,10 @@ async def reader_view(request: HttpRequest, kind: str, token: str):
         own = await asyncio.to_thread(_owners_own, request, token)
         if own:
             return HttpResponseRedirect(own, status=303)
+        dream = await asyncio.to_thread(_dream_held, request, token)
+        if dream is not None:
+            await asyncio.to_thread(_opened, request, token)
+            return await dream_response(dream, home="/shared")
         # A shared watch list (`rouh/web/watchlist.py`, step 202-03): the list itself, live.
         from . import watchlist as watch_web
 
@@ -1026,6 +1033,29 @@ async def reader_view(request: HttpRequest, kind: str, token: str):
     if kind == "p":
         response["X-Robots-Tag"] = "noindex, nofollow, noarchive"
     return response
+
+
+# --- the closing reading of a dream (`rouh/dreamshare.py`) -----------------------------------
+
+
+def _dream_held(request, token: str) -> dict | None:
+    """The dream reading a `/shared/<token>` names, for the person it is shared with, or None."""
+    if not request.user.is_authenticated:
+        return None
+    from rouh import share_ends
+
+    share_ends.before_open(token)
+    share = _store().find(token)
+    return share if share is not None and dreamshare.is_dream(share["rel"]) and sharing.Guests.belongs_to(share, request.user) else None
+
+
+async def dream_response(share: dict, home: str = "") -> HttpResponse:
+    """A shared dream reading: the copy its owner made for it, and nothing that leads anywhere else."""
+    try:
+        body, kind, status = await asyncio.to_thread(dreamshare.view, share, home), "text/html; charset=utf-8", 200
+    except pages.Missing as exc:
+        body, kind, status = str(exc), "text/plain; charset=utf-8", 404
+    return HttpResponse(body, content_type=kind, status=status, headers=dreamshare.HEADERS)
 
 
 # --- a testing run, for a reader who is not its owner (`rouh/trialshare.py`) -----------------
@@ -1155,6 +1185,8 @@ def _owners_own(request, token: str) -> str:
 
     from rouh import trialshare
 
+    if dreamshare.is_dream(share["rel"]):
+        return "/dream-journal"
     if trialshare.is_trial(share["rel"]):
         return trialshare.address(trialshare.number_of(share["rel"]))
     if str(share["rel"]).startswith("_watch/") or not share["rel"]:

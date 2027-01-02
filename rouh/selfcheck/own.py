@@ -32,7 +32,7 @@ from .own_chats import (
     all_off_tells_nothing_personal, chat_window_and_short_calls, fork_drops_carried_stops, new_rouh_routes_work,
     recall_and_save_apart, simple_chat_is_plain,
 )
-from .own_dreams import dream_page_talks_only_to_itself, a_dream_talk_says_only_what_it_can_show, dreams_in_memory_are_the_open_ones, dreams_are_only_ever_kept_sealed, the_way_back_needs_both_proofs
+from .own_dreams import dream_page_talks_only_to_itself, a_dream_talk_says_only_what_it_can_show, dreams_in_memory_are_the_open_ones, dreams_are_only_ever_kept_sealed, a_shared_reading_is_a_copy_and_ends, the_way_back_needs_both_proofs
 from .own_notion import notion_import_is_kept_sealed, notion_link_goes_only_to_notion, notion_page_talks_only_to_itself, words_between_pages_keep_their_sender
 from .own_private import private_therapy_is_met_by_nothing_ordinary
 from .own_jobs import a_start_is_said_only_once_seen, codex_only_on_their_words, hand_over_at_once, tools_have_short_lines
@@ -296,6 +296,10 @@ _own(left_out_comes_back, "what an update left out of this Rouh's own code is pu
 
 _own(dream_page_talks_only_to_itself, "the dream journal's page can hand a dream to nobody",
      "the page runs its own two scripts and nothing else, and may send only to its own addresses")
+
+_own(a_shared_reading_is_a_copy_and_ends, "a shared dream reading is a copy, and ends",
+     "only what its owner chose goes out, never the talk or earlier therapy, and stopping it, or locking or deleting the "
+     "dream, leaves nothing that opens", needs_db=True)
 
 _own(dreams_are_only_ever_kept_sealed, "dreams are only ever kept sealed",
      "words that are not sealed are refused, a journal that is not opened gives and changes nothing, and one person's "

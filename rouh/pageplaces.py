@@ -294,7 +294,8 @@ def _referenced() -> set[str]:
     # A shared task names its folder and not a page, and follows its own
     # moves (`rouh/taskshare.py`).
     # A testing run is rows in the database and never moves (`rouh/trialshare.py`).
-    return {r for r in rels if r and not r.startswith(("_task/", "_trial/"))}
+    # So is the closing reading of a dream (`rouh/dreamshare.py`).
+    return {r for r in rels if r and not r.startswith(("_task/", "_trial/", "_dream/"))}
 
 
 def _names(rel: str) -> bool:

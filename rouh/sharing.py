@@ -198,9 +198,12 @@ def shareable(root, rel: str, who=None) -> tuple[str, str]:
     is rows in the database rather than a place on disk, so it is looked up as
     `who`'s own, and refused with nobody to ask about.
     """
-    from . import pages, taskshare, trialshare
+    from . import dreamshare, pages, taskshare, trialshare
 
     rel = str(rel or "")
+    if dreamshare.is_dream(rel):
+        # The closing reading of a dream, shared from the dream journal (`rouh/dreamshare.py`).
+        return dreamshare.shareable(who, rel)
     if trialshare.is_trial(rel):
         return trialshare.shareable(who, rel)
     if taskshare.is_task(rel):
@@ -415,8 +418,11 @@ def role_for(rel: str, raw, person: bool = False) -> str:
     edit depending on my ask" (`rouh/taskshare.py`). A page has no decisions, so
     deciding on one is editing it.
     """
-    from . import taskshare, trialshare
+    from . import dreamshare, taskshare, trialshare
 
+    if dreamshare.is_dream(rel):
+        # A copy of its own, with nothing on it to change (`rouh/dreamshare.py`).
+        return VIEW
     if (taskshare.is_task(rel) or trialshare.is_trial(rel)) and not person:
         # A testing run's link is read only too (`rouh/trialshare.py`).
         return VIEW
@@ -486,10 +492,13 @@ def _read_at(share: dict | None) -> dict | None:
     None when its path now holds a different page than the one that was
     shared, which is never served in its place (`pageplaces.where`).
     """
-    from . import pageplaces, taskshare, trialshare
+    from . import dreamshare, pageplaces, taskshare, trialshare
 
     if share is None:
         return None
+    if dreamshare.is_dream(share["rel"]):
+        # A row too (`rouh/dreamshare.py`), and as fixed.
+        return share
     if trialshare.is_trial(share["rel"]) or str(share["rel"]).startswith("_watch/"):
         # A testing run, or a shared watch list (`rouh/watchlist.py`), is rows, not a place on disk,
         # and never moves.
@@ -517,6 +526,14 @@ def _row(row) -> dict:
         "owner_id": str(row.user_id),
         "org_id": str(row.org_id),
     }
+
+
+def _shut_out(who, rel: str) -> None:
+    """Somebody was just shut out of `rel`. The copy behind a shared dream reading goes with the last of them."""
+    from . import dreamshare
+
+    if dreamshare.is_dream(rel):
+        dreamshare.tidy(who, rel)
 
 
 class Shares:
@@ -629,6 +646,7 @@ class Shares:
             done = PublicPage.objects.filter(user_id=who.user_id, org_id=who.org_id,
                                              rel=str(rel or ""), public=True
                                              ).update(public=False)
+        _shut_out(who, rel)
         return bool(done)
 
     def stop_token(self, who, token: str) -> bool:
@@ -646,9 +664,12 @@ class Shares:
         if not token:
             return False
         with self._lock:
+            row = PublicPage.objects.filter(token=token, user_id=who.user_id,
+                                            org_id=who.org_id, public=True).first()
             done = PublicPage.objects.filter(token=token, user_id=who.user_id,
                                              org_id=who.org_id, public=True
                                              ).update(public=False)
+        _shut_out(who, row.rel if row else "")
         return bool(done)
 
     def mine(self, who, limit: int = LIST_MAX) -> list[dict]:
@@ -899,8 +920,10 @@ class Guests:
         if not token:
             return False
         with self._lock:
+            row = PageGuest.objects.filter(token=token, user_id=who.user_id, org_id=who.org_id).first()
             done, _ = PageGuest.objects.filter(token=token, user_id=who.user_id,
                                                org_id=who.org_id).delete()
+        _shut_out(who, row.rel if row else "")
         return bool(done)
 
     def set_large_on_api(self, who, token: str, on: bool) -> bool:

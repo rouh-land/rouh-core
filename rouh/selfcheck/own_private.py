@@ -59,7 +59,7 @@ def private_therapy_is_met_by_nothing_ordinary() -> None:
             got = db_read.run(sql)
         except db_read.Refused:
             return True
-        return not any(re.match(r"private_|dream$|dream_(journal|way|part|picture|id_seq|uid_once)", str(c)) for r in got["rows"] for c in r)
+        return not any(re.match(r"private_|dream$|dream_(journal|way|part|picture|share|id_seq|uid_once)", str(c)) for r in got["rows"] for c in r)
 
     def raises(kind, run) -> bool:
         try:

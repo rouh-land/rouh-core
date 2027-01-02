@@ -2705,7 +2705,7 @@ def _share_state(me, rel: str, title: str = "") -> dict:
 
 
 def _share_state_now(me, rel: str, title: str) -> dict:
-    from rouh import mailer, taskshare, trialshare
+    from rouh import dreamshare, mailer, taskshare, trialshare
 
     from . import guests as guests_web
 
@@ -2715,7 +2715,8 @@ def _share_state_now(me, rel: str, title: str) -> dict:
         # A task or a subtask, which the panel says in its own words: its
         # link is read only, and a person may be given either (`rouh/taskshare.py`).
         "kind": ("task" if taskshare.is_task(rel) else
-                 "testing run" if trialshare.is_trial(rel) else "page"),
+                 "testing run" if trialshare.is_trial(rel) else
+                 "dream reading" if dreamshare.is_dream(rel) else "page"),
         "title": row.get("title") or title,
         "public": bool(row.get("public")),
         # The path and not the whole address. The browser puts `base` in front
@@ -2839,16 +2840,23 @@ async def public_page(request: HttpRequest, token: str):
     - A share whose page has since gone is a 404 rather than a 500, and the
       row stays so the person can still see it in their list and take it down.
     """
-    from rouh import taskshare, trialshare
+    from rouh import dreamshare, taskshare, trialshare
 
     found = await asyncio.to_thread(_rt().shares.opened, token)
     if found is None:
         return _page_response("Not found.", "text/plain", status=404, headers=PUBLIC_HEADERS)
+    if dreamshare.is_dream(found["rel"]) and found["public"]:
+        # A dream's closing reading: the same page to everybody, its owner too, who checks here what they gave.
+        from . import guests
+
+        return await guests.dream_response(found)
     user = await request.auser()
     if user.is_authenticated:
         me = await sync_to_async(who)(request)
         if me is not None and (str(me.user_id), str(me.org_id)) == (found["owner_id"],
                                                                     found["org_id"]):
+            if dreamshare.is_dream(found["rel"]):
+                return HttpResponseRedirect("/dream-journal")
             if trialshare.is_trial(found["rel"]):
                 # A testing run's own page, in Evolution.
                 return HttpResponseRedirect(trialshare.address(trialshare.number_of(found["rel"])))

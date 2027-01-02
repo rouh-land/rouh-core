@@ -80,9 +80,9 @@ WHOLE_ROW = re.compile(
 REFUSED_TABLES = re.compile(r"\b(pg_authid|pg_shadow|pg_user_mapping\w*|pg_user_mappings|"
                             r"pg_foreign_server|pg_hba_file_rules|pg_file_settings|pg_stat_activity)\b", re.I)
 #: Tables nothing here may say anything of. Memory's own `synapse.dream_change` and the like are not these.
-PRIVATE = re.compile(r"(private_(section|item|mark)|therapists|dream|dream_(journal|way|part|picture))", re.I)
+PRIVATE = re.compile(r"(private_(section|item|mark)|therapists|dream|dream_(journal|way|part|picture|share))", re.I)
 #: The same, named inside a query's text: for the catalogues and for the functions that measure a table.
-PRIVATE_NAMED = re.compile(r"'[^']*\b(private_(section|item|mark)|therapists|dream_(journal|way|part|picture))\w*[^']*'", re.I)
+PRIVATE_NAMED = re.compile(r"'[^']*\b(private_(section|item|mark)|therapists|dream_(journal|way|part|picture|share))\w*[^']*'", re.I)
 PRIVATE_WORDS = "That is the dream journal or a private part of memory, which no query here may read."
 STARTS = re.compile(r"^\s*(select|with|values|table|explain)\b", re.I)
 #: What a sealed value, a password hash and a private key look like, wherever they are.
@@ -210,7 +210,7 @@ def _private_known(c) -> tuple[set[str], set[str]]:
     """The numbers and the names the catalogues know those tables by, and everything that is part of one: its indexes,
     its long values, its counters and its constraints. An index or a counter says how many rows its table has."""
     c.execute("WITH t AS (SELECT c.oid, c.reltoastrelid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
-              "WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname ~ '^(private_(section|item|mark)|therapists|dream|dream_(journal|way|part|picture))$'), "
+              "WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname ~ '^(private_(section|item|mark)|therapists|dream|dream_(journal|way|part|picture|share))$'), "
               "u AS (SELECT oid FROM t UNION SELECT reltoastrelid FROM t WHERE reltoastrelid <> 0) "
               "SELECT oid::bigint FROM u UNION SELECT indexrelid::bigint FROM pg_index WHERE indrelid IN (SELECT oid FROM u) "
               "UNION SELECT d.objid::bigint FROM pg_depend d JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S' "

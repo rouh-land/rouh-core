@@ -300,6 +300,95 @@ def dreams_are_only_ever_kept_sealed() -> None:
         DreamJournal.objects.filter(org_id="check-org").delete()
 
 
+def a_shared_reading_is_a_copy_and_ends() -> None:
+    """A dream's closing reading, shared: only what its owner chose, never the talk or earlier therapy; gone when it is
+    stopped, and when the dream is locked or deleted; a locked or private one only with the journal open."""
+    import asyncio
+    import json
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from rouh import dream_journal as dj
+    from rouh import dream_stories as ds
+    from rouh import dreamshare, landshare, sharing
+    from rouh.models import Dream, DreamJournal, DreamShare, PageGuest, PublicPage, User
+    from rouh.web import guests
+
+    user = User.objects.create_user(username="check-dream-sharer", email="sharer@check.example", password="a tangerine train 2")
+    me, other = SimpleNamespace(org_id="check-org", user_id=str(user.pk)), SimpleNamespace(org_id="check-org", user_id="904")
+    uid, proof, words = "F" * 22, "the proof an opened journal gives", "I dreamt of a <b>tangerine</b> train."
+    reading = {"head": "You drive it & nobody asks.", "with": "Mira", "open": "Who would you ask?", "short": "The short tangerine.", "at": 1, "claims": [
+        {"kind": "unseen", "said": "The first claim.", "sure": "likely", "fits": None, "his": "", "rests": [{"q": "a quoted wheel", "from": "said"}]},
+        {"kind": "link", "said": "The refused claim.", "sure": "likely", "fits": False, "his": "my own objection", "rests": []},
+        {"kind": "earlier", "said": "The earlier claim.", "sure": "likely", "fits": None, "his": "", "rests": [{"q": "a secret from therapy", "from": "earlier"}]},
+        {"kind": "second", "said": "The remembered claim.", "sure": "guess", "fits": None, "his": "", "rests": [{"q": "a secret from memory", "from": "memory"}]}]}
+    talk = {"turns": [{"by": "me", "said": "what was said in the talk"}], "readings": [reading], "conclusions": []}
+    give = lambda what, **b: asyncio.run(dreamshare.give(me, b.pop("proof", ""), {"uid": uid, "what": what, **b}))   # noqa: E731
+
+    async def letter(*_a, **_k):
+        return ""
+    try:
+        with mock.patch.object(landshare, "refusal", lambda *_a: ""), mock.patch.object(guests, "_send", letter):
+            ds.write(me, uid, {"date": "2026-12-30", "words": words, "title": "", "emoji": "x"})
+            d = Dream.objects.get(uid=uid)
+            ds._put(d, "talk", json.dumps(talk))
+            first = dreamshare.look(me, "", uid, [])
+            expect(not DreamShare.objects.filter(org_id="check-org").exists() and not PublicPage.objects.filter(org_id="check-org").exists(),
+                   "looking at what would be shared shared it")
+            expect("The first claim." in first["html"] and "tangerine" not in first["html"] and "wheel" not in first["html"], "something its owner did not add went out with a reading")
+            everything = dreamshare.look(me, "", uid, list(dreamshare.PIECES))
+            for never in ("said in the talk", "secret from", "earlier claim", "remembered claim", "refused claim", "my own objection"):
+                expect(never not in everything["html"] + everything["text"], f"a shared reading holds what it never may: {never}")
+            expect("<b>" not in everything["html"], "words of a dream are markup on its shared page")
+            expect("tangerine" in everything["html"] and "wheel" in everything["html"] and everything["left"], "what its owner added is not on the page, or what is left out is not said")
+            expect(_refused(lambda: dreamshare.look(other, "", uid, []), dj.Gone) and _refused(lambda: dreamshare.state(other, "", uid), dj.Gone), "one person's reading answers another")
+
+            now = give("link", **{"with": []})
+            token = now["link"].rsplit("/", 1)[1]
+            found = sharing.Shares().opened(token)
+            row = DreamShare.objects.get(dream=d)
+            expect("first claim" not in row.body and "You drive" not in row.body, "the copy of a reading stands in the database as plain words")
+            expect("tangerine" not in json.dumps(found) and uid not in json.dumps(found), "a share's row says something of the dream")
+            expect(b"The first claim." in dreamshare.view(found) and "default-src 'none'" in dreamshare.HEADERS["Content-Security-Policy"]
+                   and "noindex" in dreamshare.HEADERS["X-Robots-Tag"], "a shared reading does not open, or may run or load something")
+            expect(sharing.Shares().share(me, found["rel"], "x", sharing.EDIT)["role"] == sharing.VIEW, "a visitor may change a dream reading")
+            now = give("person", email="reader@check.example", **{"with": ["dream"]})
+            expect(len(now["people"]) == 1 and b"tangerine" in dreamshare.view(found), "a reading given with the dream does not hold it")
+            now = give("stop")
+            expect(not now["link"] and sharing.Shares().opened(token) is None and DreamShare.objects.filter(dream=d).exists(), "a link that was turned off still names the page")
+            expect(give("link")["link"].rsplit("/", 1)[1] != token, "a link that was turned off came back to life")
+            give("stop")
+            give("stop", token=now["people"][0]["token"])
+            expect(not DreamShare.objects.filter(dream=d).exists(), "a copy nobody can open was kept")
+
+            talk["private"] = True
+            ds._put(d, "talk", json.dumps(talk))
+            key = ec.generate_private_key(ec.SECP256R1())
+            public = dj._b64(key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
+            env = json.dumps({"v": 2, "salt": "c2FsdA", "iv": "aXY", "ct": "Y3Q", "rounds": 1_000_000})
+            dj.start(me, {"public_key": public, "proof_hash": dj._hashed(proof), "ways": [{"kind": "passphrase", "envelope": env, "check": "R" * 43, "pin": True}, _spare(key, public, "S" * 42 + "A")]})
+            expect(_refused(lambda: dreamshare.look(me, "", uid, []), dj.Locked) and _refused(lambda: give("link"), dj.Locked), "a reading that used earlier therapy was shared with the journal locked")
+            give("person", email="reader@check.example", proof=proof)
+            token = give("link", proof=proof)["link"].rsplit("/", 1)[1]
+            expect(ds.lock(me, uid)["shared"] == 2 and sharing.Shares().opened(token) is None and not DreamShare.objects.filter(org_id="check-org").exists()
+                   and not PageGuest.objects.filter(org_id="check-org").exists(), "a dream that was locked can still be read through a share")
+
+            of = {"reading": reading, "dream": {"words": words}, "picture": ""}
+            expect(_refused(lambda: dreamshare.look(me, "", uid, [], of), dj.Locked) and _refused(lambda: dreamshare.state(me, "x", uid), dj.Locked), "a locked dream's reading was shared with the journal locked")
+            token = give("link", proof=proof, of=of)["link"].rsplit("/", 1)[1]
+            expect(b"The first claim." in dreamshare.view(sharing.Shares().opened(token)), "a locked dream's reading cannot be shared with the journal open")
+            ds.delete(me, proof, uid)
+            expect(sharing.Shares().opened(token) is None and not DreamShare.objects.filter(org_id="check-org").exists(), "a deleted dream can still be read through a share")
+    finally:
+        DreamJournal.objects.filter(org_id="check-org").delete()
+        for kind in (PublicPage, PageGuest):
+            kind.objects.filter(org_id="check-org").delete()
+        user.delete()
+
+
 def dreams_in_memory_are_the_open_ones() -> None:
     """`rouh/synapse/sleepdreams.py`: in when open, out whole when locked or deleted, and never met by another question."""
     import json

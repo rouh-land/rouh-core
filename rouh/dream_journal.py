@@ -130,6 +130,9 @@ def _journal(who, *, lock: bool = False):
     j = (rows.select_for_update() if lock else rows).first()
     if j is not None and j.erase_at and j.erase_at <= time.time():
         # The lock nobody can open, and what is behind it. The open dreams were never behind it.
+        from rouh import dreamshare
+
+        dreamshare.end(j.dreams.filter(open=""))
         j.dreams.filter(open="").delete()
         j.ways.all().delete()
         j.public_key, j.proof_hash, j.erase_at = "", "", None

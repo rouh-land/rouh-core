@@ -1,0 +1,69 @@
+/* A dream's closing reading, as the person it is shared with gets it, as it is printed, and as its owner sees it before
+   that (`rouh/dreamshare.py`). It is put in the page itself, so it names nothing it would have to fetch. The night land's
+   own look (`dreamjournal.css`), with none of its buttons: there is nothing to press here. */
+.dream-page {
+  --ground: #15122f; --cloth: #262050; --leaf: #1c4a46; --text: #f3e9d2; --dim: #b9b1d2; --glow: #ffcb6b; --paper: #f4e6bf; --ink: #231a3f; --g: 22px;
+  --drip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 58' preserveAspectRatio='none'%3E%3Cpath d='M0 0H420V17C408 17 402 21 396 26C389 32 379 31 375 23C370 14 352 13 345 22C338 31 341 50 329 52C316 54 318 33 311 24C303 14 281 13 268 17C253 22 251 36 240 36C229 36 229 21 214 16C197 11 178 12 168 20C158 28 160 45 151 46C141 47 143 29 134 21C124 12 103 13 94 19C84 26 86 57 72 57C58 57 61 31 52 23C43 14 14 17 0 17Z'/%3E%3C/svg%3E");
+  display: block; background: var(--ground); color: var(--text); font: 20px/1.5 "Rouh Dream Story", Georgia, "Times New Roman", serif; word-spacing: .1em; font-variant-numeric: lining-nums; overflow-wrap: anywhere;
+}
+.dream-page * { box-sizing: border-box; }
+.dream-page p, .dream-page h1, .dream-page h2, .dream-page ul { margin: 0; padding: 0; }
+.dream-page .hung { overflow: hidden; aspect-ratio: 7 / 5.4;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 57px) no-repeat, var(--drip) -90px 100% / 420px 58px repeat-x;
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - 57px) no-repeat, var(--drip) -90px 100% / 420px 58px repeat-x; }
+.dream-page .hung.own { aspect-ratio: 7 / 4.4; }
+.dream-page .hung img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 74% 60%; }
+.dream-page .in { max-width: 46rem; margin: 0 auto; padding: 14px var(--g) 64px; }
+.dream-page .from { color: var(--dim); font-size: 17px; line-height: 1.4; text-wrap: pretty; }
+.dream-page h1 { margin-top: 14px; font-size: 34px; line-height: 1.18; font-weight: 600; text-wrap: pretty; }
+.dream-page h2 { margin-top: 60px; font: 400 25px/1.1 "Rouh Dream Title", Georgia, serif; font-variation-settings: "YEAR" 2006; letter-spacing: .045em; text-wrap: balance; }
+.dream-page .dreamt { margin-top: 48px; }
+.dream-page .dreamt h2 { margin: 0; color: var(--glow); }
+.dream-page .words { margin-top: 14px; white-space: pre-wrap; }
+.dream-page .claim { margin-top: 46px; }
+.dream-page .dreamt + .claim { margin-top: 56px; }
+.dream-page .sure { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 17px; }
+.dream-page .sure svg { width: 24px; height: 24px; flex: none; }
+.dream-page .sure circle { fill: #2d2650; stroke: #8f83b8; }
+.dream-page .sure path { fill: #f0e3bd; }
+.dream-page .see { margin-top: 10px; font-size: 22px; line-height: 1.46; text-wrap: pretty; white-space: pre-line; }
+.dream-page .rests { margin-top: 16px; list-style: none; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.dream-page .rests li { padding: 7px 16px 8px; border-radius: 20px 18px 22px 8px; background: var(--cloth); font-size: 17px; line-height: 1.35; }
+.dream-page .rests .said { background: var(--leaf); }
+.dream-page .rests span { color: var(--dim); }
+.dream-page .rests .said span { color: #bcd6cf; }
+.dream-page .left .see { font-size: 27px; line-height: 1.34; font-weight: 600; }
+.dream-page .paper { margin-top: 60px; padding: 28px 26px 74px; background: var(--paper); color: var(--ink); border-radius: 30px 24px 0 0;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 57px) no-repeat, var(--drip) -130px 100% / 420px 58px repeat-x;
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - 57px) no-repeat, var(--drip) -130px 100% / 420px 58px repeat-x; }
+.dream-page .paper h2 { margin: 0; }
+.dream-page .paper .see { margin-top: 16px; }
+.dream-page .last { margin-top: 56px; color: var(--dim); font-size: 17px; line-height: 1.4; }
+.dream-page .home { max-width: 46rem; margin: 0 auto; padding: 0 var(--g) 56px; }
+.dream-page .home a { display: inline-flex; align-items: center; min-height: 44px; color: var(--glow); font-size: 18px; font-weight: 600; text-underline-offset: 4px; }
+/* Where its owner looks at it first: the picture is no more than the top of it, so that the words are in sight. */
+.dream-page.first .hung { aspect-ratio: auto; height: 279px; }
+@media (max-width: 759px) { .dream-page.first { --ground: #0d0b20; --g: 28px; zoom: .8; } .dream-page.first .in { padding-top: 4px; } .dream-page.first h1 { margin-top: 6px; font-size: 29px; } .dream-page.first .hung img { object-position: 74% 62%; } .dream-page.first .hung.own img { object-position: 50% 40%; } }
+@media screen and (min-width: 760px) { .dream-page.first .hung { height: 44vh; } .dream-page.first .in { padding: 20px 96px 64px clamp(28px, 4vw, 60px); } }
+/* On its own, in a wide window. Where its owner looks at it first it stands in half of one. */
+@media screen and (min-width: 760px) {
+  .dream-page.alone { min-height: 100vh; }
+  .dream-page.alone .hung { aspect-ratio: auto; height: min(58vh, 560px); }
+  .dream-page.alone .in { padding-top: 28px; }
+  .dream-page.alone h1 { font-size: 52px; line-height: 1.12; }
+  .dream-page.alone .see { font-size: 24px; }
+  .dream-page.alone .left .see { font-size: 34px; }
+}
+@media print {
+  .dream-page { --text: #1d1830; --dim: #575070; --glow: #1d1830; --cloth: #efecf6; --leaf: #e2efec; background: none; font-size: 11.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .dream-page .hung, .dream-page .hung.own { aspect-ratio: auto; height: 1.8in; border-radius: 14pt; -webkit-mask: none; mask: none; }
+  .dream-page .in { max-width: none; padding: 12pt 0 0; }
+  .dream-page h1 { font-size: 20pt; margin-top: 8pt; } .dream-page h2 { font-size: 13pt; margin-top: 18pt; break-after: avoid; }
+  .dream-page .from, .dream-page .sure, .dream-page .last, .dream-page .rests li { font-size: 10pt; }
+  .dream-page .see, .dream-page.alone .see { font-size: 11.5pt; margin-top: 4pt; } .dream-page .left .see { font-size: 14pt; }
+  .dream-page .dreamt, .dream-page .claim, .dream-page .dreamt + .claim { margin-top: 14pt; }
+  .dream-page .claim, .dream-page .left { break-inside: avoid; }
+  .dream-page .rests .said span { color: var(--dim); }
+  .dream-page .paper { margin-top: 24pt; padding: 0; background: none; -webkit-mask: none; mask: none; break-inside: avoid; }
+  .dream-page .last { margin-top: 18pt; } .dream-page .home { display: none; }
+}

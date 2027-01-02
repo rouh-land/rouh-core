@@ -30,6 +30,11 @@
     POST /api/dream-journal/therapist        who leads the talks: {"name", "portrait", "manner", "approach", "own"} or {"original"}
     GET  /api/dream-journal/therapist/notes  what earlier talks about open dreams left
     POST /api/dream-journal/therapist/forget {"uid"}: what one of them left is not used again
+    GET  /api/dream-journal/share?uid=       who can read its closing reading now (`rouh/dreamshare.py`) (*)
+    POST /api/dream-journal/share/look       {"uid", "with", "of"}: the page as it would go out, kept nowhere (*)
+    POST /api/dream-journal/share/give       {"uid", "what", "with", "of", "email" or "token"}: let a person in, make a link,
+                                             show them what is shown now, or stop one (*)
+    POST /api/dream-journal/share/paper      {"uid", "with", "of"}: the same page as a PDF, which a GET then hands over once (*)
     POST /api/dream-journal/hear             sound (16-bit, 16,000 a second) as words; neither is kept
     POST /api/dream-journal/settings         {"style", "model", "told"}
     POST /api/dream-journal/start            {"public_key", "proof_hash", "ways"}: give it a lock
@@ -76,6 +81,7 @@ from rouh import dream_journal as dj
 from rouh import dream_recovery as dr
 from rouh import dream_sessions
 from rouh import dream_stories as ds
+from rouh import dreamshare
 from rouh import private_memory as pm
 from rouh import private_moving, therapist as who_leads
 from rouh.dream_talk import NoAnswer
@@ -288,6 +294,31 @@ async def ask(request: HttpRequest):
 async def later(request: HttpRequest):
     b = body_of(request)
     return await _do(request, lambda me, proof: ds.later(me, proof, b.get("uid"), b.get("working")), wait=True)
+
+
+share = _get(lambda me, proof, q: dreamshare.state(me, proof, q.get("uid")))
+share_look = _post(lambda me, proof, b: dreamshare.look(me, proof, b.get("uid"), b.get("with"), b.get("of")))
+
+
+@only("POST")
+async def share_give(request: HttpRequest):
+    b = body_of(request)
+    return await _do(request, lambda me, proof: dreamshare.give(me, proof, b), wait=True)
+
+
+@only("GET", "POST")
+async def share_paper(request: HttpRequest):
+    """POST makes the PDF; GET hands it over, once, to the window around this page, which knows how each app saves a file."""
+    if request.method == "POST":
+        b = body_of(request)
+        return await _do(request, lambda me, proof: dreamshare.paper(me, proof, b), wait=True)
+
+    def run(me, proof):
+        got = dreamshare.fetch(me)
+        if got is None:
+            raise dj.Gone("Make the PDF again: it waits only a few minutes.")
+        return HttpResponse(got[0], content_type="application/pdf", headers={**NO_STORE, "Content-Disposition": f'attachment; filename="{got[1]}"', "X-Content-Type-Options": "nosniff"})
+    return await _do(request, run)
 
 
 @only("POST")

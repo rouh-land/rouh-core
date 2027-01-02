@@ -17802,6 +17802,8 @@ window.addEventListener('message', function (e) {
     $('dreamBody').setAttribute('aria-busy', 'false');
     if (!narrow()) f.focus();
   } else if (e.data.word === 'close') dreamClose();
+  // A reading as a PDF, just made (`rouh/dreamshare.py`): this window knows how each app saves a file.
+  else if (e.data.word === 'paper') window.RouhPaper.file('/api/dream-journal/share/paper', 'A dream reading.pdf');
   else if (/^at[0-3]$/.test(e.data.word)) dreamLevel(Number(e.data.word.slice(2)));
   else if (e.data.word === 'signin') location.href = '/login?next=/dream-journal';
 });

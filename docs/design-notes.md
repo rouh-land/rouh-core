@@ -2615,6 +2615,17 @@ Anything new that reads the whole of memory (a scan with no reader) leaves the k
 Anything new that could write a dream's words down (a log, a trace, a batch file) honours `llmlog.about(private=True)`.
 A chat reaches dreams only by `synapse_find` with `dreams: true`, and is given the nights, not the words: a chat keeps what is said in it, and the dream may be locked tomorrow.
 
+## Sharing what came out of a dream
+
+‹owner›, 2 January 2027: "The results page - should have a share button, to be able to share it like any other task - to a specific person or publicly. I should be able to export the content."
+`rouh/dreamshare.py` is the whole of it, on the sharing that tasks and pages use (`sharing.py`, `web/guests.py`, `pageplaces.py`): the page of one reading is shared as the address `_dream/<the dream>/reading`, for a person or by a public link, to look at and never to edit.
+What goes out is a copy made when it is shared (`dream_share`), because the dream itself may be sealed on the person's device and the journal is never open to a guest.
+The copy is built by one function from a short list of fields (`page_of`), so the talk, the notes, other dreams and earlier therapy are never in it; a point that rests on another dream, on a remembered line or on earlier therapy, and one they said does not fit, is left out, and the screen says how many.
+The dream, its picture, the quotes and the note for a therapist are on it only when pressed, and the preview is drawn from the very copy that would go out.
+It is readable outside the lock, so a locked dream is shared only while the journal is open; locking a shared dream ends every share of it, and the words on the screen say so; deleting it, or the journal, ends them too.
+When the last person and the link are gone, the copy is deleted (`tidy`), and a link made later is a new one.
+The public page is one file with no script, no link and no request, kept from search engines and from every cache; nothing of it is a workspace page, so memory and search never see it.
+
 ## Exploring a dream with a therapist
 
 ‹owner›, 1 January 2027: "You should have a plan from the beginning to ask me various stuff and you should cover those themes", and of the goal: "extract the most out of my subconscious and learn about myself things I don't know."

@@ -59,7 +59,7 @@
   //: page in front is, so that the phone's back gesture and Rouh's own arrow go one of them up. Never a word of anybody's.
   const SAYS = Object.freeze({
     ready: { type: 'rouh-dream', word: 'ready' }, close: { type: 'rouh-dream', word: 'close' }, signin: { type: 'rouh-dream', word: 'signin' },
-    at0: { type: 'rouh-dream', word: 'at0' }, at1: { type: 'rouh-dream', word: 'at1' }, at2: { type: 'rouh-dream', word: 'at2' }, at3: { type: 'rouh-dream', word: 'at3' },
+    at0: { type: 'rouh-dream', word: 'at0' }, at1: { type: 'rouh-dream', word: 'at1' }, at2: { type: 'rouh-dream', word: 'at2' }, at3: { type: 'rouh-dream', word: 'at3' }, paper: { type: 'rouh-dream', word: 'paper' },
     typing: { type: 'rouh-page-typing', on: true }, still: { type: 'rouh-page-typing', on: false },
     find: { type: 'rouh-page-key', key: 'k', meta: true },
     before: { type: 'rouh-page-key', key: 'ArrowLeft', alt: true }, after: { type: 'rouh-page-key', key: 'ArrowRight', alt: true }
@@ -106,6 +106,7 @@
     tick: 'M5 12.500l4.500 4.500L19 7.500',
     next: 'M9.500 5l6.500 7-6.500 7',
     words: 'M4 7.5h16v9H4zM7.5 12h.01M11 12h.01M14.5 12h.01',
+    share: 'M12 14.500V4M8 7.500l4-4 4 4M7 11H5v9.500h14V11h-2',
     paper: 'M6.5 3.5h8l3.5 3.5v13.500h-11.500zM9.500 11h5.500M9.500 14.500h5.500'
   };
   function icon(name) {
@@ -555,6 +556,7 @@
     if (v === 'stories') return S.finding ? list : null;
     if (v === 'edit' || v === 'explore' || v === 'consent') return dream;
     if (v === 'reading' || v === 'bringing') return ['The talk', 'explore', { uid: a.uid }];
+    if (v === 'share') return ['The reading', 'reading', { uid: a.uid }];
     if (v === 'earlier') return ['Your therapist', 'therapist', null];
     if (v === 'therapist') return a && a.uid ? ['The talk', 'explore', { uid: a.uid }] : set;
     if (v === 'look') return ['Edit', 'edit', { uid: a.uid }];
@@ -610,6 +612,7 @@
       to.push(button('quiet round', [icon('set')], () => go('settings'), { 'aria-label': 'Settings' }));
     }
     if (v === 'dream') to.push(...toTalk(S.dreams.get(S.arg.uid)));
+    if (v === 'reading') to.push(button('quiet', [icon('share'), 'Share'], () => go('share', { uid: S.arg.uid })));
     if (v === 'explore') to.push(h('span', { id: 'sky', class: 'sky-pill' }));
     $('topRight').replaceChildren(...to);
     tellLevel();
@@ -1100,7 +1103,7 @@ const ABOUT = [
     if (S.open) { PICS.clear(); Object.assign(d, { locked: true, sealed: got.sealed, rev: got.rev }); go('dream', { uid: d.uid }); }
     else { put(shutRow(d.uid, d.date, d.savedAt)); go('stories'); }
     if (!got.left_memory) S.state.leaving++;
-    toast((got.left_memory ? 'Out of Rouh’s memory. ' : 'Rouh is still taking it out of its memory. ') + (got.copies ? 'Older backups keep a readable copy for about ' + got.copies + '.' : 'Older backups may keep a readable copy.'), null, 9000);
+    toast((got.shared ? 'Locked, and not shared any more. ' : got.left_memory ? 'Out of Rouh’s memory. ' : 'Rouh is still taking it out of its memory. ') + (got.copies ? 'Older backups keep a readable copy for about ' + got.copies + '.' : 'Older backups may keep a readable copy.'), null, 9000);
     watch();
   }
   async function unlockIt(b, d) {
@@ -1745,6 +1748,113 @@ const ABOUT = [
       r.short && h('section', { class: 'concl' }, h('h2', { text: 'For your own therapist' }), h('p', { lang: langOf(r.short), text: r.short }), copy),
       older.length > 0 && h('details', { class: 'fold' }, h('summary', null, counted(older.length, 'earlier version', 'earlier versions'), icon('down')), older.map((o) => h('div', { class: 'older' }, h('p', { class: 'small', text: longDay(dayOf(new Date(o.at * 1000))) }), h('p', { class: 'see', text: o.head }), h('ul', null, o.claims.map((c) => h('li', { class: c.fits === false ? 'no' : null }, c.said))))))), foot];
   };
+
+  /* ---- Sharing a reading, and keeping it (`rouh/dreamshare.py`) ---- */
+
+  //: What may be put with the reading. Nothing of the dream goes out unless one of these is on.
+  const PIECES = [['dream', 'The dream'], ['picture', 'Its picture'], ['quotes', 'Your quotes'], ['short', 'In short']];
+
+  VIEWS.share = function (arg) {
+    const d = S.dreams.get(arg.uid), line = errorLine(), wrong = errorLine(), amiss = errorLine(), t = d && S.talks.get(d.uid);
+    if (!d) return VIEWS.stories();
+    if (!t) { readTalk(d).then(() => { if (S.view === 'share') draw(); }, (e) => { if (!lockFirst(d, e)) fail(line, wordsFor(e)); }); return [line]; }
+    const r = t.readings && t.readings[t.readings.length - 1];
+    if (!r) return VIEWS.dream({ uid: d.uid });
+    /** Who can read it, as Rouh last said; what is chosen; and the page as it would go out now. */
+    let now = null, chosen = [], page = null, turn = 0;
+    const has = { dream: !!d.words, picture: !!d.pic, quotes: r.claims.some((c) => c.rests.length), short: !!r.short };
+
+    // The page they get: the very markup, in a root of its own, with its own sheet.
+    const inside = h('div'), seen = inside.attachShadow({ mode: 'closed' }), frame = h('div', { class: 'window', role: 'group', 'aria-label': 'The page they get', 'aria-busy': 'true', tabindex: wideNow() ? 0 : null }, inside);
+    const all = button('second small-b draw', 'See all of it', () => { const on = gets.classList.toggle('all'); all.textContent = on ? 'Show less' : 'See all of it'; if (!on) gets.scrollIntoView({ block: 'start' }); });
+    const gets = h('section', { class: 'gets' }, h('div', { class: 'leaf' }, frame), all);
+    // The way back stands over it: what scrolls under that fades first.
+    frame.addEventListener('scroll', () => gets.classList.toggle('past', frame.scrollTop > 12), { passive: true });
+
+    /** A locked dream is read on this device alone: what is asked for goes along from here. */
+    async function sends(more) {
+      $('toast').hidden = true; // what was said of the last press is no longer so
+      const body = Object.assign({ uid: d.uid, with: chosen }, more);
+      if (d.locked) body.of = { reading: r, dream: { title: d.title, words: chosen.includes('dream') ? d.words : '' }, picture: chosen.includes('picture') && d.pic ? await bytesOf(d, 'big', d.pic) : '' };
+      return body;
+    }
+    /** @param {string} [at] what was just put with it: the page is shown there */
+    async function look(at) {
+      const mine = ++turn;
+      frame.setAttribute('aria-busy', 'true');
+      try {
+        const got = await ask('share/look', await sends());
+        if (mine !== turn || !frame.isConnected) return;
+        page = got;
+        const put1 = h('div', { class: 'dream-page first' });
+        // Markup of Rouh's own, every word in it escaped, and this page's policy lets no script in it run.
+        put1.innerHTML = got.html;
+        seen.replaceChildren(h('style', { nonce: sheet.nonce, text: got.css }), put1);
+        frame.setAttribute('aria-busy', 'false');
+        const part = at && at !== 'picture' && chosen.includes(at) && put1.querySelector({ dream: '.dreamt', quotes: '.rests', short: '.paper' }[at]);
+        if (!gets.classList.contains('all')) frame.scrollTop = part ? frame.scrollTop + part.getBoundingClientRect().top - frame.getBoundingClientRect().top - (wideNow() ? 100 : 84) : 0;
+        says();
+      } catch (e) { if (mine === turn) fail(line, wordsFor(e)); }
+    }
+
+    const head = h('h1', { role: 'status' }), not = h('p', { class: 'small', hidden: true });
+    const adds = h('div', { class: 'adds', role: 'group', 'aria-label': 'Put with it' }), late = h('section', { class: 'behind-now', hidden: true });
+    const mail = h('input', Object.assign({ class: 'field', id: 'to-mail', type: 'email', inputmode: 'email', placeholder: 'Their email', 'aria-label': 'Their email', on: { keydown: (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); share.click(); } } } }, QUIET));
+    const share = button('main', 'Share', async () => {
+      await work(share, 'Sharing', line, async () => {
+        const to = mail.value.trim();
+        if (!to) { mail.focus(); throw new Error('Whose email is it?'); }
+        await give({ what: 'person', email: to });
+        mail.value = '';
+        if (now.said) fail(line, now.said); else toast('Shared. An email is on its way to them.');
+      });
+      if (!line.hidden) line.scrollIntoView({ block: 'center' }); // under the field, never under the foot of the window
+    });
+    const how = h('p', { class: 'small', text: (d.locked ? 'This dream stays locked. ' : '') + (d.locked ? 'They get an email that opens a readable copy, outside the lock, until you stop it.' : 'They get an email that opens a readable copy, until you stop it or lock the dream.') });
+    const people = h('ul', { class: 'readers-now' }), person = h('div'), link = h('div');
+    const give = async (what) => { now = await ask('share/give', await sends(what)); says(); };
+    const stop = (btn, token) => work(btn, 'Stopping', token ? line : wrong, async () => { $('toast').hidden = true; now = await ask('share/give', Object.assign({ uid: d.uid, what: 'stop' }, token ? { token: token } : {})); says(); });
+
+    const names = { dream: 'the dream', picture: 'its picture', quotes: 'the quotes', short: 'the short version' };
+    /** What they have that is not shown here now, or the other way round. */
+    function behind() {
+      const list = (a, b) => a.filter((k) => !b.includes(k)).map((k) => names[k]).join(', ').replace(/, ([^,]*)$/, ' and $1'), yet = list(chosen, now.with), still = list(now.with, chosen);
+      return yet ? 'They do not see ' + yet + ' yet' + (still ? ', and still see ' + still : '') + '.' : still ? 'They still see ' + still + '.' : 'They still see this reading as it was before it changed.';
+    }
+    function says() {
+      if (!now) return;
+      const n = now.people.length;
+      if (page) { not.hidden = false; not.textContent = 'Not on it: the full talk, other dreams' + (page.left ? ', earlier therapy, and ' : ' and earlier therapy') + page.left + '.'; }
+      head.textContent = !now.link && !n ? 'Not shared yet' : !n ? 'Anyone with the link can read this' : 'Shared with ' + counted(n, 'person', 'people') + (now.link ? ' and by a link' : '');
+      adds.replaceChildren(...PIECES.filter(([k]) => has[k]).map(([k, words]) => { const on = chosen.includes(k); return button('add-it', [icon(on ? 'tick' : 'plus'), words], () => { chosen = PIECES.map((p) => p[0]).filter((p) => (p === k ? !on : chosen.includes(p))); says(); const b = adds.querySelector('[data-piece="' + k + '"]'); if (b) b.focus({ preventScroll: true }); look(k); }, { 'aria-pressed': String(on), 'data-piece': k }); }));
+      // What they have is the copy made when it was shared: it changes only when its owner says so.
+      late.hidden = !(now.mark && page && page.mark !== now.mark);
+      const again = button('main', 'Show them this', () => work(again, 'Changing', line, async () => { await give({ what: 'again' }); toast('They see this one now.'); }));
+      late.replaceChildren(h('p', { text: behind() }), again);
+      share.className = late.hidden ? 'main' : 'second';
+      person.replaceChildren(now.why ? h('p', { class: 'small', text: now.why }) : h('div', { class: 'mail' }, mail, share), line, people);
+      people.replaceChildren(...now.people.map((p) => { const b = button('second small-b', 'Stop', () => stop(b, p.token), { 'aria-label': 'Stop sharing with ' + p.email }); return h('li', null, h('div', null, h('b', { text: p.email }), h('span', { class: 'small', text: p.opened ? 'Opened ' + shortDay(new Date(p.opened * 1000)) : 'Not opened yet' })), b); }));
+      people.hidden = !n; how.hidden = !!n; // said before the first time; after it, Stop says it
+      const at = now.link && (now.link.startsWith('/') ? location.origin + now.link : now.link);
+      const make = button('second', 'Make a link', () => work(make, 'Making it', wrong, () => give({ what: 'link' }).then(() => link.scrollIntoView({ block: 'center' })))), off = button('second', 'Turn off', () => stop(off, ''));
+      link.replaceChildren(...(at ? [h('p', { class: 'the-link', text: at }), h('div', { class: 'acts' }, button('second', 'Copy link', () => copyOut(at, 'the link')), off)] : [h('p', { class: 'small', text: 'It opens the same page, until you turn it off.' }), h('div', { class: 'acts' }, make)]));
+    }
+    /** @param {string} [what] */
+    const copyOut = (words, what) => navigator.clipboard.writeText(words).then(() => toast('Copied.'), () => toast('This browser did not let it be copied. Select ' + (what || 'the words') + ' instead.'));
+    const paper = button('second', 'Save as PDF', () => work(paper, 'Making it', amiss, async () => { await ask('share/paper', await sends()); tell('paper'); }));
+    const copy = button('second', 'Copy the words', () => { if (page) copyOut(page.text); });
+
+    ask('share?uid=' + d.uid).then((got) => { now = got; chosen = got.with; says(); return look(); }).catch((e) => { if (!lockFirst(d, e)) fail(line, wordsFor(e)); });
+    return [h('div', { class: 'gives' }, gets, h('div', { class: 'wrap to-whom' },
+      h('section', { class: 'on-it' }, adds, not, late),
+      h('section', { class: 'who-now' }, head, person,
+        how,
+        t.private && h('p', { class: 'small', text: 'This reading was written with earlier therapy in mind, so read it through first.' })),
+      h('section', { class: 'whom' }, h('h2', { text: 'Anyone with a link' }), link, wrong),
+      h('section', { class: 'whom' }, h('h2', { text: 'For yourself' }), h('div', { class: 'acts' }, paper, copy), amiss)))];
+  };
+  const shortDay = (at) => at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  const wideNow = () => matchMedia('(min-width: 760px)').matches;
 
   /* ---- Your therapist: who it is ---- */
 

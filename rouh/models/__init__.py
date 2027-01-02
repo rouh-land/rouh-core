@@ -66,7 +66,7 @@ from .notion_import import NotionFix, NotionImport, NotionItem, NotionLook, Noti
 from .offline import OfflineAction
 from .thoughts import Thought
 from .boxes import Box, BoxHandover
-from .dream_journal import Dream, DreamJournal, DreamPart, DreamPicture, DreamWay
+from .dream_journal import Dream, DreamJournal, DreamPart, DreamPicture, DreamShare, DreamWay
 from .private_memory import PrivateItem, PrivateMark, PrivateSection
 from .therapist import Therapist
 from .silos import Silo, SiloRule
