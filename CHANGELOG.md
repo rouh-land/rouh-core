@@ -6,6 +6,73 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.56.0 - 2 January 2027
+
+Commit `968b4d40887c`. Changes an installation's settings.
+
+- Content: an item opens on its page, every page is one kind, and it is typed on where it stands
+- Travel: a trip shared with somebody is in their own Travel, without its link
+- Self-check: a letter's answer names the address it came from
+- Invitations by email come from noreply@rouh.land on every Rouh, never from whatever mail is set up
+
+## Rouh 1.55.2 - 2 January 2027
+
+Commit `760249ec048d`.
+
+- Travel: one thing in several groups, and a trip's list back to the master list
+
+## Rouh 1.55.1 - 2 January 2027
+
+Commit `95663f3aeb37`.
+
+- A job that was stopped says so, everywhere, and is never done or green
+
+## Rouh 1.55.0 - 2 January 2027
+
+Commit `d4867483e7ca`. Changes the database: a Rouh saves a copy of it first.
+
+- Midnight: every Rouh's look, the first set-up included, and the Travel check follows Travel
+- Run card: a stopped run's reason has room for what to do next
+- Run card: a stopped run with no stage known draws none, and says what to do next
+- Chats: a run's card at every message that gave it work, old chats too
+- Travel: a clarification under a thing, and its picture painted anew
+- Urgent track: the end of a repair's tests starts its next step by itself
+- Midnight: the drawn night back in dark tones, and one yellow main button on a screen
+- Content, item and subitem: the names on the screen, and a status that is optional
+- Screen: a page on the canvas is drawn to the foot of the glass after the keyboard has gone
+- Releases: an ordinary release waits while a repair is on its way
+- Midnight: the menu's Chats button in yellow, behind a switch that is off
+- Travel: the line that lets the others see one's list names the to-dos too
+- And 2 smaller changes
+
+## Rouh 1.54.3 - 2 January 2027
+
+Commit `0ec44e4102f9`.
+
+- Updates: a release is fitted as it ends, and no one change holds it back
+
+## Rouh 1.54.2 - 2 January 2027
+
+Commit `53c6afa0a587`.
+
+- Screen checks: a card still fading in is not called too faint
+- Midnight: a darker night, the foot of the screen as dark as its top
+
+## Rouh 1.54.1 - 2 January 2027
+
+Commit `bdd96b35a977`.
+
+- Import from Notion: a section of one kind says which, and its line of kinds stays short
+
+## Rouh 1.54.0 - 2 January 2027
+
+Commit `bc3dc98fa431`. Changes the database: a Rouh saves a copy of it first.
+
+- Import from Notion: a section with a locked page inside it says why again
+- Import from Notion: its owner's own tree with what each page becomes on it, and the same decisions listed Rouh's way
+- Design: ease of use weighs as much as looks, each with its own mark
+- Changelog: Rouh 1.53.1 [skip ci]
+
 ## Rouh 1.53.1 - 2 January 2027
 
 Commit `6e24798f5bd9`.
