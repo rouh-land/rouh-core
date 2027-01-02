@@ -61,6 +61,7 @@ PURPOSES = {
     "dream_person": "Who you are, for your therapist",
     "dream_reading": "Bringing a talk about a dream together",
     "notion_read": "Import from Notion",
+    "notion_map": "Finding out what a Notion is",
     "chat_title": "Chat titles",
     "reminder_title": "Reminder titles",
     "picture": "Pictures",

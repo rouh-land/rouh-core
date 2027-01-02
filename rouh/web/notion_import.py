@@ -25,6 +25,19 @@
     POST /api/notion-import/start     {"uid", "parts"}: do what was looked over (`rouh/notion_doing.py`)
     POST /api/notion-import/undo      {"uid", "run"}: take away what one of those made
     POST /api/notion-import/again     {"uid", "run"}: go on with one that stopped
+    GET  /api/notion-import/mine?uid=       what it was taken to be, thing by thing (`rouh/notion_read.py`), where that is on
+    GET  /api/notion-import/thing?uid=&id=      one of them: why, what it would become, and its first pages
+    GET  /api/notion-import/inside?uid=&id=&under=&after=     more pages of it, or of what is inside one page
+    GET  /api/notion-import/leaf?uid=&n=    one open page to be read, and what it is part of
+    GET  /api/notion-import/five?uid=       five pages by chance
+    GET  /api/notion-import/find?uid=&q=    pages by a part of their name
+    POST /api/notion-import/understand {"uid", "id"}: read it all, or look inside one thing again
+    POST /api/notion-import/is        {"uid", "id", "kind"}: what a thing is, or yes to it
+    POST /api/notion-import/yes       {"uid", "ids"}: yes to several
+    POST /api/notion-import/shut      {"uid", "id", "on"}: whether the plan locks it, which locks nothing
+    POST /api/notion-import/apart     {"uid", "ns", "kind"}: some pages are something else
+    POST /api/notion-import/whole     {"uid", "n", "kind"}: all that is in one page is one thing
+    POST /api/notion-import/unfix     {"uid", "fix"}: the last of these taken back
     POST /api/notion-import/lock      {"uid", "n"}
     POST /api/notion-import/free      {"uid", "keys"}: out of the lock *
     POST /api/notion-import/delete    {"uid"}: all of an upload, for good
@@ -46,13 +59,14 @@ from rouh import notion_doing as doing
 from rouh import notion_import as ni
 from rouh import notion_look
 from rouh import notion_plan as np
+from rouh import notion_read as nr
 
 from .common import only
 from .dream_journal import _do, _get, _post
 
 
 def policy(nonce: str, here: str) -> str:
-    """What the page may do: its own two scripts, and these two sets of addresses."""
+    """What the page may do: its own three scripts, and these two sets of addresses."""
     return "; ".join((
         "default-src 'none'", f"script-src 'nonce-{nonce}'", f"style-src 'nonce-{nonce}'",
         f"connect-src {here}/api/notion-import/ {here}/api/dream-journal/", "img-src 'self' data:", "font-src 'self'", "form-action 'none'",
@@ -88,7 +102,20 @@ def _picture(raw: bytes, kind: str) -> HttpResponse:
         "Content-Security-Policy": "default-src 'none'; sandbox", "Cross-Origin-Resource-Policy": "same-origin"})
 
 
-state = _get(lambda me, proof, q: np.first(me) if q.get("first") == "1" else ni.state(me))
+state = _get(lambda me, proof, q: (nr.first(me) if nr.on(me) else np.first(me)) if q.get("first") == "1" else {**ni.state(me), "understands": nr.on(me)})
+mine = _get(lambda me, proof, q: nr.mine(me, q.get("uid")))
+thing = _get(lambda me, proof, q: nr.thing(me, q.get("uid"), _n(q, "id")))
+inside = _get(lambda me, proof, q: nr.inside(me, q.get("uid"), _n(q, "id"), _n(q, "under"), _n(q, "after")))
+leaf = _get(lambda me, proof, q: nr.leaf(me, q.get("uid"), _n(q, "n")))
+five = _get(lambda me, proof, q: nr.five(me, q.get("uid")))
+find = _get(lambda me, proof, q: nr.find(me, q.get("uid"), q.get("q", "")))
+understand = _post(lambda me, proof, b: nr.understand(me, b.get("uid"), max(0, _int(b, "id"))))
+is_ = _post(lambda me, proof, b: nr.is_(me, b.get("uid"), _int(b, "id"), b.get("kind")))
+yes = _post(lambda me, proof, b: nr.yes(me, b.get("uid"), b.get("ids")))
+shut = _post(lambda me, proof, b: nr.shut(me, b.get("uid"), _int(b, "id"), b.get("on")))
+apart = _post(lambda me, proof, b: nr.apart(me, b.get("uid"), b.get("ns"), b.get("kind")))
+whole = _post(lambda me, proof, b: nr.whole(me, b.get("uid"), _int(b, "n"), b.get("kind")))
+unfix = _post(lambda me, proof, b: nr.unfix(me, b.get("uid"), _int(b, "fix")))
 plan = _get(lambda me, proof, q: np.plan(me, q.get("uid")))
 pages = _get(lambda me, proof, q: np.pages(me, q.get("uid"), q.get("topic", ""), _n(q, "under"), _n(q, "after"), q.get("taken", "")))
 read = _get(lambda me, proof, q: np.read(me, q.get("uid"), _n(q, "n")))

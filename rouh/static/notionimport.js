@@ -77,7 +77,9 @@
   const P = h('div', { class: 'page' }, M, TOAST);
   ROOT.append(P);
   let toastGone = 0;
-  function toast(words, undo) {
+  /** `low`: above what stands at the foot, where the top is somebody else's. */
+  function toast(words, undo, low) {
+    TOAST.classList.toggle('low', !!low);
     TOAST.replaceChildren(h('span', { text: words }), undo ? button('', 'Undo', () => { TOAST.hidden = true; undo(); }) : '');
     TOAST.hidden = false;
     clearTimeout(toastGone);
@@ -256,7 +258,7 @@
     if (!S.state) return;
     const imp = S.state.imports.length ? current() : null;
     if (imp) S.uid = imp.uid;
-    const view = S.asking || !imp ? empty() : S.deleting === imp.uid ? deleting(imp) : imp.state === 'ready' ? here(imp) : imp.state === 'failed' ? failed(imp) : going(imp);
+    const view = S.asking || !imp ? empty() : S.deleting === imp.uid ? deleting(imp) : imp.state === 'ready' ? (READ && S.state.understands ? READ.here(imp.uid, given(imp)) : here(imp)) : imp.state === 'failed' ? failed(imp) : going(imp);
     const typing = /** @type {HTMLElement | null} */ (ROOT.activeElement);
     M.replaceChildren(...[].concat(view).filter(Boolean));
     if (S.pin && typing && S.pin.contains(typing) && M.contains(typing)) typing.focus();   // the upload got on while the PIN was typed
@@ -361,6 +363,27 @@
     const line = errorLine(), go = button('main ends', 'Delete it all', () => work(go, 'Deleting', line, () => gone(imp).then(() => toast('The upload is deleted.'))));
     return [scene('van', null, h('h1', { tabindex: '-1', text: 'Delete this upload?' }), h('p', { class: 'lede', text: imp.name + ', every page and file out of it, the locked ones too, and your choices. It cannot be brought back. What you have put into Rouh stays there, without its Undo here, and Rouh still knows those pages if you upload them again. Your Notion and the file on your computer stay as they are.' })), line,
       h('div', { class: 'acts' }, go, button('second', 'Keep it', () => { S.deleting = ''; draw(); }))];
+  }
+
+  /* ---- here: what it all is (`notionread.js`), where this Rouh has that ---- */
+
+  /** The newest upload's came with the first answer, and is used once. */
+  function given(imp) { const g = S.state.imports[0] === imp ? S.state.mine : null; S.state.mine = null; return g; }
+  const READ = window.RouhNotionRead && window.RouhNotionRead({
+    h: h, button: button, icon: icon, many: many, num: (n) => Number(n).toLocaleString('en-GB'), put: put, get: get, say: say, work: work, toast: toast, svg: (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag), hush: () => { TOAST.hidden = true; }, errorLine: errorLine, fold: fold,
+    scene: (...all) => scene(...all), sheetOf: (rows) => sheetOf(rows), marked: (text, go) => marked(text, current(), go), dots: () => dots(current()), which: () => which(),
+    check: () => { const imp = current(); return check(imp, imp.counts.faults + imp.counts.parts_gone); }, lockedPart: lockedPart
+  });
+  /** What is behind the PIN, in a place of its own: its list, and a page of it. Nothing comes out of the lock from here. */
+  function lockedPart(back) {
+    const imp = current(), box = h('div', { class: 'desk' });
+    S.desk = box; S.trail = []; S.group = 'locked'; S.page = null; S.what = ''; S.over = null; S.plan = { groups: [], locked: imp.locked, can: {} };
+    S.show = () => {
+      if (S.page) { box.replaceChildren(onePage(imp, S.show)); return; }
+      box.replaceChildren(h('div', { class: 'group' }, h('header', { class: 'lid g-locked' }, art('locked'), h('div', null, back, h('h1', { tabindex: '-1', text: 'Behind your PIN' }), h('p', { class: 'lede', text: 'Locked when the file came, because their names speak of therapy, health, relationships, diaries or passwords. I have not read them.' }))), lockedList(imp, S.show)));
+    };
+    S.show();
+    return [box];
   }
 
   /* ---- here: the plan ---- */
@@ -701,7 +724,7 @@
       at.called = p.title; at.p = p;
       const line = errorLine(), acts = h('div', { class: 'acts' });
       const lockIt = (e) => work(e.currentTarget, 'Locking', line, async () => { await say('lock', { uid: imp.uid, n: p.n }); aged(); await planRead(imp.uid); out(); toast('Locked' + (p.pages ? ', with all inside it' : '') + '.'); });
-      if (at.locked) {
+      if (at.locked && S.state.understands) { /* this round plans, and what is locked stays so */ } else if (at.locked) {
         const b = button('second', 'Take it out of the lock', () => b.replaceWith(h('div', { class: 'sure' }, h('p', { text: 'It and everything inside it come out of the lock. Anybody at a screen where you are signed in can then read them here. Still no AI does, until you press for it.' }), h('div', { class: 'acts' }, sure(), button('second', 'Leave it locked', show)))));
         acts.append(b);
       } else {

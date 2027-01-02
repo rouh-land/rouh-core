@@ -704,6 +704,20 @@
         ]
       }
     },
+    "notion_map": {
+      "tier": "smart",
+      "why": "It says what each part of a whole Notion is from its shape and a few lines: on 8 made-up Notions it had not met, Sonnet 5.5 kept 104 of 108 parts whole where Haiku 5.5 kept 93, in a fifth of the words (2 January 2027).",
+      "order": {
+        "cheaper": [
+          "claude-sonnet-5-5",
+          "anthropic"
+        ],
+        "smart": [
+          "claude-sonnet-5-5",
+          "anthropic"
+        ]
+      }
+    },
     "notion_read": {
       "tier": "cheaper",
       "why": "It says in a line what a page is about and which of a few ways fits it: a short look at many pages, which the small model does well and a plan hardly notices. Haiku 5.5 first: on 14 made-up pages it was as good as 4.5 and answered in 7 seconds where that took 40 (1 January 2027).",

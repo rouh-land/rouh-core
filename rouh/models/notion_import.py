@@ -74,6 +74,11 @@ class NotionItem(models.Model):
     ident = models.TextField(blank=True, default="", db_default="")
     #: The `NotionTaken` that says it went into Rouh from an earlier upload; below zero where it was changed in Notion since.
     past = models.BigIntegerField(default=0, db_default=0)
+    #: The thing it is part of (`NotionThing`), 0 for what only holds others; the page it stands in where the export had it
+    #: apart from that (-1: where `up` says, -2: not shown); and why it alone would be locked, or "".
+    thing = models.BigIntegerField(default=0, db_default=0)
+    into = models.IntegerField(default=-1, db_default=-1)
+    alone = models.TextField(blank=True, default="", db_default="")
     size = models.BigIntegerField(default=0)
     #: What was wrong with it: damaged, password, unknown, part, words, empty, missing, or "".
     problem = models.TextField(blank=True, default="")
@@ -159,3 +164,67 @@ class NotionTaken(models.Model):
         indexes = [models.Index(fields=["org_id", "user_id", "mark"], name="notion_taken_mark"),
                    models.Index(fields=["org_id", "user_id", "ident"], name="notion_taken_ident"),
                    models.Index(fields=["run"], name="notion_taken_run")]
+
+
+class NotionRead(models.Model):
+    """One reading of a whole upload, or of one thing in it again, by which Rouh finds out what it is (`notion_read.py`)."""
+
+    id = models.BigAutoField(primary_key=True)
+    made_from = models.ForeignKey(NotionImport, on_delete=models.CASCADE, related_name="reads")
+    #: The thing that is looked into again, or 0 for all of it.
+    under = models.BigIntegerField(default=0)
+    #: waiting, doing, done or failed; and which of its steps it is at (`notion_method.Reading`).
+    state = models.TextField(default="waiting")
+    step = models.TextField(blank=True, default="")
+    done = models.IntegerField(default=0)
+    total = models.IntegerField(default=0)
+    error = models.TextField(blank=True, default="")
+    claim = models.TextField(blank=True, default="")
+    beat = models.FloatField(default=0)
+    made_at = models.FloatField()
+    #: How much was asked and read, and nothing of what.
+    counts = models.JSONField(default=dict)
+
+    class Meta:
+        db_table = "notion_read"
+        indexes = [models.Index(fields=["made_from", "-id"], name="notion_read_of")]
+
+
+class NotionThing(models.Model):
+    """What somebody would point at in their Notion and call one thing: a journal, a project, a list (`notion_kinds.py`).
+    Its pages are the items whose `thing` it is."""
+
+    id = models.BigAutoField(primary_key=True)
+    made_from = models.ForeignKey(NotionImport, on_delete=models.CASCADE, related_name="things")
+    #: The page it is called by, and how many pages are in it: none left, and it is not shown any more.
+    n = models.IntegerField()
+    pages = models.IntegerField(default=1)
+    #: What it is, what it was taken for before its owner changed that, and how sure that was, out of 100.
+    kind = models.TextField()
+    first = models.TextField()
+    sure = models.IntegerField(default=0)
+    #: Whether the plan would lock it. Nothing is locked by this.
+    lock = models.BooleanField(default=False)
+    #: How it was found: map, loose, part, found inside, not said, single; own or apart where its owner made it.
+    how = models.TextField(default="map")
+    #: Whether its owner said yes to it, or what it is.
+    told = models.BooleanField(default=False)
+    #: Why, what shows it, and what to ask, sealed with the upload's key.
+    said = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "notion_thing"
+        indexes = [models.Index(fields=["made_from", "n"], name="notion_thing_of")]
+
+
+class NotionFix(models.Model):
+    """One correction of its owner's, by what was before it: numbers alone, for its Undo."""
+
+    id = models.BigAutoField(primary_key=True)
+    made_from = models.ForeignKey(NotionImport, on_delete=models.CASCADE, related_name="fixes")
+    before = models.JSONField(default=dict)
+    made_at = models.FloatField()
+
+    class Meta:
+        db_table = "notion_fix"
+        indexes = [models.Index(fields=["made_from", "-id"], name="notion_fix_of")]

@@ -394,11 +394,12 @@ def after_start(loop) -> None:
     def look_back() -> None:
         from django.db import close_old_connections
 
-        from . import notion_look
+        from . import notion_look, notion_read
         from .models import NotionRun
 
         try:
             notion_look.after_start()
+            notion_read.after_start()
             for imp in {r.made_from_id: r.made_from for r in NotionRun.objects.filter(state__in=ACTIVE).select_related("made_from")[:200]}.values():
                 wake(imp, imp)
         except Exception as exc:  # noqa: BLE001 - the page starts it too, when it is opened

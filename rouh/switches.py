@@ -203,7 +203,10 @@ CREATOR_OWN = {"orb_cornfield": "The open orb's music as Cornfield Chase, Hans Z
                # happy with it. Then this line goes, and every Rouh has it.
                "active_clear": "Active in its clearer look: a bar for every job under its picture, and room for the name",
                # The owner, 1 January 2027 (task 259): theirs first, other people's once they have used it.
-               "midnight_look": "Rouh at midnight: the midnight blue look on every general screen (off is the black one)"}
+               "midnight_look": "Rouh at midnight: the midnight blue look on every general screen (off is the black one)",
+               # The owner, 2 January 2027: the method has met few real Notions and still misses private pages, so it is theirs
+               # until they say otherwise. Then this line goes, and every Rouh has it (`rouh/notion_read.py`).
+               "notion_understands": "Import from Notion finds out what your Notion is, thing by thing, for you to check"}
 
 _trial_names: set[str] = set()
 _owner_only: dict[str, str] = {}

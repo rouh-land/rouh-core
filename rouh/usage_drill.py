@@ -195,6 +195,7 @@ USES = {
     "dream_person": "Who you are, for your therapist",
     "dream_reading": "Bringing a talk about a dream together",
     "notion_read": "Reading pages from Notion, when you press for it",
+    "notion_map": "Finding out what your Notion is",
     "job_request": "Jobs asking Rouh for things",
     "his_word": "Checking whether you already asked",
     "case_ask": "Questions about a mail case",

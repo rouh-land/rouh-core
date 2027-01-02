@@ -1,0 +1,12 @@
+# Critic rounds
+
+**Round 1: 6 blockers, looks 7.5 beside the dream journal's 8.5.** Yes was below the fold; no Undo after Yes while checking; the strip counted pages where the headline counts things; counts that disagreed; the state without a Claude sign-in was not drawn; one long list of like rows below a good first screen.
+Changed: the answer stands at the foot of every thing; the small ones are said yes to together; each Yes has its Undo and goes back to where it was; the strip counts things; the overview is a painted box for each part of his Notion (or for each kind) with what is most in it written on; two switches became one; the three likeliest kinds come first; reading shows its six steps.
+
+**Round 2: 5 blockers, looks 8 beside 8.5.** The picker for ticked pages opened out of sight; a label cut off when nearly done; three counts of what is doubtful and two of what would be locked; two journeys a click too long; narrowly below the journal as a picture.
+Changed: the picker opens where the ticked pages are counted; one count of things everywhere, single pages among them, and one word, "to look at" and "to lock"; each box names its three largest things, and each of them opens; each part has a painting of its own; the strip's numbers open what they count; the questions are a press away at the foot; no answer is offered twice.
+
+**Round 3: 1 blocker, looks 8 beside 9.** Inside, the page was stock boxes over white forms; a padlock on what is not locked; a box that changed its picture when opened; a yes to what had not been seen.
+Changed: **each thing is drawn from its own pages**, slips of paper on the floor of the scene, as tall as the page is long, the ones read in yellow, and each opens; the open chest takes the place of the locked one; a box keeps its picture; a yes holds only for what is on the page; the home list begins with what can be done. Shown to the same critic again: 8.5 beside 9, for pictures cut off and slips too thin on a phone. Both mended, shown a last time: **no blocker, 9 beside 9, "ship"**.
+
+**What could go (once): 20 found, 13 taken away.** Kept, with why: "It is not locked now" on a thing (its owner asked for just that), the dot on the tags (the hole of a luggage label, part of the look he likes), "Is it right?" at the foot, "Your answer holds for all its pages" (one answer for the whole is a journey), the line under a question and the one of where a page was (the reasons are what is checked), "How" as a label.

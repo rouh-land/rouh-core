@@ -1,6 +1,6 @@
 {% load rouh_assets %}<!doctype html>
 {% comment %}Import from Notion (`rouh/notion_import.py`): a document of its own, in a frame on Rouh's page, so that nothing
-   which reads, counts or sends what is on the screen runs beside the titles of a life. Its two scripts and its style
+   which reads, counts or sends what is on the screen runs beside the titles of a life. Its three scripts and its style
    sheet are all it may load (`rouh/web/notion_import.py`, `policy`): never add another script here.{% endcomment %}
 <html lang="en">
 <head>
@@ -16,6 +16,7 @@
 <div id="notion"></div>
 <noscript><p>This page needs JavaScript: the locked pages are opened by its own script, on your device.</p></noscript>
 <script nonce="{{ nonce }}" src="{% asset "dreamcrypt.js" %}"></script>
+<script nonce="{{ nonce }}" src="{% asset "notionread.js" %}"></script>
 <script nonce="{{ nonce }}" src="{% asset "notionimport.js" %}"></script>
 </body>
 </html>

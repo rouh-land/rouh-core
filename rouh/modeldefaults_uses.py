@@ -252,6 +252,13 @@ USES: tuple[Use, ...] = (
         needs="You are told who reads your pages, so only Claude may, on your own Claude plan.",
         only=ANTHROPIC, needs_key=False, subscription=True, claude_code_on_plan=True, plan_only=True, private=True,
         purposes=("notion_read",)),
+    # ‹owner›, 2 January 2027: what a whole Notion is, thing by thing (`rouh/notion_read.py`, `notion_method.py`).
+    Use("notion_map", "Pages", "Import from Notion: finding out what it is",
+        "Sees the names, columns and counts of a whole Notion, and some lines from a few pages of each part, and says what each part is, for you to check. "
+        "It has no tools, never sees a locked page, and nothing it reads or answers is written down outside the import.",
+        needs="You are told who reads your pages, so only Claude may, on your own Claude plan.",
+        only=ANTHROPIC, needs_key=False, subscription=True, claude_code_on_plan=True, plan_only=True, private=True,
+        purposes=("notion_map",)),
     # Petar, 17 November 2026: a picture dropped into the chat put on a contact, cut square round the face
     # (`rouh/contact_picture.py`).
     Use("contact_picture", "Chats", "Contact pictures",

@@ -22,9 +22,9 @@ def notion_page_talks_only_to_itself() -> None:
                    "font-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
            f"the page of an import may do more than its lock allows: {said}")
     template = (STATIC.parent / "templates/rouh/notion_import.html").read_text()
-    expect(len(re.findall(r"<script[^>]*>", template)) == 2
-           and re.findall(r'<script nonce="{{ nonce }}" src="{% asset "([^"]+)" %}"', template) == ["dreamcrypt.js", "notionimport.js"],
-           "the page of an import runs something besides its own two scripts")
+    expect(len(re.findall(r"<script[^>]*>", template)) == 3
+           and re.findall(r'<script nonce="{{ nonce }}" src="{% asset "([^"]+)" %}"', template) == ["dreamcrypt.js", "notionread.js", "notionimport.js"],
+           "the page of an import runs something besides its own three scripts")
     expect("{% include" not in template and "{% extends" not in template and "|safe" not in template,
            "the page of an import takes in another template or unescaped markup")
     page = (STATIC / "notionimport.js").read_text()
@@ -32,6 +32,10 @@ def notion_page_talks_only_to_itself() -> None:
     for way in ("sendBeacon", "XMLHttpRequest", "WebSocket", "EventSource", "BroadcastChannel", "localStorage", "sessionStorage",
                 "indexedDB", "document.title", "history.", "console.", "import(", "innerHTML", "insertAdjacentHTML", "document.body"):
         expect(way not in page, f"the page of an import uses {way}, by which a title could leave it")
+    read = (STATIC / "notionread.js").read_text()
+    for way in ("fetch(", "postMessage", "sendBeacon", "XMLHttpRequest", "WebSocket", "EventSource", "BroadcastChannel", "localStorage", "sessionStorage", "indexedDB", "document.",
+                "location", "history.", "console.", "import(", "innerHTML", "insertAdjacentHTML", "attachShadow"):
+        expect(way not in read, f"what shows a Notion thing by thing uses {way}, by which a title could leave it")
     says = re.search(r"const SAYS = Object\.freeze\(\{\n(.*?)\n  \}\);", page, re.S)
     expect(page.count("postMessage") == 1 and "const tell = (which) => { window.parent.postMessage(SAYS[which], location.origin); };" in page
            and says and re.fullmatch(r"(?:\s*\w+: \{(?: \w+: (?:'[\w-]+'|true|false),?)+ \},?)+", says.group(1)),
@@ -178,6 +182,84 @@ def _claude_reads_only_what_was_pressed(me, other, uid: str, np) -> None:
     NotionImport.objects.filter(uid=uid).update(plan={})
 
 
+def _taken_for_what_it_is(me, other, uid: str) -> None:
+    """A whole Notion is read on the plan alone and without what is locked; what was made of it is kept sealed; a correction
+    holds for a whole thing and can be undone; and nothing is locked or brought in by any of it."""
+    import time
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from rouh import codex_plan, modeldefaults, switches
+    from rouh import notion_doing as doing
+    from rouh import notion_read as nr
+    from rouh.models import NotionFix, NotionImport, NotionItem, NotionRead, NotionRun, NotionThing
+
+    use = modeldefaults.BY_ID[nr.USE]
+    expect(use.private and use.plan_only and use.claude_code_on_plan and not codex_plan.allowed(use.id, "check-org"),
+           "a whole Notion may be read by a model that writes it down, or that is paid for by use")
+    expect(nr.SWITCH in switches.owner_only(), "a Notion is read thing by thing on every Rouh, before its owner said so")
+    with mock.patch.object(switches, "on_for", return_value=False):
+        for ask in (lambda: nr.mine(me, uid), lambda: nr.understand(me, uid), lambda: nr.leaf(me, uid, 0)):
+            try:
+                ask()
+            except LookupError:
+                continue
+            expect(False, "a Notion is read thing by thing where that is not on")
+    asked: list[str] = []
+
+    async def answer(_who, system, question):
+        asked.append(question)
+        ns = re.findall(r"^\[(\d+)L?\]", question, re.M)
+        return "\n".join('{"n": %s, "is": "recipes", "private": false, "sure": 91, "why": "quartz broth", "also": "notes"}' % n for n in ns) or '{"n": 0}'
+
+    with (mock.patch.object(nr, "on", return_value=True), mock.patch.object(nr, "may", return_value="yes"), mock.patch.object(nr, "_asked", answer),
+          mock.patch.object(doing.hooks, "loop", new=_loop())):
+        nr.understand(me, uid)
+        end = time.time() + 30
+        while time.time() < end and NotionRead.objects.get(made_from__uid=uid).state in nr.ACTIVE:
+            time.sleep(.05)
+        row = NotionRead.objects.get(made_from__uid=uid)
+        expect(row.state == "done", f"a small Notion was not read to its end: {row.state} {row.error}")
+        said = " ".join(asked)
+        expect("basalt" in said and "obsidian" not in said and "Therapy" not in said, "a locked page, or its name, was in what Claude was asked of a whole Notion")
+        got = nr.mine(me, uid)
+        expect([(t["title"], t["kind"], t["sure"], t["pages"]) for t in got["things"]] == [("Recipes", "recipes", 3, 1)] and got["locked"] == 1, f"a small Notion was taken for something else: {got['things']}")
+        one = got["things"][0]
+        expect(nr.thing(me, uid, one["id"])["why"] == "quartz broth" and "basalt" in nr.leaf(me, uid, one["n"])["text"], "a thing does not say why it is one, or its page cannot be read")
+        kept = repr(list(NotionThing.objects.filter(made_from__uid=uid).values())) + repr(list(NotionRead.objects.filter(made_from__uid=uid).values()))
+        expect("quartz" not in kept and "Recipes" not in kept, "what Claude said of a Notion is kept in plain")
+        fix = nr.is_(me, uid, one["id"], "journal")
+        t = fix["mine"]["things"][0]
+        expect((t["kind"], t["told"], t["lock"]) == ("journal", True, True), "a correction does not hold")
+        expect(not NotionItem.objects.filter(made_from__uid=uid, n=one["n"], apart=True).exists() and not NotionRun.objects.filter(made_from__uid=uid).exclude(state="undone").exists(),
+               "planning what would be locked or brought in did it")
+        t = nr.unfix(me, uid, fix["fix"])["mine"]["things"][0]
+        expect((t["kind"], t["told"], t["lock"]) == ("recipes", False, False), "a correction cannot be undone")
+        alone = nr.apart(me, uid, [one["n"]], "notes")
+        expect([(t["kind"], t["pages"]) for t in alone["mine"]["things"]] == [("notes", 1)], "a page taken out of a thing is in both")
+        nr.unfix(me, uid, alone["fix"])
+        expect([t["kind"] for t in nr.mine(me, uid)["things"]] == ["recipes"] and "basalt" not in repr(list(NotionFix.objects.filter(made_from__uid=uid).values())), "a page does not go back into the thing it stood in")
+        for ask in (lambda: nr.mine(other, uid), lambda: nr.leaf(other, uid, one["n"]), lambda: nr.is_(other, uid, one["id"], "notes"), lambda: nr.find(SimpleNamespace(user_id="nobody", org_id="check-org"), uid, "rec")):
+            try:
+                ask()
+            except (ValueError, LookupError):
+                continue
+            expect(False, "another person reached what a Notion was taken to be")
+    NotionRead.objects.filter(made_from__uid=uid).delete()
+    NotionThing.objects.filter(made_from__uid=uid).delete()
+    NotionImport.objects.get(uid=uid).items.update(thing=0, alone="", into=-1)
+
+
+def _loop():
+    """A loop of its own, as Rouh's is, for what asks across threads."""
+    import asyncio
+    import threading
+
+    loop = asyncio.new_event_loop()
+    threading.Thread(target=loop.run_forever, daemon=True).start()
+    return loop
+
+
 def notion_import_is_kept_sealed() -> None:
     import io
     import time
@@ -237,6 +319,7 @@ def notion_import_is_kept_sealed() -> None:
         files = b"".join(p.read_bytes() for p in Path(notion_store.root()).rglob("*") if p.is_file())
         for word in ("Therapy", "Recipes", "basalt", "obsidian"):
             expect(word not in kept and word.encode() not in files, f"something of an upload is kept in plain: {word}")
+        _taken_for_what_it_is(me, other, uid)
         _claude_reads_only_what_was_pressed(me, other, uid, np)
         _plan_of_an_import(me, uid, np, doing)
         for ask in (lambda: ni.locked(me, "", uid), lambda: ni.locked(me, "wrong", uid)):

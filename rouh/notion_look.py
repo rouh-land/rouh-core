@@ -97,7 +97,7 @@ def _plan_known() -> None:
             asking.result(timeout=0.4 if known is None else 0.02)   # a no is believed while it is asked again
 
 
-def may(who) -> str:
+def may(who, use: str = USE) -> str:
     """Whether Claude can read for this person here: "yes", "plan" (their own Claude is not signed in), or "no"."""
     from . import freechat, modeldefaults
 
@@ -105,10 +105,10 @@ def may(who) -> str:
         if not freechat.may_use_workspace(str(who.user_id)):
             return "no"
         _plan_known()
-        pair = modeldefaults.use_pair(USE, str(who.org_id))
+        pair = modeldefaults.use_pair(use, str(who.org_id))
         if pair.model in ("", modeldefaults.OFF, modeldefaults.NONE):
             return "no" if pair.model == modeldefaults.OFF else "plan"
-        return "yes" if modeldefaults.on_claude_code(USE, str(who.org_id), pair.model, str(who.user_id)) else "plan"
+        return "yes" if modeldefaults.on_claude_code(use, str(who.org_id), pair.model, str(who.user_id)) else "plan"
     except Exception as exc:  # noqa: BLE001 - what cannot be told is not offered
         log.warning("whether a page from Notion can be read by Claude could not be told: %s", type(exc).__name__)
         return "no"
