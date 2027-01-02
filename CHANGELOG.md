@@ -6,6 +6,32 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.51.0 - 2 January 2027
+
+Commit `3fce6efe42a7`. Changes the database: a Rouh saves a copy of it first.
+
+- Dream journal: the talk is one press from the top, holds still, and the therapist knows who they sit with
+
+## Rouh 1.50.0 - 1 January 2027
+
+Commit `d0a57bdcb7d4`. Changes the database: a Rouh saves a copy of it first.
+
+- A trip that leaves today still follows the whole list until something is done to it
+- Travel keeps every trip with a list of its own, copies an earlier one, holds what is to do, and paints each new thing
+
+## Rouh 1.49.0 - 1 January 2027
+
+Commit `1a866b5a5285`. Changes the database: a Rouh saves a copy of it first.
+
+- Import from Notion: dig down to the content, see where each page goes and why, have it read on a press, and do it in pieces
+- Changelog: Rouh 1.48.3 [skip ci]
+
+## Rouh 1.48.4 - 1 January 2027
+
+Commit `20244cbea2a2`.
+
+- A job whose setting up fails is tried again by itself, and its copy of the workspace is no longer cut off at two minutes
+
 ## Rouh 1.48.3 - 1 January 2027
 
 Commit `19475f5c5df6`.
