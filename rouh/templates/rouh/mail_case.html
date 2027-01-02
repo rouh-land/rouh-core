@@ -580,7 +580,7 @@ html:not(.js) .hp-panel[hidden] { display: block; }
 .dry-said { margin: 0 0 10px; }
 .dry-rec { margin: 6px 0 0; }
 </style>
-</head>
+{% load rouh_midnight %}{% midnight %}</head>
 <body>
 <main class="wrap" id="caseMain" data-stamp="{{ stamp }}" data-name="{{ case.sender_name|default:case.sender }}">
   <nav class="nav" aria-label="Pages">

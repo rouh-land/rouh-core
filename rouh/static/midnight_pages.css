@@ -1,0 +1,16 @@
+/* Rouh at midnight on the pages that stand alone, which load no app.css: the task browser and a task's page (drawn in
+   a frame that may fetch nothing), the sign-in, and the others with a style of their own. Put into each one's head by
+   `rouh/midnight.py`, last, and only where the look is on. The values are midnight.css's part 1, under the names these
+   pages use. A page that has a light set for a light device keeps it: see `midnight.head`. */
+:root {
+  color-scheme: dark;
+  --bg: #0c1742; --bg-2: #0b1640; --surface: #141f52; --panel: #141f52; --panel-2: #202c6b; --chip: #202c6b;
+  --border: #2b3876; --border-strong: #5a69b4; --line: #2b3876; --line-soft: #202b62;
+  --text: #eef1fb; --copy: #eef1fb; --dim: #b3bcdf; --muted: #b3bcdf; --dimmer: #a3add6; --subtle: #a3add6;
+  --accent: #a8c4ff; --primary: #a8c4ff; --accent-ink: #0a1238; --on-fg: #0a1238; --focus: #dbe6ff;
+  --good: #7fe0b4; --warn: #ffb547; --bad: #ff8d84; --warn-bg: #2b2a52; --warn-line: #7d6a45; --count: #ffcf87;
+  --shadow: 0 12px 32px rgb(3 7 28 / .6);
+}
+.np-card, .np input { border-color: transparent; }
+.np input { background: #26337a; }
+.np-go { border-radius: 14px 14px 5px 14px; }

@@ -1593,7 +1593,9 @@ html:not(.panes-ready) #cardsEmpty { visibility: hidden; }
 .ctl {
   appearance: none; cursor: pointer;
   display: flex; align-items: center; gap: 9px;
-  background: var(--panel-2); border: 1px solid var(--line);
+  /* A look may give these two and `--ctl-small` values of its own (midnight.css), and every kind of button that has
+     its own ground keeps it. */
+  background: var(--ctl, var(--panel-2)); border: 1px solid var(--ctl-line, var(--line));
   color: var(--text);
   padding: 9px 12px; border-radius: var(--radius-s);
   font-size: 13px; text-align: left;
@@ -1603,7 +1605,7 @@ html:not(.panes-ready) #cardsEmpty { visibility: hidden; }
 .ctl:disabled { opacity: 0.5; cursor: default; }
 .ctl:disabled:hover { border-color: var(--line); }
 .ctl svg { flex: 0 0 auto; color: var(--dim); }
-.ctl.small { width: auto; padding: 4px 10px; font-size: 12px; color: var(--dim); background: transparent; }
+.ctl.small { width: auto; padding: 4px 10px; font-size: 12px; color: var(--dim); background: var(--ctl-small, transparent); }
 .ctl.small:hover { color: var(--text); }
 /* A link that is one of these - "Open full screen" on a task over the canvas -
    is a control, not a sentence with a line under it. */
@@ -5161,7 +5163,7 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
    each group a head that opens and closes it. */
 .rules-section { --rules-tone: var(--dim); display: grid; gap: 4px; min-width: 0; }
 .rules-section-rouh { --rules-tone: #a78bfa; }
-.rules-section-owner { --rules-tone: #f08a4b; }
+.rules-section-owner { --rules-tone: var(--tone-owner, #f08a4b); }
 .rules-section-title {
   margin: 14px 0 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--rules-tone);

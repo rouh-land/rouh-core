@@ -3681,7 +3681,8 @@ function frameTitle(text) {
 function frameSays(words) {
   return '<!doctype html><meta charset="utf-8"><body style="margin:0;padding:24px;'
        + 'font:15px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;'
-       + 'color:#8b95a3;background:#0a0c10">' + esc(words) + '</body>';
+       + (document.documentElement.dataset.look ? 'color:#b3bcdf;background:#0c1742">' : 'color:#8b95a3;background:#0a0c10">')
+       + esc(words) + '</body>';
 }
 
 /* A page put into a frame without leaving anything in the tab's history.

@@ -1,2 +1,18 @@
 # Critic log
 
+The best screen the owner has praised is, for this look, the three drawings of 1 January 2027 it is built from ("Wow the overall design is something I really love"), so those are what every round set it beside. What was judged is the real app on made-up data, on a computer (1440 px) and a phone (390 px). Rouh is dark only.
+
+| Round | Blockers | Looks | The drawings | What was mended after it |
+|---|---|---|---|---|
+| 1 | 5 | 6.5 | 8 | The house in the phone's menu; the computer's menu picture lower, so the sky shows; the night behind a chat on a phone; a smaller village on a phone so no house stands behind the headline; the browser's own tick boxes; faint hints in fields; quiet hills at the foot of every ordinary page; one shape for every button |
+| 2 | 1 | 7.5 | 7.5 | The folded head of Notifications (its words were cut); filled fields everywhere; the list of chats without outlines; the night behind the page that does not exist; amber taken off the focus ring and Rouh's name |
+| 3 | 0 | 7.5 | 7.5 | The house on the sign-in and on the page that does not exist; the night behind a chat while typing; the owner's rule group no longer orange; the bar of chosen notifications |
+
+Left as it is, on purpose: words, labels and buttons the critic would take away. The job was the look, and nothing that stands on a screen today may go.
+
+## Subtraction
+
+27 found: 10 of the look, 17 of the screens' own words and buttons.
+Taken away: the four-pointed stars behind a conversation, the outlines of the switches' card, of the Memory cards and of the filters, the hill edge behind the folded Notifications head, the line over its first row.
+Kept: the small house in a chat's head (on a computer it is the only lit window of the most used screen), the hills at the foot of a page (a page with little on it is flat without them), the pill behind the orb (the orb is drawn in it and it is pressed), the fills of the buttons over chosen notifications (what can be pressed is filled), the double line round a switch only the Creator Rouh has (it is a mark with a meaning).
+The 17 words, labels and buttons stay: see above.

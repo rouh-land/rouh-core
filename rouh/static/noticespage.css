@@ -17,6 +17,7 @@
 
 /* The heading: the verdict, how many cleared, and the one primary press. */
 .nf-layer .run-meta { font-size: 13px; color: var(--dim); }
+.nf-verdict b { font-weight: inherit; }
 .nf-verdict { color: var(--text); font-weight: 600; }
 .nf-primary { appearance: none; cursor: pointer; flex: 0 0 auto; white-space: nowrap;
   min-height: 32px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 650;

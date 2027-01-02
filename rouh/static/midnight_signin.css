@@ -1,0 +1,10 @@
+/* The pages in front of the sign-in (`signin_base.html`) at midnight: the night, and the house with its light on. */
+body { color: #eef1fb; }
+.dot { background: #a8c4ff; box-shadow: 0 0 14px rgb(168 196 255 / .5); }
+p, label { color: #b3bcdf; }
+strong { color: #eef1fb; }
+a, button.paste { color: #b9d0ff; }
+input { background: #141f52; border-color: #2b3876; color: #eef1fb; }
+input:focus, a:focus-visible, button.paste:focus-visible { outline-color: #dbe6ff; }
+button, .button { background: #a8c4ff; color: #0a1238; border-radius: 14px 14px 5px 14px; }
+button:hover, .button:hover { background: #c2d6ff; }

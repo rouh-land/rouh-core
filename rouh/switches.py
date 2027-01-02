@@ -201,7 +201,9 @@ CREATOR_OWN = {"orb_cornfield": "The open orb's music as Cornfield Chase, Hans Z
                                     "Google inbox",
                # The owner, 31 December 2026: on their own Rouh first; on other people's only once they have used it and are
                # happy with it. Then this line goes, and every Rouh has it.
-               "active_clear": "Active in its clearer look: a bar for every job under its picture, and room for the name"}
+               "active_clear": "Active in its clearer look: a bar for every job under its picture, and room for the name",
+               # The owner, 1 January 2027 (task 259): theirs first, other people's once they have used it.
+               "midnight_look": "Rouh at midnight: the midnight blue look on every general screen (off is the black one)"}
 
 _trial_names: set[str] = set()
 _owner_only: dict[str, str] = {}

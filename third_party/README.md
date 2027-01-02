@@ -10,6 +10,7 @@ These are the licence texts of other projects that `NOTICE` names, kept here unc
 | `lucide.LICENSE` | The Lucide icon Rouh draws (ISC) |
 | `dreame-vacuum.LICENSE` | Tables and error texts in `rouh/dreame.py`, adapted from Tasshack/dreame-vacuum (MIT) |
 | `../rouh/static/dreamart/OFL-ClimateCrisis.txt`, `../rouh/static/dreamart/OFL-Vollkorn.txt` | The two typefaces of the dream journal (SIL Open Font License 1.1), beside the files themselves |
+| `../rouh/static/midnightart/OFL-BricolageGrotesque.txt` | The typeface of names and headlines in the midnight look (SIL Open Font License 1.1), beside the file itself |
 | `../rouh/static/xterm.LICENSE`, `../one/static/vendor/xterm.LICENSE` | xterm.js and its fit add-on (MIT), beside the files themselves |
 | `LGPL-3.0.txt`, `GPL-3.0.txt` | psycopg, psycopg-binary and pyte, Python packages used unchanged at run time (LGPL-3.0, which is the GPL-3.0 with extra permissions, so both texts) |
 | `MPL-2.0.txt` | certifi, a Python package used unchanged at run time (MPL-2.0) |

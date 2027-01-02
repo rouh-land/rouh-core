@@ -99,7 +99,7 @@
  .brown-toggle-body{padding:0 12px 12px;display:grid;gap:8px}
  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);
      white-space:nowrap}
-</style>
+</style>{% load rouh_midnight %}{% midnight signin=True %}
 <main{% block main_attrs %}{% endblock %}>
  <div class="head"><span class="dot" aria-hidden="true"></span><h1>Rouh</h1></div>
  {% block body %}{% endblock %}{% if in_app %}

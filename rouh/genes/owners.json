@@ -13191,6 +13191,20 @@
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
+  },
+  "midnight-look": {
+   "name": "Rouh at midnight, one look for every general screen",
+   "what": "The midnight blue of rouh.land on every screen of Rouh that was black: one night drawn from plain shapes behind everything, its letters for names and headlines, and one shape for what is pressed. One switch puts the black look back. Apps with a look of their own keep it.",
+   "files": [
+    "designs/midnight/**",
+    "rouh/midnight.py",
+    "rouh/templatetags/rouh_midnight.py",
+    "rouh/static/midnight.css",
+    "rouh/static/midnight_night.css",
+    "rouh/static/midnight_pages.css",
+    "rouh/static/midnight_signin.css",
+    "rouh/static/midnightart/**"
+   ]
   }
  }
 }

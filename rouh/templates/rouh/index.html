@@ -9,7 +9,7 @@ with its spoken name after them, {{ATTACH_MAX}} beside the accept list since
 23 October 2026, and every file the page loads is named
 with {% asset %}, which gives it its hashed address.
 {% endcomment %}<!doctype html>
-<html lang="en"{% if ACTIVE_CLEAR %} data-active-look="clear"{% endif %}>
+<html lang="en"{% if ACTIVE_CLEAR %} data-active-look="clear"{% endif %}{% if MIDNIGHT %} data-look="midnight"{% endif %}>
 <!--
 {{ CODE_NOTE|safe }}
 -->
@@ -113,7 +113,7 @@ with {% asset %}, which gives it its hashed address.
      same mark on the page's background, and the three PNGs beside it are that
      file drawn at the sizes iOS and Android ask for. {% endcomment %}
 {% if FIRST_LIGHT.manifest %}<link rel="manifest" href="/app.webmanifest" crossorigin="use-credentials">{% else %}<link rel="manifest" href="{% asset "manifest.webmanifest" %}">{% endif %}
-<meta name="theme-color" content="#0a0c10">
+<meta name="theme-color" content="{% if MIDNIGHT %}#0a1238{% else %}#0a0c10{% endif %}">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -315,6 +315,10 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "boxpage.css" %}">
 <link rel="stylesheet" href="{% asset "watchlistpage.css" %}">
 <link rel="stylesheet" href="{% asset "offline.css" %}">
+{% if MIDNIGHT %}{% comment %} The one look of Rouh's general screens (`rouh/midnight.py`), last of all. {% endcomment %}
+<link rel="preload" as="font" type="font/woff2" crossorigin href="{% asset "midnightart/display.woff2" %}">
+<style>@font-face { font-family: "Rouh Display"; font-weight: 200 800; font-display: swap; src: url("{% asset "midnightart/display.woff2" %}") format("woff2"); }</style>
+<link rel="stylesheet" href="{% asset "midnight.css" %}">{% endif %}
 <!-- Switches for finding what stops Safari on an iPhone painting Rouh's page (15 and 16 December 2026):
      words, a chat's title and a page's top gone while they can still be tapped, held and selected, a black
      band at the foot, on Petar's iPhone on every kind of screen and never in the Simulator; opening the

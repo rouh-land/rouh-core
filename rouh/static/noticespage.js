@@ -555,9 +555,11 @@
     var t = P.totals;
     if (!t) { meta.appendChild(el('span', '', P.error ? '' : 'Reading…')); return; }
     var line = el('span', 'nf-verdict');
-    line.textContent = t.unread
-      ? counted(t.unread, 'unread', 'unread') + ' of ' + counted(t.kept, 'notification')
-      : (t.kept ? 'All ' + counted(t.kept, 'notification') + ' read' : 'No notifications');
+    // The answer first, in an element of its own so a look may set it large (midnight.css, part 6); the words are one sentence.
+    if (t.unread) {
+      line.appendChild(el('b', '', counted(t.unread, 'unread', 'unread')));
+      line.appendChild(el('span', '', ' of ' + counted(t.kept, 'notification')));
+    } else line.textContent = t.kept ? 'All ' + counted(t.kept, 'notification') + ' read' : 'No notifications';
     meta.appendChild(line);
     if (t.cleared) meta.appendChild(el('span', '', fmt(t.cleared) + ' dismissed'));
     var all = $('nfAllRead');
@@ -565,6 +567,18 @@
       all.hidden = !t.unread;
       all.textContent = 'Mark all ' + fmt(t.unread) + ' read';
     }
+  }
+
+  /** In a look with a picture in the header (midnight.css, part 6) the picture folds into one line while the list is
+   *  scrolled, and only when the list is long enough that folding it cannot bring the list back to its top.
+   *  @param {HTMLElement} body */
+  function slimHead(body) {
+    if (!document.documentElement.dataset.look || body.onscroll) return;
+    body.onscroll = function () {
+      var layer = body.closest('.nf-layer'), slim = layer.classList.contains('slim');
+      if (!slim && body.scrollTop > 60 && body.scrollHeight - body.clientHeight > 400) layer.classList.add('slim');
+      else if (slim && body.scrollTop < 8) layer.classList.remove('slim');
+    };
   }
 
   function draw() {
@@ -587,6 +601,7 @@
     cols.appendChild(main);
     page.appendChild(cols);
     body.appendChild(page);
+    slimHead(body);
     // A new view, or the sheet folded away, starts at the top; a redraw of the same keeps its place.
     body.scrollTop = P.top ? 0 : keepScroll;
     P.top = false;

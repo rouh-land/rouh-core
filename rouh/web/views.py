@@ -35,7 +35,7 @@ from rouh import (addressing, artifacts, askai, attachments, comments, conversat
                   stopping, switches,
                   turnrecords,
                   uploads, usage, waiting)
-from rouh import rescuepage, restarts
+from rouh import midnight, rescuepage, restarts
 from rouh.ai_companies import COMPANIES
 from rouh.config import config, effort_for, luna_ready, model_name
 from rouh.version import BUILD, REVISION, VERSION, get_version
@@ -1930,6 +1930,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "ORB_CORNFIELD": _orb_cornfield(request),
         # Active in its clearer look, on the Creator Rouh first (`switches.CREATOR_OWN`).
         "ACTIVE_CLEAR": _active_clear(request),
+        # The midnight look of every general screen, on the Creator Rouh first (`rouh/midnight.py`).
+        "MIDNIGHT": midnight.on(request),
         # When the chats have no AI service at all, the standard chat says so in plain words, with
         # one button to set it up and what it costs (`providerkeys.chat_setup`, review 51).
         "CHATS_NEED_KEY": _chats_need_key(request),
@@ -2207,6 +2209,7 @@ async def workspace_page(request: HttpRequest, path: str = ""):
             # Whose "Others' tasks" switch the browser starts from (`rouh/task_origin.py`).
             person = await sync_to_async(who)(request)
             body = await asyncio.to_thread(objectindex.index_page, root, at, names, person)
+            body = await sync_to_async(midnight.framed)(request, body, pages.TYPES[".html"])
             return _page_response(_in_demo(body, pages.TYPES[".html"], lens, path), pages.TYPES[".html"])
         if path.startswith(objectindex.TASK_PREFIX):
             rel = path[len(objectindex.TASK_PREFIX):]
@@ -2226,6 +2229,7 @@ async def workspace_page(request: HttpRequest, path: str = ""):
                 query = request.META.get("QUERY_STRING", "")
                 return HttpResponseRedirect(pages.url_for(objectindex.TASK_PREFIX + now)
                                             + "/" + ("?" + query if query else ""))
+            body = await sync_to_async(midnight.framed)(request, body, pages.TYPES[".html"])
             return _page_response(_in_demo(body, pages.TYPES[".html"], lens, path), pages.TYPES[".html"])
         drawer = b""
         mark = False

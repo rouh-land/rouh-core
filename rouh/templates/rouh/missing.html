@@ -57,7 +57,7 @@ body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); 
 .np input:focus-visible, .np button:focus-visible, .np a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (max-width: 480px) { .np h1 { font-size: 28px; } }
 </style>
-</head>
+{% load rouh_midnight %}{% midnight both=True night=True %}</head>
 <body>
 <main class="np">
   <a class="np-mark" href="/">Rouh</a>

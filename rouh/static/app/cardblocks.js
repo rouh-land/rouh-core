@@ -1271,6 +1271,18 @@ function htmlFrameHeight(frame, want) {
   frame.style.height = want + 'px';
 }
 
+/** The page's colours as they are now, for a drawn page's frame, when a look has changed them (`rouh/midnight.py`);
+ *  nothing when they are the ones in HTML_FRAME_CSS. */
+function frameLook() {
+  var root = document.documentElement;
+  if (!root.dataset.look) return '';
+  var now = getComputedStyle(root);
+  return ':root{' + ['bg', 'bg-2', 'panel', 'panel-2', 'line', 'line-soft', 'text', 'dim', 'dimmer', 'accent', 'accent-ink',
+    'accent-soft', 'good', 'warn', 'bad', 'radius'].map(function (n) {
+    return '--' + n + ':' + now.getPropertyValue('--' + n).trim();
+  }).join(';') + '}';
+}
+
 // The whole document a snippet is put into. `srcdoc` rather than an address,
 // so there is nothing for anybody to fetch and nothing of this to reach
 // except through the frame's edge.
@@ -1279,7 +1291,7 @@ function htmlFrameDoc(markup) {
     + '<head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width, initial-scale=1">'
     + '<meta http-equiv="Content-Security-Policy" content="' + HTML_FRAME_CSP + '">'
-    + '<style>' + HTML_FRAME_CSS + '</style></head><body>'
+    + '<style>' + HTML_FRAME_CSS + frameLook() + '</style></head><body>'
     // Everything the model wrote, in the one box the page measures. It is a
     // block formatting context, so the height it reports is the height it
     // really is and no margin can collapse out of it into the document

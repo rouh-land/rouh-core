@@ -13125,7 +13125,7 @@ var RULE_FACETS = [
   { key: 'useful', name: 'Could help others', title: 'Could it help others' }
 ];
 // The three sections' colours (rouh/rule_groups.py SECTIONS), in the rail, the topic picker and each topic's head.
-var RULE_TONES = { rouh: '#a78bfa', owner: '#f08a4b', other: '#c3c7d1' };
+var RULE_TONES = { rouh: '#a78bfa', owner: 'var(--tone-owner, #f08a4b)', other: '#c3c7d1' };
 /** @param {string} key */
 function ruleLabel(key) { return RULE_LABELS.filter(function (l) { return l.key === key; })[0] || null; }
 
