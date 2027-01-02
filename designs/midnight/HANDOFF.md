@@ -4,14 +4,15 @@ One look for all of Rouh's general screens. The values live in `rouh/static/midn
 
 | Name | Value | For |
 |---|---|---|
-| `--bg` / `--void` | `#0a1238` / `#0c1742` | the night / the sheet a page stands on |
-| `--panel`, `--panel-2`, `--panel-3` | `#141f52`, `#202c6b`, `#2a3786` | what is read, what is pressed, what is pressed inside a card |
-| `--line`, `--line-soft` | `#2b3876`, `#202b62` | a line between rows, never a box round what is only read |
+| `--bg` / `--void` | `#070e2f` / `#081237` | the night / the sheet a page stands on |
+| `--panel`, `--panel-2`, `--panel-3` | `#0f1945`, `#1c265f`, `#26327b` | what is read, what is pressed, what is pressed inside a card |
+| `--line`, `--line-soft` | `#27336c`, `#1b2556` | a line between rows, never a box round what is only read |
 | `--text`, `--dim`, `--dimmer` | `#eef1fb`, `#b3bcdf`, `#a3add6` | words |
-| `--accent` / `--accent-ink` | `#a8c4ff` / `#0a1238` | the one thing to press |
+| `--accent` / `--accent-ink` | `#a8c4ff` / `#070e2f` | the one thing to press |
 | `--warn` | `#ffb547` | your move |
 | `--good`, `--bad` | `#7fe0b4`, `#ff8d84` | how it went, always with a word or a shape |
-| `--focus` | `#ffd98a` | the keyboard is here |
+| `--box` | `#172050` | where a message is written: no lighter than the bar at the top of the chat |
+| `--focus` | `#dbe6ff` | the keyboard is here |
 | `--cut` | `14px 14px 5px 14px` | the corner of what is pressed |
 | `--display` | Rouh Display (Bricolage Grotesque, OFL) | names and headlines |
 

@@ -68,96 +68,98 @@ def sky(w, h, stops, name="s"):
 
 
 def land(lit=False):
-    """Behind every screen: quiet, no house, nothing bright where words stand. `lit` is the page in front of the
-    sign-in and the page that does not exist, which hold little else: there the house stands on the far hill."""
+    """Behind every screen: quiet, no house, nothing bright where words stand. The foot is as dark as the top, where
+    reading is easiest (the owner, 2 January 2027): hills are told apart by their ridges, never by a light ground.
+    `lit` is the page in front of the sign-in and the page that does not exist, which hold little else: there the
+    house stands on the far hill."""
     w, h = 1600, 1000
-    return svg(w, h, sky(w, h, ((0, "#060b22"), (.34, "#0a1238"), (.62, "#141c58"), (.82, "#2b2a6e"), (1, "#2b2a6e")))
+    return svg(w, h, sky(w, h, ((0, "#060b22"), (.34, "#080e2c"), (.62, "#0a1135"), (.82, "#11153f"), (1, "#11153f")))
                + f'<g opacity=".55">{stars(46, w, 560, 7, 0)}</g>'
-               + hill("M0 812C210 742 380 766 560 800S930 862 1130 800 1450 742 1600 776", w, h, "#1c2463", "#2f3984")
+               + hill("M0 812C210 742 380 766 560 800S930 862 1130 800 1450 742 1600 776", w, h, "#0d1439", "#1a2354")
                + (house(905, 838, 1.9) if lit else "")
-               + hill("M0 872C260 828 420 900 700 884S1190 812 1600 872", w, h, "#151d54", "#26307a")
+               + hill("M0 872C260 828 420 900 700 884S1190 812 1600 872", w, h, "#0a1030", "#161e49")
                + (way("M936 850C930 876 990 884 970 906S850 926 866 950 900 980 880 998", 3, 11) if lit else "")
-               + hill("M0 946C330 898 620 958 900 940S1370 902 1600 938", w, h, "#0f1745", "#1d2666"))
+               + hill("M0 946C330 898 620 958 900 940S1370 902 1600 938", w, h, "#080d27", "#11183e"))
 
 
 def menu():
     """The top of the menu: the whole picture. It stands on the menu's list and is cut at the top, so the house is low."""
     w, h = 340, 372
-    return svg(w, h, sky(w, h, ((0, "#060b22"), (.42, "#0d1648"), (.64, "#2c2d77"), (.76, "#6b4c95"), (.82, "#b06f8c"), (1, "#b06f8c")))
+    return svg(w, h, sky(w, h, ((0, "#05091f"), (.42, "#09113b"), (.64, "#21225e"), (.76, "#523973"), (.82, "#89556c"), (1, "#89556c")))
                + stars(56, w, 290, 3, 5) + moon(286, 236, 13)
-               + hill("M0 294C52 272 96 282 150 288S262 268 340 282", w, h, "#3a3a8c", "#5657ab")
-               + hill("M0 318C80 296 150 304 214 308S300 302 340 310", w, h, "#2a2f7b", "#4247a0")
+               + hill("M0 294C52 272 96 282 150 288S262 268 340 282", w, h, "#2b2b6c", "#414285")
+               + hill("M0 318C80 296 150 304 214 308S300 302 340 310", w, h, "#1f2461", "#31357c")
                + house(196, 308, 1.2)
                + way("M217 316C213 326 244 328 234 338S176 344 180 354 206 362 204 370", 2.2, 7)
-               + hill("M0 346C74 330 120 340 168 348S284 360 340 346", w, h, "#1a2264", "#303a8c")
+               + hill("M0 346C74 330 120 340 168 348S284 360 340 346", w, h, "#131a51", "#232b6d")
                + way("M180 353C184 360 206 362 204 370", 2.2, 7)
-               + f'<path fill="#10194a" d="M0 366C96 354 222 372 340 362V{h}H0z"/>', "xMidYMin slice")
+               + f'<path fill="#0c133d" d="M0 366C96 354 222 372 340 362V{h}H0z"/>', "xMidYMin slice")
 
 
 def dusk():
     """The foot of the menu on a phone: the same house on its hill, in the free room over the orb."""
     w, h = 304, 320
-    return svg(w, h, sky(w, h, ((0, "#0f1d57"), (.2, "#1c2468"), (.4, "#3a347f"), (.52, "#7a548f"), (1, "#7a548f")))
-               + hill("M0 158C60 130 120 144 170 150S256 134 304 148", w, h, "#30357f", "#4b50a5")
+    return svg(w, h, sky(w, h, ((0, "#0a1440"), (.2, "#121949"), (.4, "#262257"), (.52, "#523862"), (1, "#523862")))
+               + hill("M0 158C60 130 120 144 170 150S256 134 304 148", w, h, "#1d2155", "#31356f")
                + house(214, 158, 1.15)
-               + hill("M0 180C80 156 150 176 200 172S276 160 304 168", w, h, "#262d74", "#3e469c")
+               + hill("M0 180C80 156 150 176 200 172S276 160 304 168", w, h, "#171c4e", "#282f6a")
                + way("M234 165C230 176 262 182 246 196S176 214 196 236 214 262 204 300", 2.2, 7)
-               + hill("M0 252C80 230 150 254 200 258S276 248 304 254", w, h, "#1a2264", "#303a8c")
-               + f'<path fill="#10194a" d="M0 300C90 278 214 312 304 292V{h}H0z"/>')
+               + hill("M0 252C80 230 150 254 200 258S276 248 304 254", w, h, "#101645", "#1e2560")
+               + f'<path fill="#0b1137" d="M0 300C90 278 214 312 304 292V{h}H0z"/>')
 
 
 def head():
     """A window onto the night in the head of a chat; its left and right edges melt into the bar."""
     w, h = 220, 48
-    return svg(w, h, '<defs><linearGradient id="k" y2="0"><stop stop-color="#141f52"/><stop offset=".3" stop-color="#141f52" stop-opacity="0"/>'
-               '<stop offset=".74" stop-color="#141f52" stop-opacity="0"/><stop offset="1" stop-color="#141f52"/></linearGradient></defs>'
-               + sky(w, h, ((0, "#16215a"), (.55, "#3a3680"), (1, "#8a5c92")))
+    return svg(w, h, '<defs><linearGradient id="k" y2="0"><stop stop-color="#0f1843"/><stop offset=".3" stop-color="#0f1843" stop-opacity="0"/>'
+               '<stop offset=".74" stop-color="#0f1843" stop-opacity="0"/><stop offset="1" stop-color="#0f1843"/></linearGradient></defs>'
+               + sky(w, h, ((0, "#101a49"), (.55, "#2c2864"), (1, "#6a4671")))
                + f'<g opacity=".8">{stars(12, w, 24, 5, 1)}</g>'
-               + hill("M0 36C40 26 76 32 112 34S180 26 220 32", w, h, "#2c327d", "#4247a0")
-               + house(92, 37, .82) + hill("M0 44C50 36 112 42 150 42S200 40 220 43", w, h, "#1a2264", "#303a8c")
+               + hill("M0 36C40 26 76 32 112 34S180 26 220 32", w, h, "#212662", "#31357c")
+               + house(92, 37, .82) + hill("M0 44C50 36 112 42 150 42S200 40 220 43", w, h, "#131a51", "#232b6d")
                + f'<rect width="{w}" height="{h}" fill="url(#k)"/>', "xMidYMid meet")
 
 
 def news():
     """The top of Notifications: a village, one window lit for each who wrote. Words stand at its left."""
     w, h = 900, 180
-    return svg(w, h, sky(w, h, ((0, "#0d1648"), (.42, "#2b2c76"), (.72, "#68498f"), (1, "#68498f")))
+    return svg(w, h, sky(w, h, ((0, "#09113b"), (.42, "#21215e"), (.72, "#4f376e"), (1, "#4f376e")))
                + stars(34, w, 80, 11, 3)
-               + hill("M0 120C150 92 300 122 470 108S760 66 900 84", w, h, "#343685", "#5053a8")
+               + hill("M0 120C150 92 300 122 470 108S760 66 900 84", w, h, "#272868", "#3c3f82")
                + house(776, 88, .9, lit=1) + house(700, 98, .8, kind=1) + house(842, 88, .75, lit=1, kind=1)
-               + hill("M0 146C200 124 380 148 560 128S800 104 900 116", w, h, "#262c75", "#3e449c")
+               + hill("M0 146C200 124 380 148 560 128S800 104 900 116", w, h, "#1d215d", "#2e3379")
                + house(590, 128, 1.05) + house(664, 121, .9, lit=1, kind=1) + house(742, 114, 1.15) + house(826, 114, 1, lit=1)
                + way("M610 133C640 146 690 134 720 144S800 158 900 142", 2, 8)
-               + hill("M0 168C220 148 480 172 640 160S820 148 900 154", w, h, "#182061", "#2c3688")
-               + f'<path fill="#0c1742" d="M0 180C260 168 520 184 900 172V{h}H0z"/>', "xMaxYMid slice")
+               + hill("M0 168C220 148 480 172 640 160S820 148 900 154", w, h, "#12194f", "#20286a")
+               + f'<path fill="#081236" d="M0 180C260 168 520 184 900 172V{h}H0z"/>', "xMaxYMid slice")
 
 
 def news_small():
     """The same village for a phone: small and high at the right, the whole left and foot kept for the words."""
     w, h = 390, 158
-    return svg(w, h, sky(w, h, ((0, "#0d1648"), (.3, "#2b2c76"), (.56, "#68498f"), (1, "#68498f")))
+    return svg(w, h, sky(w, h, ((0, "#09113b"), (.3, "#21215e"), (.56, "#4f376e"), (1, "#4f376e")))
                + stars(16, w, 60, 11, 2)
-               + hill("M0 92C70 74 130 92 210 82S330 56 390 66", w, h, "#343685", "#5053a8")
+               + hill("M0 92C70 74 130 92 210 82S330 56 390 66", w, h, "#272868", "#3c3f82")
                + house(322, 68, .66, lit=1) + house(275, 73, .56, kind=1)
-               + hill("M0 112C90 96 170 110 250 88S350 78 390 84", w, h, "#262c75", "#3e449c")
+               + hill("M0 112C90 96 170 110 250 88S350 78 390 84", w, h, "#1d215d", "#2e3379")
                + house(248, 88, .8, lit=1, kind=1) + house(296, 84, .9) + house(346, 82, .8, lit=1)
                + way("M312 88C318 98 346 92 356 100S378 110 392 102", 1.8, 7)
-               + hill("M0 132C110 116 220 128 300 112S360 106 390 110", w, h, "#1c2468", "#2c3688")
-               + f'<path fill="#0c1742" d="M0 156C110 148 240 158 390 150V{h}H0z"/>', "xMaxYMid slice")
+               + hill("M0 132C110 116 220 128 300 112S360 106 390 110", w, h, "#151c54", "#20286a")
+               + f'<path fill="#081236" d="M0 156C110 148 240 158 390 150V{h}H0z"/>', "xMaxYMid slice")
 
 
 def foot():
     """The foot of an ordinary page: two quiet hills, hardly lighter than the page."""
     w, h = 1200, 190
-    return svg(w, h, hill("M0 72C190 8 330 40 520 60S840 92 1000 48 1140 20 1200 30", w, h, "#101c52", "#1c2864")
-               + hill("M0 126C230 84 420 136 640 126S1010 76 1200 116", w, h, "#13205a", "#212e6e"), "xMidYMax slice")
+    return svg(w, h, hill("M0 72C190 8 330 40 520 60S840 92 1000 48 1140 20 1200 30", w, h, "#0a143c", "#141e50")
+               + hill("M0 126C230 84 420 136 640 126S1010 76 1200 116", w, h, "#0b1742", "#18235a"), "xMidYMax slice")
 
 
 def rest():
     """An empty screen: everybody asleep, one light on."""
     w, h = 320, 150
     return svg(w, h, stars(16, w, 70, 21, 3) + moon(254, 30, 12)
-               + hill("M8 112C70 84 130 100 178 100S270 88 312 104", w, h, "#2a2f7b", "#4247a0").replace(f"V{h}H0z", "Q312 132 160 132T8 112z")
+               + hill("M8 112C70 84 130 100 178 100S270 88 312 104", w, h, "#1f2461", "#31357c").replace(f"V{h}H0z", "Q312 132 160 132T8 112z")
                + house(132, 103, 1.3) + way("M156 112C150 120 176 122 168 130", 2, 6), "xMidYMid meet")
 
 

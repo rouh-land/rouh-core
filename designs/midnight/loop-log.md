@@ -20,3 +20,7 @@ The 17 words, labels and buttons stay: see above.
 ## After it went live
 
 2 January 2027: the house of the Guide (two walls, a bright roof edge, a glow) and its thin moon took the place of the first ones, in the same spots, so the Guide and every other screen show one house. Only drawings changed.
+
+## Darker, 2 January 2027
+
+‹owner›, on a phone: "I would make it slightly darker night. I feel more comfortable reading stuff on the top". The foot of the screen was three to five times as light as its top, so the top became the measure: sky, hills, message box, side strip and bar came down to it, and every other dark blue a step with them. The hills are now told apart by their ridges. The message box stands out more than before, because what is behind it came down further than it did. Words, buttons' light blue, amber and every position are unchanged.

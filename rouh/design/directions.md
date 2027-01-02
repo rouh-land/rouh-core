@@ -83,7 +83,7 @@ What is pressed every day is quick to find, large, and in the same place. If the
 
 Calm, grown-up, never childish. The values are in part 1 of `rouh/static/midnight.css`, and only there; the night is drawn by `designs/midnight/night.py`; `designs/midnight/HANDOFF.md` says what each is for.
 
-1. **Blue, never black.** A quiet deep-blue night behind everything, darkest at the top of the sky.
+1. **Blue, never black.** A quiet deep-blue night behind everything, as dark at the foot, where people write, as at the top: no light sky or hill behind words.
 2. **The answer is the headline,** in the display letters, very large: "3 to read", "All 12 are working". Somebody who reads only that has what they came for. A screen with no answer to give (settings, a menu) has its name there instead, and what people open most right under it.
 3. **One picture that carries the view,** drawn from plain shapes: a chart, or the real thing (a message, a page, a calendar). On an arriving screen it is large. On a working screen it is made of the rows themselves (each one drawn as what it is, or as long as it is large), so that looking at the picture is using the list. Strictly to scale, with no least width that makes a small part look big, and its parts told apart without a legend. A number over a bar over a list is what every such screen looks like: find what only this one can show. The hills and the one lit house stand behind a headline or where there is nothing yet, once on a screen.
 4. **Amber is "your move".** Only what waits for the person, and lit windows. Pale blue is what they press. Done and stopped have their own colours, always with a word or a shape.

@@ -4,7 +4,7 @@ body { color: #eef1fb; }
 p, label { color: #b3bcdf; }
 strong { color: #eef1fb; }
 a, button.paste { color: #b9d0ff; }
-input { background: #141f52; border-color: #2b3876; color: #eef1fb; }
+input { background: #0f1945; border-color: #27336c; color: #eef1fb; }
 input:focus, a:focus-visible, button.paste:focus-visible { outline-color: #dbe6ff; }
-button, .button { background: #a8c4ff; color: #0a1238; border-radius: 14px 14px 5px 14px; }
+button, .button { background: #a8c4ff; color: #070e2f; border-radius: 14px 14px 5px 14px; }
 button:hover, .button:hover { background: #c2d6ff; }
